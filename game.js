@@ -1,0 +1,308 @@
+'use strict';
+
+const stage=document.querySelector('#game');
+const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
+const room=document.createElement('canvas');
+const keys=document.querySelector('#keys'), live=document.querySelector('#live');
+const audio=new OfficeAudio();
+const controls=new Map();
+const used=new Set();
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+let mode='lobby', slide=0, slideTime=0, selection=0, portraitTime=0;
+let records=[0,0,0,0];
+try{
+  const saved=JSON.parse(localStorage.getItem('big-scary-boss-v1'));
+  if(Array.isArray(saved))records=records.map((_,i)=>Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=15?saved[i]:0);
+}catch{}
+let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;
+let cheerUntil=0, keyUntil=0, pressedKey='', touchKeys=false;
+let eventName='', W,H,topY,answerY, pointer=0, prevTime=performance.now();
+let gesture='',gestureTime=0;
+const dialogue=interviews.map((_,id)=>new Dialogue(id));
+let reply='',replyUntil=0,replyKind='';
+let dirty=true, prevArt=-100, prevUI='';
+
+function target(id,caption,x,y,w,h) {
+  used.add(id);
+  if(!controls.has(id)){
+    const el=document.createElement('button');
+    el.type='button';
+    el.addEventListener('click',()=>choose(id));
+    const focus=()=>{
+      if(id.startsWith('floor')){
+        if(hover!==id)portraitTime=clock;
+        selection=Number(id.at(-1));
+      }
+      hover=id;
+      dirty=true;
+    };
+    el.addEventListener('pointerenter',focus);
+    el.addEventListener('pointerleave',()=>{if(hover===id){hover='';dirty=true;}});
+    el.addEventListener('focus',focus);
+    el.addEventListener('blur',()=>{hover='';dirty=true;});
+    controls.set(id,el);stage.append(el);
+  }
+  const btn=controls.get(id);
+  const style='left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%';
+  if(btn.dataset.pos!==style){btn.style.cssText=style;btn.dataset.pos=style;}
+  if(btn.getAttribute('aria-label')!==caption){
+    btn.setAttribute('aria-label',caption);
+    if(!id.startsWith('floor')&&!id.startsWith('key-'))btn.title=caption;
+  }
+  btn.hidden=false;
+}
+
+function storyTop(){return round((H-270)*.53);}
+function makeRoom(){
+  ctx=room.getContext('2d');
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(mode==='lobby')lobbyBackground(W,H);
+  else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
+    if(mode==='intro')introBackdrop(slide,game.id);
+    else floorArt(game.id);
+  });
+}
+function resize(){
+  const vw=window.visualViewport?.width||innerWidth, vh=window.visualViewport?.height||innerHeight;
+  const aspect=Math.max(.44,Math.min(2.42,vw/vh));
+  W=aspect<1.17?Math.max(310,round(336*aspect)):Math.max(410,round(Math.min(480,315*aspect)),round(270*aspect));
+  H=round(W/aspect);
+  const scale=Math.min(vw/W,vh/H);
+  stage.style.width=round(W*scale)+'px';stage.style.height=round(H*scale)+'px';
+  stage.style.position='fixed';stage.style.left=round((vw-W*scale)/2)+'px';stage.style.top=round((vh-H*scale)/2)+'px';
+  topY=round((H-270)*(W<407?.60:.52));
+  if(W<407)topY=Math.max(71,topY);
+  answerY=Math.min(H-77,topY+195+round((H-270)*.18));
+  touchKeys=H>=480;
+  if(touchKeys){
+    topY=80+round((H-480)*.39);
+    answerY=topY+192+round((H-480)*.13);
+  }
+  scene.width=room.width=W;scene.height=room.height=H;ui.width=W*2;ui.height=H*2;
+  makeRoom();dirty=true;
+}
+function announce(){
+  keys.lang='en';
+  if(mode==='lobby')live.textContent='Выберите этаж от 1 до 4. Расшифруйте сокращения по-английски.';
+  else if(mode==='intro')live.textContent=storyboard[slide][2];
+  else if(paused)live.textContent='Пауза. Продолжить или выбрать этаж.';
+  else if(game.phase==='fired'||game.phase==='hired')
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда!':'Вы приняты!')+' Точность '+game.accuracy+' процентов.';
+  else {
+    const {code,clue,words}=game.question;
+    live.textContent=game.phase==='correct'?reply:code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски.';
+  }
+}
+function changeMode(next){
+  mode=next;paused=false;dirty=true;keys.blur();
+  makeRoom();announce();
+}
+function showSlide(i){
+  if(i>=storyboard.length){
+    changeMode('playing');audio.play('next',game.id);
+    return;
+  }
+  slide=i;slideTime=clock;
+  changeMode('intro');audio.play(storyboard[i][0],game.id);
+}
+function startLevel(id,index=0) {
+  game=new Interview(id,index);
+  selection=id;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
+  reply='';replyUntil=0;
+  showSlide(0);
+}
+function pause(){
+  paused=!paused;dirty=true;
+  if(paused)keys.blur();
+  announce();
+}
+function choose(id) {
+  audio.start();
+  if(id==='sound')audio.toggle();
+  else if(id==='menu')changeMode('lobby');
+  else if(mode==='lobby'&&id.startsWith('floor')){
+    const floor=Number(id.at(-1));
+    startLevel(floor,records[floor]<15?records[floor]:0);
+  }else if(mode==='intro'){
+    if(id==='skip')showSlide(storyboard.length);
+    else if(id==='forward')showSlide(slide+1);
+  }else if(mode==='playing'){
+    if(id==='music')audio.music=!audio.music;
+    if(id.startsWith('key-'))type(id.slice(4));
+    if(id==='pause'||id==='resume')pause();
+    if(id==='retry')startLevel(game.id);
+    if(id==='again'){
+      if(game.phase==='hired')startLevel((game.id+1)%4);
+      else startLevel(game.id,game.index);
+    }
+    if(id==='type')keys.focus({preventScroll:true});
+  }
+  if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
+  dirty=true;
+}
+function type(key) {
+  if(mode!=='playing'||paused||key.length!==1||key===' '||key==='-')return;
+  if(game.phase==='correct') {
+    if(clock-eventTime<290)return;
+    game.advance();announce();
+  }
+  const result=game.type(key);
+  if(!result)return;
+  audio.start();audio.play(result,game.id);
+  eventName=result;eventTime=clock;dirty=true;
+  if(result!=='hit'){
+    gesture=result;gestureTime=clock;
+    replyKind=result==='miss'&&game.mood===1-limit?'warning':result;
+    reply=['miss','warning','correct','bonus'].includes(replyKind)?dialogue[game.id].next(replyKind):'';
+    replyUntil=clock+(result==='bonus'?1050:1500);
+  }
+  pressedKey=letterFor(key);keyUntil=clock+108;
+  if(result==='bonus')cheerUntil=clock+490;
+  if(result==='miss'||result==='fired')cheerUntil=0;
+  if(result==='correct'||result==='hired'){
+    records[game.id]=Math.max(records[game.id],game.progress);
+    try{localStorage.setItem('big-scary-boss-v1',JSON.stringify(records));}catch{}
+  }
+  if(result==='hired'||result==='fired')keys.blur();
+  if(game.phase!=='typing')announce();
+  else live.textContent=(result==='miss'||result==='bonus'?reply+' ':'')+game.revealed+'. Букв '+game.pos+' из '+game.length;
+}
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+  const key=e.key;
+  if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter'))return;
+  if(e.repeat){if(key===' ')e.preventDefault();return;}
+  if(mode==='lobby'){
+    if(/^[1-4]$/.test(key))choose('floor'+(Number(key)-1));
+    if(key==='Enter'||key===' ')choose('floor'+selection);
+    if(key.startsWith('Arrow')){
+      const jump=key==='ArrowLeft'?-1:key==='ArrowRight'?1:2;
+      selection=(selection+jump+4)%4;
+      controls.get('floor'+selection)?.focus({preventScroll:true});dirty=true;
+    }
+    return;
+  }
+  if(mode==='intro'){
+    if(key==='Escape')choose('skip');
+    if(key===' '||key==='Enter'){e.preventDefault();choose('forward');}
+    return;
+  }
+  if(key==='Escape'){
+    e.preventDefault();choose('pause');return;
+  }
+  if(key==='Enter'){
+    if(paused)choose('resume');
+    else if(game.phase==='fired'||game.phase==='hired')choose('again');
+    return;
+  }
+  if(key.length!==1||paused)return;
+  e.preventDefault();type(key);
+});
+keys.addEventListener('input',e=>{
+  if(!e.isComposing){
+    if(e.inputType==='insertText'&&e.data?.length===1)type(e.data);
+    keys.value='';
+  }
+});
+keys.addEventListener('paste',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&mode==='playing'&&!paused&&['typing','correct'].includes(game.phase))pause();
+  prevTime=performance.now();
+});
+window.addEventListener('resize',resize);
+window.visualViewport?.addEventListener('resize',resize);
+function ending(age,won) {
+  if(reduced.matches||age>2300)return;
+  const random=rng(724);
+  if(!won&&age<170)rect(0,0,W,H,'#ff241d52');
+  for(let i=0;i<(won?84:12);i++) {
+    const t=(age-random()*(won?900:460))/1000;
+    const x=won?random()*W+Math.sin(t*5+i)*14:W/2+(i%2?1:-1)*(60+random()*45+t*random()*137);
+    const y=won?(t*194*(random()+.55)-14):topY+176-t*(220+random()*190)+t*t*340;
+    if(t<=0)continue;
+    if(won) rect(x,y,2+Math.sin(t*12+i),3,['#ffa04c',mint,'#fff5b5','#ff5068','#76dbff'][i%5]);
+    else at(x,y,()=>{
+      ctx.rotate(t*7+i);
+      rect(-9,-12,18,24,ink);rect(-8,-11,16,22,paper);
+      for(let row=0;row<4;row++)rect(-5,-7+row*3,10,1,'#c79179');
+    });
+  }
+}
+function finishUI(){
+  for(const [id,el] of controls)if(!used.has(id))el.hidden=true;
+  dirty=false;
+}
+function draw() {
+  if(mode!=='playing'){
+    const intro=mode==='intro',age=clock-slideTime;
+    if(!dirty&&clock-prevArt<(intro||hover.startsWith('floor')?40:90))return;
+    prevArt=clock;used.clear();
+    ctx=scene.getContext('2d');ctx.clearRect(0,0,W,H);
+    ctx.drawImage(room,0,0);
+    if(intro)at(W/2-240,storyTop(),()=>introScene(slide,game.id,reduced.matches?900:age));
+    ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+    if(intro){
+      if(!reduced.matches&&age<180)rect(0,0,W,H,'rgba(10,8,26,'+(.68*(1-age/180))+')');
+      storyCaption(W,H,slide,age);soundControl(10,9,audio.muted);
+    }else lobby(W,H,selection,reduced.matches?0:clock,records,reduced.matches?600:clock-portraitTime);
+    finishUI();return;
+  }
+  const age=clock-eventTime, fired=game.phase==='fired',hired=game.phase==='hired';
+  const end=fired||hired, correct=game.phase==='correct';
+  const miss=eventName==='miss'&&age<385, bonus=clock<cheerUntil;
+  const gestureAge=clock-gestureTime;
+  const artTime=reduced.matches?620:clock;
+  const active=(miss||bonus||correct||gesture&&gestureAge<1150||end&&age<2350)&&!reduced.matches;
+  const shake=fired&&age<440&&!reduced.matches?round(2*Math.sin(age*.08)):0;
+  if(dirty||(!paused&&clock-prevArt>=(active?32:80))) {
+    prevArt=clock;
+    ctx=scene.getContext('2d');
+    ctx.drawImage(room,0,0);
+    at(round(W/2)-240,topY,()=>{
+      floorDetail(game.id,artTime);
+      at(shake,0,()=>character(artTime,{id:game.id,mood:game.mood,fired,hired,miss,bonus,correct,age,gesture,gestureAge,still:reduced.matches}));
+    });
+    if(end)ending(age,hired);
+  }
+  const showResult=fired||hired&&age>=1350;
+  const aside=clock<replyUntil&&game.phase==='typing'?reply:'';
+  const uiKey=[aside,game.phase,showResult,miss,bonus,round(10*pointer),paused,audio.muted,clock<keyUntil].join();
+  if(!dirty&&uiKey===prevUI&&(!active||paused))return;
+  prevUI=uiKey;
+  used.clear();
+  ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+  speech(W,topY,game,miss,reduced.matches?2000:age,touchKeys,reply);
+  if(showResult) resultCard(W,Math.min(H-81,answerY-6),game);
+  else {
+    typingPanel(W,answerY,game,miss,bonus,reduced.matches?0:age,aside,replyKind);
+    if(!hired){
+      if(touchKeys)keypad(W,H,answerY,game,clock<keyUntil?pressedKey:'',miss);
+      else target('type','Печатать ответ',(W-Math.min(360,W-20))/2,answerY,Math.min(360,W-20),63);
+    }
+  }
+  if(paused) {
+    used.clear();
+    pauseCard(W,H,game);
+  }
+  toolbar(W,game,audio.muted,paused,pointer,bonus);
+  finishUI();
+}
+function frame(now) {
+  const dt=Math.max(0,Math.min(now-prevTime,100));
+  prevTime=now;
+  if(!paused&&!document.hidden) {
+    clock+=dt;
+    if(mode==='intro'&&clock-slideTime>=storyboard[slide][1])showSlide(slide+1);
+    const diff=game.mood-pointer;
+    pointer=(reduced.matches||Math.abs(diff)<.01)?game.mood:pointer+diff*(1-Math.exp(-dt/69));
+    if(mode==='playing'&&game.phase==='correct'&&clock-eventTime>1600) {
+      game.advance();eventName='';audio.play('next',game.id);announce();dirty=true;
+    }
+  }
+  audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1);
+  draw();
+  requestAnimationFrame(frame);
+}
+resize();announce();draw();
+requestAnimationFrame(frame);

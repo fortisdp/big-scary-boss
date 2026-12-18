@@ -1,0 +1,22 @@
+# BIG SCARY BOSS
+
+## Вопросы
+
+В игре 60 сокращений. Русские вопросы написаны специально для игры. Для ввода используются английские расшифровки в американском написании. Пробелы и дефисы в счёт букв не входят.
+
+- Для рекламных моделей и метрик использованы [Semrush Academy](https://www.semrush.com/academy/digital-marketing-glossary/) и [Pathlabs](https://www.pathlabs.com/blog/digital-marketing-acronyms-abbreviations).
+- Для терминов из рассылок, социальных сетей и работы с клиентами использованы [Mailchimp](https://mailchimp.com/marketing-glossary/), [Umbrex](https://umbrex.com/resources/industry-acronym-glossaries/business-professional-services-industry-acronyms/advertising-marketing-services-industry-acronyms/) и [Marketing Terms](https://www.marketingterms.com/acronyms/).
+- Метрики подписки и активности проверены по [Stripe](https://stripe.com/resources/more/essential-saas-metrics) и [Oxx](https://www.oxx.vc/go-to-market-fit/saas-glossary/).
+- Вопросы о воронке продаж и продвижении опираются также на [Bay Leaf Digital](https://www.bayleafdigital.com/your-guide-to-saas-marketing-acronyms-and-terms/) и [словарь In Demand](https://www.indemand.co.uk/glossary/topics/metrics/).
+
+Термины с несколькими возможными значениями привязаны к контексту вопроса. В игре CPA относится к действию, GTM к выходу на рынок, а SQL к квалификации лида отделом продаж.
+
+## Звук
+
+- Звук клавиш записал G.M_Isaac. Использованы [Retro Keyboard Keystroke](https://freesound.org/s/860241/) и [Retro Enter Key](https://freesound.org/s/860239/) в [обрезанной версии для DOS-клавиатуры](https://github.com/BrennenJohnston/openscad-assistive-forge/blob/main/THIRD_PARTY_NOTICES.md), файлы d1.wav и d2.wav. Лицензия [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Эффекты реакций, реплик и лифта взяты из [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds). Использованы файлы question_002, confirmation_001, bong_001, glass_002, error_007, switch_001, drop_001 и tick_001 из [копии библиотеки для Godot](https://github.com/Calinou/kenney-interface-sounds). В комплекте есть [лицензия CC0](https://github.com/Calinou/kenney-interface-sounds/blob/master/addons/kenney_interface_sounds/LICENSE.txt).
+- Мелодия, бас, ударные, бормотание и дополнительные эффекты синтезируются в sound.js. Встроенные WAV хранятся в samples.js. Игра не обращается к сайтам за звуком.
+
+## Запуск и проверка
+
+Откройте play.html в браузере. Для работы над исходниками открывайте index.html. Команда `node build.cjs` обновляет автономную версию. Команда `node --test round.test.cjs` запускает проверки вопросов и правил.

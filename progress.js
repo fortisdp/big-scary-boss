@@ -1,0 +1,52 @@
+'use strict';
+const Progress=(()=>{
+  const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
+  const key='big-scary-boss-v2';
+  function status(save,id){
+    const n=ids.indexOf(id);
+    if(n<0)return 'locked';
+    if(save.interviews[id].passed)return 'passed';
+    // A migrated later pass also opens the skipped districts.
+    if(n&&!ids.slice(n-1).some(k=>save.interviews[k].passed))return 'locked';
+    return save.lessons[id].every(Boolean)?'interview':'lessons';
+  }
+  function restore(data){
+    const save={lessons:{},interviews:{},current:ids[0]};
+    for(const id of ids){
+      const old=data?.interviews?.[id],passed=old?.passed===true;
+      const acc=old?.bestAccuracy;
+      save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
+      save.lessons[id]=[0,1,2].map(i=>passed||data?.lessons?.[id]?.[i]===true);
+    }
+    save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
+    return save;
+  }
+  function migrate(v1){
+    const interviews={};
+    if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
+    return restore({interviews});
+  }
+  function write(save,storage){
+    try{(storage??localStorage).setItem(key,JSON.stringify(save));}catch{}
+  }
+  function read(storage){
+    const get=k=>{try{return JSON.parse((storage??localStorage).getItem(k));}catch{return null;}};
+    const data=get(key);
+    if(data?.lessons&&data?.interviews)return restore(data);
+    const save=migrate(get('big-scary-boss-v1'));
+    write(save,storage);
+    return save;
+  }
+  function recordLesson(save,id,i,storage){
+    if(status(save,id)==='locked'||![0,1,2].includes(i))return;
+    save.lessons[id][i]=true;write(save,storage);
+  }
+  function recordWin(save,id,accuracy,storage){
+    if(!['interview','passed'].includes(status(save,id)))return;
+    const row=save.interviews[id];
+    row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
+    save.current=restore(save).current;write(save,storage);
+  }
+  return {ids,status,migrate,read,recordWin,recordLesson};
+})();
+if(typeof module!=='undefined')module.exports=Progress;

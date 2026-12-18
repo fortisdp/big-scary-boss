@@ -15,8 +15,8 @@
 
 - Звук клавиш записал G.M_Isaac. Использованы [Retro Keyboard Keystroke](https://freesound.org/s/860241/) и [Retro Enter Key](https://freesound.org/s/860239/) в [обрезанной версии для DOS-клавиатуры](https://github.com/BrennenJohnston/openscad-assistive-forge/blob/main/THIRD_PARTY_NOTICES.md), файлы d1.wav и d2.wav. Лицензия [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Эффекты реакций, реплик и лифта взяты из [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds). Использованы файлы question_002, confirmation_001, bong_001, glass_002, error_007, switch_001, drop_001 и tick_001 из [копии библиотеки для Godot](https://github.com/Calinou/kenney-interface-sounds). В комплекте есть [лицензия CC0](https://github.com/Calinou/kenney-interface-sounds/blob/master/addons/kenney_interface_sounds/LICENSE.txt).
-- Мелодия, бас, ударные, бормотание и дополнительные эффекты синтезируются в sound.js. Встроенные WAV хранятся в samples.js. Игра не обращается к сайтам за звуком.
+- Четыре темы для этажей написаны в `music.js`. Синтезатор в `voices.js` создаёт вымышленные слоги из звуковых импульсов, шума и резонансов. В `sound.js` эти голоса и музыка смешиваются со звуками клавиш и эффектами. Встроенные WAV хранятся в `samples.js`. Игра не обращается к сайтам за звуком.
 
 ## Запуск и проверка
 
-Откройте play.html в браузере. Для работы над исходниками открывайте index.html. Команда `node build.cjs` обновляет автономную версию. Команда `node --test round.test.cjs` запускает проверки вопросов и правил.
+Откройте play.html в браузере. Для работы над исходниками открывайте index.html. Команда `node build.cjs` обновляет автономную версию. Команда `node --test` запускает все проверки игры.

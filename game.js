@@ -10,14 +10,31 @@ const used=new Set();
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let mode='lobby', slide=0, slideTime=0, selection=0, portraitTime=0;
 let records=[0,0,0,0];
+const bestScores=[0,0,0,0], runs=[null,null,null,null];
 try{
   const saved=JSON.parse(localStorage.getItem('big-scary-boss-v1'));
   if(Array.isArray(saved))records=records.map((_,i)=>Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=15?saved[i]:0);
+  const scores=JSON.parse(localStorage.getItem('boss-scores-v2'));
+  for(let i=0;i<4;i++){
+    const run=scores?.runs?.[i],best=scores?.bestScores?.[i];
+    if(Number.isInteger(best)&&best>=0)bestScores[i]=best;
+    if(run&&['index','score','bestChain','cleanCount','chain'].every(k=>Number.isInteger(run[k])&&run[k]>=0)
+       &&run.index<interviews[i].questions.length)runs[i]=run;
+  }
 }catch{}
+function saveScore(){
+  const {id,score,chain,bestChain,cleanCount,progress,phase}=game;
+  bestScores[id]=Math.max(bestScores[id],score);
+  runs[id]=phase==='hired'?null:{index:progress,score,chain,bestChain,cleanCount};
+  try{
+    localStorage.setItem('big-scary-boss-v1',JSON.stringify(records));
+    localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores,runs}));
+  }catch{}
+}
 let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;
 let cheerUntil=0, keyUntil=0, pressedKey='', touchKeys=false;
 let eventName='', W,H,topY,answerY, pointer=0, prevTime=performance.now();
-let gesture='',gestureTime=0;
+let gesture='',gestureTime=0,timerStart=0;
 const dialogue=interviews.map((_,id)=>new Dialogue(id));
 let reply='',replyUntil=0,replyKind='';
 let dirty=true, prevArt=-100, prevUI='';
@@ -88,10 +105,10 @@ function announce(){
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или выбрать этаж.';
   else if(game.phase==='fired'||game.phase==='hired')
-    live.textContent=(game.phase==='fired'?'Убирайся отсюда!':'Вы приняты!')+' Точность '+game.accuracy+' процентов.';
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда!':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
   else {
     const {code,clue,words}=game.question;
-    live.textContent=game.phase==='correct'?reply:code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски.';
+    live.textContent=game.phase==='correct'?reply+' Плюс '+game.award.points+' очков.':code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски. Время '+game.seconds+' секунд.';
   }
 }
 function changeMode(next){
@@ -100,30 +117,35 @@ function changeMode(next){
 }
 function showSlide(i){
   if(i>=storyboard.length){
+    timerStart=performance.now();
     changeMode('playing');audio.play('next',game.id);
     return;
   }
   slide=i;slideTime=clock;
   changeMode('intro');audio.play(storyboard[i][0],game.id);
 }
-function startLevel(id,index=0) {
-  game=new Interview(id,index);
+function startLevel(id,index=0,resume=false) {
+  const run=resume?runs[id]:null;
+  game=new Interview(id,run?.index??index,matchMedia('(pointer: coarse)').matches);
+  if(run)Object.assign(game,run);
   selection=id;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
   reply='';replyUntil=0;
   showSlide(0);
 }
 function pause(){
+  if(!paused)updateTimer(performance.now());
   paused=!paused;dirty=true;
-  if(paused)keys.blur();
+  if(paused){keys.blur();audio.stopVoice();}
+  else timerStart=performance.now();
   announce();
 }
 function choose(id) {
   audio.start();
   if(id==='sound')audio.toggle();
-  else if(id==='menu')changeMode('lobby');
+  else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
   else if(mode==='lobby'&&id.startsWith('floor')){
     const floor=Number(id.at(-1));
-    startLevel(floor,records[floor]<15?records[floor]:0);
+    startLevel(floor,records[floor]<15?records[floor]:0,true);
   }else if(mode==='intro'){
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
@@ -131,38 +153,54 @@ function choose(id) {
     if(id==='music')audio.music=!audio.music;
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
-    if(id==='retry')startLevel(game.id);
+    if(id==='retry'){startLevel(game.id);saveScore();}
     if(id==='again'){
       if(game.phase==='hired')startLevel((game.id+1)%4);
-      else startLevel(game.id,game.index);
+      else startLevel(game.id,game.index,true);
     }
     if(id==='type')keys.focus({preventScroll:true});
   }
   if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();
   dirty=true;
 }
+function nextQuestion(){
+  game.advance();audio.play('next',game.id);eventName=gesture=reply='';replyUntil=0;
+  timerStart=performance.now();announce();dirty=true;
+}
+function updateTimer(now){
+  if(mode!=='playing'||paused||game.phase!=='typing')return;
+  const before=game.seconds;
+  const result=game.tick(Math.max(0,now-timerStart));
+  timerStart=Math.max(now,timerStart);
+  if(result)react(result);
+  else if(game.seconds<=4&&before!==game.seconds)audio.play('tick',game.id);
+}
 function type(key) {
   if(mode!=='playing'||paused||key.length!==1||key===' '||key==='-')return;
-  if(game.phase==='correct') {
-    if(clock-eventTime<290)return;
-    game.advance();announce();
-  }
+  if(game.phase!=='typing')return;
+  updateTimer(performance.now());
   const result=game.type(key);
   if(!result)return;
-  audio.start();audio.play(result,game.id);
+  pressedKey=letterFor(key);keyUntil=clock+108;
+  react(result);
+}
+function react(result){
+  audio.start();audio.play(result,game.id,game.clean&&!!game.award);
+  const timeout=result==='timeout';
+  if(timeout)result='miss';
   eventName=result;eventTime=clock;dirty=true;
   if(result!=='hit'){
     gesture=result;gestureTime=clock;
     replyKind=result==='miss'&&game.mood===1-limit?'warning':result;
-    reply=['miss','warning','correct','bonus'].includes(replyKind)?dialogue[game.id].next(replyKind):'';
+    if(timeout)reply='Время вышло! Ещё 5 секунд.';
+    else reply=['miss','warning','correct','bonus'].includes(replyKind)?dialogue[game.id].next(replyKind):'';
     replyUntil=clock+(result==='bonus'?1050:1500);
   }
-  pressedKey=letterFor(key);keyUntil=clock+108;
   if(result==='bonus')cheerUntil=clock+490;
-  if(result==='miss'||result==='fired')cheerUntil=0;
+  if(result==='miss'||result==='fired'){cheerUntil=0;saveScore();}
   if(result==='correct'||result==='hired'){
     records[game.id]=Math.max(records[game.id],game.progress);
-    try{localStorage.setItem('big-scary-boss-v1',JSON.stringify(records));}catch{}
+    saveScore();
   }
   if(result==='hired'||result==='fired')keys.blur();
   if(game.phase!=='typing')announce();
@@ -193,6 +231,7 @@ document.addEventListener('keydown',e=>{
   }
   if(key==='Enter'){
     if(paused)choose('resume');
+    else if(game.phase==='correct'&&clock-eventTime>450)nextQuestion();
     else if(game.phase==='fired'||game.phase==='hired')choose('again');
     return;
   }
@@ -250,24 +289,30 @@ function draw() {
   }
   const age=clock-eventTime, fired=game.phase==='fired',hired=game.phase==='hired';
   const end=fired||hired, correct=game.phase==='correct';
-  const miss=eventName==='miss'&&age<385, bonus=clock<cheerUntil;
+  const miss=eventName==='miss'&&age<385, bonus=clock<cheerUntil&&game.phase==='typing';
   const gestureAge=clock-gestureTime;
   const artTime=reduced.matches?620:clock;
   const active=(miss||bonus||correct||gesture&&gestureAge<1150||end&&age<2350)&&!reduced.matches;
-  const shake=fired&&age<440&&!reduced.matches?round(2*Math.sin(age*.08)):0;
+  const shake=!reduced.matches&&((fired&&age<580)||(gesture==='miss'&&gestureAge<290))?round(2*Math.sin(gestureAge*.08)):0;
   if(dirty||(!paused&&clock-prevArt>=(active?32:80))) {
     prevArt=clock;
     ctx=scene.getContext('2d');
     ctx.drawImage(room,0,0);
+    const fx=gesture==='miss'||fired?'bad':(correct||hired)&&game.clean?'perfect':bonus?'bonus':'';
+    if(fx)reactionArt(W,H,topY,fx,gestureAge,game.chain,false,reduced.matches);
+    // Flying paperwork passes behind the boss so the pointing hand stays visible.
+    if(fired)ending(age-175,false);
     at(round(W/2)-240,topY,()=>{
       floorDetail(game.id,artTime);
-      at(shake,0,()=>character(artTime,{id:game.id,mood:game.mood,fired,hired,miss,bonus,correct,age,gesture,gestureAge,still:reduced.matches}));
+      at(shake,0,()=>character(artTime,{id:game.id,mood:game.mood,fired,hired,miss,bonus,correct,age,gesture,gestureAge,still:reduced.matches,talking:!paused&&audio.speaking()}));
     });
-    if(end)ending(age,hired);
+    if(fx)reactionArt(W,H,topY,fx,gestureAge,game.chain,true,reduced.matches);
+    if(hired)ending(age,true);
+    if(fired)exitSign(W,topY,reduced.matches?1000:age);
   }
   const showResult=fired||hired&&age>=1350;
   const aside=clock<replyUntil&&game.phase==='typing'?reply:'';
-  const uiKey=[aside,game.phase,showResult,miss,bonus,round(10*pointer),paused,audio.muted,clock<keyUntil].join();
+  const uiKey=[aside,game.phase,showResult,miss,bonus,round(10*pointer),paused,audio.muted,clock<keyUntil,game.seconds,game.speed,Math.floor(game.fraction*380)].join();
   if(!dirty&&uiKey===prevUI&&(!active||paused))return;
   prevUI=uiKey;
   used.clear();
@@ -285,7 +330,7 @@ function draw() {
     used.clear();
     pauseCard(W,H,game);
   }
-  toolbar(W,game,audio.muted,paused,pointer,bonus);
+  toolbar(W,game,audio.muted,paused,pointer,bonus,reduced.matches?1000:age);
   finishUI();
 }
 function frame(now) {
@@ -293,14 +338,15 @@ function frame(now) {
   prevTime=now;
   if(!paused&&!document.hidden) {
     clock+=dt;
+    updateTimer(now);
     if(mode==='intro'&&clock-slideTime>=storyboard[slide][1])showSlide(slide+1);
     const diff=game.mood-pointer;
     pointer=(reduced.matches||Math.abs(diff)<.01)?game.mood:pointer+diff*(1-Math.exp(-dt/69));
-    if(mode==='playing'&&game.phase==='correct'&&clock-eventTime>1600) {
-      game.advance();eventName='';audio.play('next',game.id);announce();dirty=true;
+    if(mode==='playing'&&game.phase==='correct'&&clock-eventTime>1750) {
+      nextQuestion();
     }
   }
-  audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1);
+  audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
   requestAnimationFrame(frame);
 }

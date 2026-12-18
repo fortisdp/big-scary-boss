@@ -100,7 +100,7 @@ function soundControl(x,y,muted){
   });
   target('sound',muted?'Включить звук':'Выключить звук',x,y,26,25);
 }
-function toolbar(W,game,muted,paused,pointer,flash){
+function toolbar(W,game,muted,paused,pointer,flash,age){
   const stacked=W<407;
   const x=stacked?5:9,y=stacked?1:8;
   const width=stacked?66:70;
@@ -117,7 +117,8 @@ function toolbar(W,game,muted,paused,pointer,flash){
     if(hover==='pause')rect(-9,-9,18,18,'#ffffff29');
   });
   const trackWidth=2*Math.floor(Math.min(452,W-(stacked?10:161))/2);
-  meter(round(W/2),trackWidth,pointer,flash,stacked);
+  const lift=game.phase==='fired'?between(age,160,340):0;
+  if(lift<1)at(0,-56*lift,()=>meter(round(W/2),trackWidth,pointer,flash,stacked));
   target('pause',paused?'Вернуться в игру':'Пауза и выбор этажа',pauseX,y,26,25);
 }
 function bubbleFrame(x,y,w,h,down) {
@@ -143,10 +144,12 @@ function wrap(text,width,size,weight=.5){
 }
 function speech(W,top,game,miss,age,tall,reply) {
   const small=W<407;
-  const w=small?Math.min(W-20,267):Math.min(149,round(W/2)-86);
-  const h=small?(tall?70:54):91;
+  const fail=game.phase==='fired',delight=game.phase==='correct'||game.phase==='hired';
+  const w=small?(fail?Math.min(210,W-151):Math.min(W-20,267)):Math.min(149,round(W/2)-86);
+  const h=small?(fail?52:tall?70:54):delight?54:91;
   const x=small?round((W-w)/2):round(W/2)-w-77;
-  const y=tall?Math.max(51,round(top*.78)-19):small?top-20:top+52;
+  const baseline=tall?Math.max(51,round(top*.78)-19):small?top-20:top+(delight?42:52);
+  const y=fail&&small?baseline-43*between(age,135,330):baseline;
   const bounce=(game.phase==='fired'&&age<1050||miss)?round(Math.sin(age*.08)*2):0;
   at(x+bounce,y,()=>{
     bubbleFrame(0,0,w,h,small);
@@ -180,36 +183,67 @@ function speech(W,top,game,miss,age,tall,reply) {
   });
 }
 
+function coin(x,y){
+  oval(x,y,6,6,'#a95137');oval(x,y-1,6,6,gold);oval(x,y-1,4,4,'#ed8a30');
+  rect(x-1,y-4,2,7,'#ffed93');rect(x-4,y-5,3,1,paper);rect(x-5,y-4,1,2,paper);
+}
+function watch(x,y,tone,fraction){
+  rect(x-2,y-9,5,2,tone);rect(x-1,y-7,2,2,tone);
+  oval(x,y,6,6,tone);oval(x,y,4,4,panelBlue);
+  const a=(1-fraction)*Math.PI*2;
+  line(x,y,x+3*Math.sin(a),y-3*Math.cos(a),tone);
+  rect(x-1,y-1,2,2,paper);
+}
+function mult(n){return '×'+n.toFixed(2).replace(/0$/,'');}
+
 function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
   const w=Math.min(395,W-18),mid=round(w/2);
   const revealed=game.revealed;
   const words=game.question.words;
+  const done=!!game.award;
+  const fraction=game.fraction,urgent=game.seconds<=4;
+  const timeColor=urgent?red:game.seconds<8?gold:'#59e3e2';
+  const scoreColor=done&&game.clean?mint:gold;
   at((W-w)/2+(miss?Math.sin(age*.09)*2:0),y,()=>{
-    panel(0,0,w,66,true);
-    const done=game.phase==='correct'||game.phase==='hired';
-    const caption=done?'ВЕРНО!':miss?'ПРОМАХ!':'РАСШИФРУЙ · EN';
-    const tone=done?mint:miss?red:gold;
-    const text=aside||caption;
-    label(text,13,11,aside?(kind==='bonus'?mint:'#ffa38b'):tone,1,'left',.5);
-    const totals=game.pos+' / '+game.length;
-    const totalX=Math.max(mid,round(21+measure(text,1,.5)+measure(totals,1,.5)/2));
-    if(totalX+measure(totals,1,.5)/2<w-88)label(totals,totalX,11,ice,1,'center',.5);
-    const count='СЕРИЯ '+game.streak;
-    flame(w-29-measure(count,1,.5),7-(bonus?2:0),bonus);
-    label(count,w-13,11,bonus?mint:paper,1,'right',.5);
-    rect(12,23,w-24,1,'#455171');
-    rect(12,23,(w-24)*game.pos/game.length,1,mint);
-    // Fixed-width slots never use the geometry of letters that haven't been earned.
+    panel(0,0,w,70,true);
+    if(miss||done){
+      const color=miss?red:scoreColor;
+      rect(8,2,w-16,2,color);rect(8,66,w-16,2,color);
+      rect(2,8,2,54,color);rect(w-4,8,2,54,color);
+    }
+    coin(17,14);
+    label(String(game.score).padStart(5,'0'),28,8,gold,1.5,'left',.5);
+    const chain='СЕРИЯ '+game.chain;
+    const shift=w<325?-7:0;
+    const pos=mid+shift-measure(chain,1,.5)/2+7;
+    flame(pos-17,6-(bonus?1:0),game.chain>0);
+    label(chain,pos,10,game.chain>0?mint:ice,1,'left',.5);
+    if(!done){
+      const speed=mult(game.speed);
+      const right=w-13;
+      const seconds=game.seconds+'с';
+      const tx=right-measure(speed,1,.5)-9;
+      label(speed,right,10,game.overtime?ice:timeColor,1,'right',.5);
+      label(seconds,tx,8,urgent?red:paper,1.5,'right',.5);
+      watch(tx-measure(seconds,1.5,.5)-10,14,timeColor,fraction);
+      rect(12,23,w-24,3,'#42496b');
+      const remain=round((w-24)*fraction);
+      rect(12,23,remain,3,timeColor);rect(12,23,remain,1,'#fffce471');
+      if(remain>0)rect(11+remain,22,2,5,paper);
+    }else{
+      label('+'+game.award.points,w-14,8,scoreColor,1.5,'right',.5);
+      rect(12,23,w-24,2,scoreColor);
+    }
     const gap=7;
     const cell=Math.min(18,Math.floor((w-22-gap*(words.length-1))/game.length));
     const scale=cell>=14?2:cell>=10?1.5:1;
     let x=mid-(cell*game.length+gap*(words.length-1))/2;
     let atIndex=0;
     words.forEach((length,row)=>{
-      const baseline=round(52+(words.length-1)*1.5-row*3);
+      const baseline=round(46+(words.length-1)*1.5-row*3);
       for(let j=0;j<length;j++,atIndex++){
         const current=atIndex===game.pos,filled=atIndex<game.pos;
-        if(current)box(x,baseline-17,cell-1,21,2,miss?'#672844':'#554337');
+        if(current)box(x,baseline-16,cell-1,20,2,miss?'#76263d':'#554337');
         rect(x+1,baseline,cell-3,2,filled?'#47b783':current?(miss?red:gold):'#9cadd2');
         if(filled)label(revealed[atIndex],x+cell/2,baseline-7*scale-2,mint,scale,'center');
         else if(current&&miss)label('!',x+cell/2,baseline-14,red,1.5,'center');
@@ -217,13 +251,22 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
       }
       x+=gap;
     });
+    if(done){
+      const {base,speed,factor}=game.award;
+      label(game.clean?'БЕЗ ОШИБОК!':'ВЕРНО!',13,55,scoreColor,1,'left',.5);
+      label(base+' '+mult(speed)+' ЗА ВРЕМЯ'+(factor>1?' '+mult(factor)+' ЗА СЕРИЮ':''),w-13,55,paper,1,'right',.5);
+    }else{
+      const caption=aside||'РАСШИФРУЙ · EN';
+      label(caption,13,55,aside?(kind==='bonus'?mint:'#ff9983'):ice,1,'left',.5);
+      label(game.pos+' / '+game.length,w-13,55,bonus?mint:ice,1,'right',.5);
+    }
   });
 }
 function keypad(W,H,answerY,game,pressed,miss) {
   const rows=keyboardRows;
   const step=Math.floor((W-10)/rows[0].length);
   const dy=Math.min(42,Math.floor((H-answerY-75)/3));
-  const y=round((answerY+65+H-3*dy)/2);
+  const y=round((answerY+72+H-3*dy)/2);
   box(3,y-5,W-6,dy*3+10,6,'#17182d');
   rows.forEach((row,j)=>{
     const dx=step;
@@ -258,9 +301,9 @@ function pauseCard(W,H,game) {
   label('ПАУЗА',mid,y+12,paper,2,'center',1);
   label('Этаж '+(game.id+1)+' · '+game.job.topic,mid,y+33,gold,1.5,'center',.5);
   label('Расшифруйте сокращение по-английски.',mid,y+54,paper,1,'center',.5);
-  label('Пробелы и дефисы ставятся сами.',mid,y+68,paper,1,'center',.5);
-  label('Ошибка сдвигает шкалу к огню.',mid,y+82,'#ff9982',1,'center',.5);
-  label(streakStep+' верных букв подряд радуют босса.',mid,y+96,mint,1,'center',.5);
+  label('Скорость даёт до ×2, серия ещё до ×2.',mid,y+68,paper,1,'center',.5);
+  label('Промах или тайм-аут обнуляет серию.',mid,y+82,'#ff9982',1,'center',.5);
+  label('За ответ 100 очков, без ошибок 150.',mid,y+96,mint,1,'center',.5);
   action('resume','Продолжить',x+14,y+113,w-28,true);
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);
@@ -270,9 +313,9 @@ function pauseCard(W,H,game) {
 function resultCard(W,y,game) {
   const w=Math.min(W-20,368),x=round((W-w)/2),mid=round(W/2);
   const hired=game.phase==='hired';
-  const stats='Точность '+game.accuracy+'%   ·   Лучшая серия '+game.best;
+  const stats='Лучшая серия '+game.bestChain+'   ·   Рекорд этажа '+bestScores[game.id];
   panel(x,y,w,72,true);
-  const headline=hired?game.id===3?'Вам полагается свой кабинет!':'Увидимся на следующем этаже!':'Мы вам не перезвоним.';
+  const headline=game.score+' очков  ·  '+game.cleanCount+' без ошибок';
   label(headline,mid,y+8,hired?mint:'#ff9076',1.5,'center',.5);
   label(stats,mid,y+25,ice,1,'center',.5);
   action('menu','Этажи',x+12,y+38,round(w*.34)-15);

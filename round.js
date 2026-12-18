@@ -82,6 +82,10 @@ const interviews=courses.map(([topic,entries])=>({
 }));
 const streakStep=6;
 const limit=3;
+// Reading / recall time, then two letters a second and a beat between words.
+function answerSeconds(question,touch=false){
+  return Math.ceil(7+question.letters.length*(touch?.68:.5)+(question.words.length-1)*.5);
+}
 const keyboardRows=['qwertyuiop','asdfghjkl','zxcvbnm'];
 function letterFor(key) {
   const letter=key.toLowerCase();
@@ -90,38 +94,76 @@ function letterFor(key) {
 }
 
 class Interview {
-  constructor(id=0,index=0) {
+  constructor(id=0,index=0,touch=false) {
     this.id=id;
     this.job=interviews[id];
     this.index=index;
     this.pos=this.streak=this.best=this.hits=this.errors=this.mood=0;
+    this.touch=touch;
+    this.score=this.chain=this.bestChain=this.cleanCount=0;
     this.phase='typing';
+    this.beginQuestion();
+  }
+  beginQuestion(){
+    this.pos=0;
+    this.timeLeft=this.duration=answerSeconds(this.question,this.touch)*1000;
+    this.overtime=false;
+    this.clean=true;
+    this.award=null;
   }
   get question() {return this.job.questions[this.index];}
   get length() {return this.question.letters.length;}
   get progress() {return this.index+Number(['hired','correct'].includes(this.phase));}
   get accuracy(){return Math.round(100*this.hits/Math.max(1,this.hits+this.errors));}
+  get speed(){return this.overtime?1:1+Math.ceil(this.timeLeft*10/this.duration)/10;}
+  get seconds(){return Math.ceil(this.timeLeft/1000);}
+  get fraction(){return this.timeLeft/(this.overtime?5000:this.duration);}
+  get chainFactor(){return 1+Math.min(4,Math.max(0,this.chain-1))*.25;}
+  fault(reason){
+    this.errors++;this.streak=this.chain=0;this.clean=false;this.mood--;
+    if(this.mood<=-limit){this.phase='fired';return 'fired';}
+    return reason;
+  }
+  tick(ms){
+    if(this.phase!=='typing'||!(ms>0))return;
+    this.timeLeft-=ms;
+    let event;
+    while(this.timeLeft<=0){
+      this.overtime=true;
+      event=this.fault('timeout');
+      if(event==='fired'){this.timeLeft=0;break;}
+      this.timeLeft+=5000;
+    }
+    return event;
+  }
+  reward(){
+    if(this.clean){this.cleanCount++;this.chain++;}
+    this.bestChain=Math.max(this.bestChain,this.chain);
+    const base=this.clean?150:100, speed=this.speed, factor=this.chainFactor;
+    const points=Math.round(base*speed*factor);
+    this.award={base,speed,factor,points};
+    this.score+=points;
+  }
   // The renderer, touch keyboard and accessibility layer see only the earned prefix.
   get revealed(){return this.question.letters.slice(0,this.pos);}
   advance(){
     if(this.phase!=='correct')return;
-    this.phase='typing';this.index++;this.pos=0;
+    this.phase='typing';this.index++;this.beginQuestion();
   }
   type(key){
     if(this.phase!=='typing'||key.length!==1||key===' '||key==='-')return;
     if(letterFor(key)!==this.question.letters[this.pos].toLowerCase()){
-      this.errors++;this.streak=0;this.mood--;
-      if(this.mood<=-limit)this.phase='fired';
-      return this.phase==='fired'?'fired':'miss';
+      return this.fault('miss');
     }
     this.pos++;this.hits++;this.best=Math.max(this.best,++this.streak);
     const bonus=this.streak%streakStep===0;
     if(bonus)this.mood=Math.min(limit,this.mood+1);
     if(this.pos===this.length){
+      this.reward();
       this.phase=this.index===this.job.questions.length-1?'hired':'correct';
       return this.phase;
     }
     return bonus?'bonus':'hit';
   }
 }
-if(typeof module!=='undefined') module.exports={Interview,interviews,letterFor};
+if(typeof module!=='undefined') module.exports={Interview,interviews,letterFor,answerSeconds};

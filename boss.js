@@ -86,12 +86,16 @@ function faceBase(angry) {
   path('#321d32',1,-15,-55,-4,-51,10,-48,24,-49);
 }
 
-function catBase() {
+function catBase(mood,t) {
+  const perk=mood<0?11:mood>0?-3:0;
   both(()=>{
+    const twitch=round(perk+2*Math.sin(t/281));
+    at(-round(twitch*.5),twitch,()=>{
     poly(ink,-51,-7,-50,-49,-44,-57,-37,-56,-13,-39,-8,-26);
     poly('#e7782b',-48,-8,-47,-48,-43,-53,-38,-52,-15,-36,-16,-26);
     poly('#b43e42',-43,-18,-43,-47,-39,-47,-20,-32);
     poly('#fd8c75',-40,-23,-41,-44,-24,-32);
+    });
   });
   box(-49,-43,99,78,24,ink);box(-46,-40,93,72,22,'#df6328');
   box(-45,-39,88,65,21,'#ffa239');
@@ -152,7 +156,14 @@ function eyes(cat,mood,blink,shock,cheer) {
 }
 function mouth(cat,mood,open) {
   const happy=mood>0;
-  if(open) {
+  if(happy){
+    const low=open?33:28;
+    poly(ink,-23,13,-9,16,9,16,23,13,19,22,11,low-1,4,low+1,-6,low+1,-13,low-2,-19,22);
+    poly('#82273c',-17,18,17,18,10,low-4,5,low-1,-6,low-1,-12,low-4);
+    poly(paper,-18,16,-8,18,9,18,18,16,13,21,6,22,-8,22,-14,20);
+    if(open){box(-8,26,17,5,2,'#ff6061');rect(-5,27,7,1,'#ffb070');}
+    if(cat)both(()=>poly(paper,-16,17,-10,19,-12,24));
+  } else if(open) {
     const v=cat?-4:0;
     box(-16,14+v,33,19,8,ink);
     box(-12,16+v,25,14,6,'#722039');
@@ -160,10 +171,6 @@ function mouth(cat,mood,open) {
     rect(-5,26+v,7,1,'#ffa273');
     box(-12,16+v,25,5,2,'#fff6d6');
     rect(2,16+v,1,3,'#e3a38a');
-  } else if(happy) {
-    poly(ink,-18,16,-9,19,10,19,18,15,15,23,8,28,-6,28,-14,24);
-    poly(paper,-14,20,-7,21,11,20,14,19,12,22,7,25,-7,25);
-    rect(1,21,1,3,'#c39078');
   } else if(mood<0) {
     box(-11,19,23,8,3,ink);rect(-8,21,17,3,paper);
     for(let x=-5;x<9;x+=5) rect(x,21,1,3,'#c39078');
@@ -177,49 +184,91 @@ function mouth(cat,mood,open) {
     poly('#fb8171',-6,6,-4,5,6,5,1,10,-1,10);
     rect(-4,5,4,2,'#ffbc99');
   } else {
-    both(()=>{
+    at(0,happy?-3:open?-1:0,()=>both(()=>{
       poly(ink,0,7,-12,5,-19,8,-27,15,-32,13,-29,20,-23,22,-11,21,0,15);
       poly('#5a2d37',0,10,-12,7,-19,10,-25,16,-29,17,-25,20,-13,19,-4,16);
       poly('#8d4437',-8,10,-16,10,-24,17,-16,14,-9,14);
       path('#bd6443',1,-21,14,-15,10,-11,10);
-    });
+    }));
     box(-12,-4,25,17,7,ink);box(-10,-4,21,15,6,'#db6042');
     box(-9,-6,17,14,6,'#ff955c');rect(-6,-3,8,3,'#ffe398');
     rect(-8,0,4,1,'#ffd284');rect(3,7,4,2,'#b14e3e');
   }
 }
+// The jacket continues below the desk when seated. Its waist, vents and
+// second button come into view when the boss pushes up from the chair.
+function torso(id,y,mood) {
+  const [dark,mid,light]=suits[id];
+  ctx.save();ctx.beginPath();ctx.rect(-80,0,160,166-y);ctx.clip();
+  both(()=>{
+    poly(ink,0,9,-29,14,-53,20,-60,31,-51,54,-56,113,0,113);
+    poly(dark,0,12,-28,17,-51,22,-56,33,-48,54,-53,112,0,112);
+    poly(mid,0,15,-28,16,-50,23,-53,37,-44,55,-45,85,-38,97,-40,111,-8,111,-2,96);
+    poly(light,-27,16,-51,22,-55,29,-45,25);
+    poly(ink,-26,12,-45,27,-35,33,-43,39,-7,79,0,79,0,22);
+    poly(light,-25,17,-41,27,-30,33,-39,39,-3,76,0,71);
+    poly(mid,-25,19,-37,27,-27,33,-36,39,0,74,-11,45);
+    path(dark,2,-47,66,-39,77,-22,83);
+    path(ink,2,-42,87,-23,90,-23,94,-42,92);
+    line(-41,87,-23,89,light);
+  });
+  poly(ink,-31,15,31,15,0,77);
+  poly('#b3b4d1',-28,16,27,16,0,70);
+  poly(ink,-7,41,6,41,11,56,0,75,-11,56);
+  poly('#ad2943',-4,41,4,41,8,55,0,70,-8,55);
+  poly('#fa4939',-4,45,1,46,4,59,-1,68,-7,55);
+  both(()=>{
+    poly(ink,0,31,-29,13,-21,49,-16,53);
+    poly(paper,-2,33,-25,21,-17,49);
+    poly('#b0aac8',-5,35,-24,23,-14,43);
+  });
+  if(id===1){
+    both(()=>{
+      poly(ink,0,40,-19,33,-23,37,-22,53,-16,55,0,47);
+      poly('#cc2942',0,42,-18,36,-20,39,-19,52,-15,52,0,45);
+      poly('#ff624c',0,42,-16,37,-18,40,-14,45);
+    });
+    box(-7,37,14,15,3,ink);box(-5,39,10,11,2,'#fa4a3d');rect(-3,40,6,2,'#ffab5d');
+  }else if(id===2){
+    both(()=>{for(let i=0;i<6;i++)oval(-22+4*i,32+i*3,3,3,'#fff6d3');});
+    oval(0,48,7,7,ink);oval(0,48,5,5,gold);oval(0,48,3,4,'#00a9a2');
+  }else if(id===3){
+    box(-24,33,48,29,4,ink);box(-22,36,44,24,2,'#445272');
+    for(let i=0;i<7;i++)rect(-17+5*i,44,3,10,i<4+mood?'#6cffe1':ink);
+  }else{
+    poly(ink,-13,35,12,35,7,48,-7,48);
+    poly('#e43537',-9,37,9,37,4,46,-5,46);rect(-5,40,6,2,'#ff8354');
+  }
+  rect(29,46,16,3,ink);poly('#fff8de',29,46,34,41,37,44,41,40,44,46);
+  for(const [x,v] of [[-35,36],[0,80],[0,96]]){
+    oval(x,v,4,4,ink);oval(x,v,3,3,'#d56f39');oval(x-1,v-1,2,2,gold);
+    rect(x-2,v-2,2,1,paper);
+  }
+  ctx.restore();
+}
+
 function character(t,state) {
   const {id,mood=0,fired,hired,miss,bonus,correct,age,talking} = state;
-  const cat=id===1, metal=id===3;
+  const cat=id===1;
   const cheer=hired||correct||bonus;
   const emotion=fired?-3:cheer?3:miss?-2:mood;
-  const shout=fired && (age<1450 || age%2300<850);
+  const pose=acting(t,state),{ms,y,nod,lean,thrust,stand,joy}=pose;
+  const shout=fired && (ms<1500 || ms%2300<850);
   const blink=(t%3600)<100 && !shout;
-  const breathe=round(1.3*Math.sin(t*.0036));
-  const bob=cheer?round(1.7+1.6*Math.sin(t*.013)):0;
-  const jolt=state.still?0:shout||miss?round(Math.sin(age*.055)*Math.max(0,3-age/95)):0;
+  const jolt=state.still?0:miss||shout?round(3*Math.sin(ms*.054)*(1-between(ms,80,290))):0;
+  const faceX=lean+jolt+round(thrust*8),faceY=y+nod;
   at(245,0,()=>{
-    chair(cat||id===2);
-    at(jolt,104+breathe-bob,()=>{
-      jacket(cat);
-      if(id===2){
-        both(()=>{
-          poly('#156572',-18,25,-42,36,-23,34,-9,57,-27,14,-59,25,-65,35,-43,29,-23,55);
-          for(let i=0;i<5;i++)oval(-22+5*i,32+i*3,3,3,'#fff6d3');
-        });
-        oval(0,46,6,6,ink);oval(0,46,4,4,gold);oval(0,46,2,3,'#00a9a2');
-      }
-      if(metal){
-        box(-24,33,48,29,4,ink);box(-22,36,44,24,2,'#445272');
-        for(let i=0;i<7;i++)rect(-17+5*i,44,3,10,i<4+mood?'#6cffe1':ink);
-      }
-      at(0,(miss?-3:0)+(shout?-4:0),()=>{
-        bossHead(id,emotion,blink,miss||fired,cheer,shout||miss||(talking&&t%238<139)||((correct||hired)&&t%300<190),t);
-      });
+    at(round(-13*stand),round(6*stand),()=>chair(cat||id===2));
+    const sides=[-1,1].map(side=>armRig(t,state,pose,side));
+    both(side=>sides[side>0?1:0].back());
+    at(lean,y,()=>torso(id,y,mood));
+    at(faceX,faceY,()=>{
+      const open=shout||miss||talking||((correct||hired)&&t%420<235);
+      bossHead(id,emotion,blink,miss||fired,cheer,open,t);
     });
-    arms(t,state);
+    both(side=>sides[side>0?1:0].front());
     if(emotion<0){
-      at(40+jolt,63+breathe,()=>{
+      at(40+faceX,faceY-38,()=>{
         for(let i=0;i<4;i++){
           ctx.rotate(Math.PI/2);
           path(ink,5,0,-10,1,-5,5,-1,9,0);
@@ -228,18 +277,16 @@ function character(t,state) {
       });
     }
     if(emotion>=2){
-      for(const [x,y] of [[-53,60],[54,85],[78,65],[-66,123]]) {
-        spark(x,y,'#ffef79',3+round(Math.sin(x+t/120)*2));
-      }
+      for(const [x,v] of [[-53,60],[54,85],[78,65],[-66,123]])
+        spark(x,v-4*joy,'#ffef79',3+round(Math.sin(x+t/120)*2));
     }
   });
 }
-
 function bossHead(id,mood=0,blink=false,shock=false,cheer=false,open=false,t=0){
   if(id===3)return monitorHead(mood,blink,open,t);
   if(id===2)return directorHead(mood,blink,open);
   const cat=id===1;
-  if(cat)catBase();else faceBase(mood<0);
+  if(cat)catBase(mood,t);else faceBase(mood<0);
   eyes(cat,mood,blink,shock,cheer);
   mouth(cat,mood,open);
 }
@@ -284,7 +331,7 @@ function directorHead(mood,blink,open,wink=false){
   });
   path('#b7554c',1,0,1,-4,8,0,10,3,9);
   rect(-22,15,2,2,ink);
-  if(open){
+  if(open&&!smile){
     box(-12,13,24,16,7,'#b91f4a');box(-9,16,18,10,4,ink);
     rect(-6,16,12,3,paper);rect(-4,23,9,3,'#ff6671');
   }else if(smile){
@@ -317,7 +364,7 @@ function monitorHead(mood,blink,open,t){
     }
     rect(-32,2,6,2,color);rect(-24,2,2,2,color);
   });
-  if(open){
+  if(open&&mood<=0){
     for(let i=0;i<9;i++)rect(-13+i*3,5,2,4+4*Math.sin(i+t/62),color);
   }else path(color,2,-12,mood>0?4:mood<0?11:7,-6,8,6,8,11,mood>0?4:mood<0?11:7);
   for(let x=-32;x<=9;x+=5)rect(x,25,3,6,'#693c3d');

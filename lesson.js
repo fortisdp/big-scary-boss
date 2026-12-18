@@ -1,0 +1,47 @@
+'use strict';
+const Lesson=(()=>{
+  const rules=typeof module!=='undefined'?require('./round.js'):{makeQuestion,matchNext,shuffle,streakStep};
+  return class Lesson{
+    constructor(job,number,random=Math.random){
+      this.job=job;this.number=number;this.codes=job.lessons[number];
+      this.step='explain';this.index=this.card=this.streak=0;
+      const build=(c,k,m)=>rules.makeQuestion(c,job.terms[c],k,m);
+      // Each term occurs twice. Include calculations while retaining reverse recall.
+      const mixed=this.codes.map((c,i)=>build(c,job.terms[c].calc&&(i<4||!this.codes.slice(0,4).some(k=>job.terms[k].calc))?'calc':'name'));
+      this.drill=rules.shuffle([...this.codes.map(c=>build(c,'full')),...mixed],random);
+      this.mock=rules.shuffle(this.codes,random).map(c=>build(c,'full',true));
+    }
+    get code(){return this.step==='explain'?this.codes[this.index]:this.question?.code;}
+    get term(){return this.job.terms[this.code];}
+    get question(){return this.variant||this.queue?.[this.index];}
+    get revealed(){return this.question.letters.slice(0,this.pos);}
+    get length(){return this.question.letters.length;}
+    get mask(){return this.step==='mock'&&!this.misses;}
+    get hint(){return this.misses>=2||this.step==='mock'&&this.misses?this.question.letters[this.pos]:'';}
+    advance(){
+      if(this.step==='done')return;
+      if(this.step==='explain'){
+        this.card=(this.card+1)%4;
+        if(this.card||++this.index<5)return;
+        this.step='drill';this.index=0;
+      }else{
+        if(this.phase!=='correct')return;
+        if(++this.index===this.queue.length){
+          this.step=this.step==='drill'?'mock':'done';this.index=this.streak=0;
+        }
+      }
+      this.queue=this[this.step];this.phase=this.step==='done'?'done':'typing';
+      this.variant=null;this.pos=this.misses=0;
+    }
+    type(key){
+      if(this.phase!=='typing'||key.length!==1||' -&'.includes(key))return;
+      if(!rules.matchNext(this,key)){
+        this.misses++;this.streak=0;return 'hint';
+      }
+      this.misses=0;this.streak++;
+      if(this.pos===this.length)return this.phase='correct';
+      return this.streak%rules.streakStep?'hit':'bonus';
+    }
+  };
+})();
+if(typeof module!=='undefined')module.exports={Lesson};

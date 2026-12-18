@@ -13,6 +13,31 @@ function letterFor(key) {
   return pos<0?letter:keyboardRows.join('')[pos];
 }
 
+function shuffle(list,random=Math.random){
+  const out=list.slice();
+  for(let i=out.length-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));
+    [out[i],out[j]]=[out[j],out[i]];
+  }
+  return out;
+}
+function makeQuestion(code,term,kind='full',mock=false){
+  const clue=kind==='calc'?term.calc.q:kind==='name'?term.name:mock?term.ask:'Как расшифровывается '+code+'?';
+  const forms=kind==='calc'?[term.calc.a]:kind==='name'?[code]:[term.full,...term.alt];
+  const choices=forms.flatMap(s=>/ And /i.test(s)?[s,s.replace(/ And /gi,' ')]:[s]).map(s=>{
+    const words=s.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+    return {letters:words.join(''),words:words.map(w=>w.length)};
+  });
+  return {code,kind,clue,choices,...choices[0]};
+}
+// Keep all valid spellings alive until the next keystroke distinguishes them.
+function matchNext(state,key){
+  const q=state.question,prefix=state.revealed+letterFor(key).toUpperCase();
+  const choice=(q.choices||[q]).find(c=>c.letters.startsWith(prefix));
+  if(!choice)return false;
+  if(choice.letters!==q.letters)state.variant={...q,...choice};
+  state.pos++;return true;
+}
 class Interview {
   constructor(id=0,index=0,touch=false) {
     this.id=id;
@@ -25,13 +50,13 @@ class Interview {
     this.beginQuestion();
   }
   beginQuestion(){
-    this.pos=0;
+    this.variant=null;this.pos=0;
     this.timeLeft=this.duration=answerSeconds(this.question,this.touch)*1000;
     this.overtime=false;
     this.clean=true;
     this.award=null;
   }
-  get question() {return this.job.questions[this.index];}
+  get question() {return this.variant||this.job.questions[this.index];}
   get length() {return this.question.letters.length;}
   get progress() {return this.index+Number(['hired','correct'].includes(this.phase));}
   get accuracy(){return Math.round(100*this.hits/Math.max(1,this.hits+this.errors));}
@@ -71,11 +96,11 @@ class Interview {
     this.phase='typing';this.index++;this.beginQuestion();
   }
   type(key){
-    if(this.phase!=='typing'||key.length!==1||key===' '||key==='-')return;
-    if(letterFor(key)!==this.question.letters[this.pos].toLowerCase()){
+    if(this.phase!=='typing'||key.length!==1||key===' '||key==='-'||key==='&')return;
+    if(!matchNext(this,key)){
       return this.fault('miss');
     }
-    this.pos++;this.hits++;this.best=Math.max(this.best,++this.streak);
+    this.hits++;this.best=Math.max(this.best,++this.streak);
     const bonus=this.streak%streakStep===0;
     if(bonus)this.mood=Math.min(limit,this.mood+1);
     if(this.pos===this.length){
@@ -86,4 +111,4 @@ class Interview {
     return bonus?'bonus':'hit';
   }
 }
-if(typeof module!=='undefined') module.exports={Interview,interviews,letterFor,answerSeconds};
+if(typeof module!=='undefined') module.exports={Interview,interviews,letterFor,answerSeconds,streakStep,makeQuestion,matchNext,shuffle};

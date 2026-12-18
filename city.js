@@ -213,7 +213,7 @@ function cityUI(){
   const w=Math.min(W-10,490),x=round((W-w)/2),h=tall?99:62,y=H-h-5;
   const col=state==='locked'?ice:state==='lessons'?gold:mint;
   panel(x,y,w,h,true);
-  const size=tall?56:46;
+  const size=tall?43:46;
   box(x+8,y+7,size+2,size+2,4,ink);
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(!selection){
@@ -230,7 +230,7 @@ function cityUI(){
   label(title,tx,y+9,gold,titleSize,'left',.5);
   label(role,tx,y+25,paper,1,'left',.5);
   label(status,tx,y+38,col,1,'left',.5);
-  label(description,tall?x+14:tx,y+(tall?54:49),ice,1,'left',measure(description,1,.5)>w-(tall?26:size+26)?0:.5);
+  label(description,tall?x+14:tx,y+(tall?55:49),ice,1,'left',measure(description,1,.5)>w-(tall?26:size+26)?0:.5);
   if(tall||w>375){
     const ax=tall?x+10:x+w-104,ay=y+(tall?68:13),aw=tall?w-20:94;
     if(state!=='locked')action('visit',cta,ax,ay,aw,true);

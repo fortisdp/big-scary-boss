@@ -10,33 +10,20 @@ const controls=new Map();
 const used=new Set();
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let mode='lobby', slide=0, slideTime=0, selection=0, portraitTime=0;
-let records=[0,0,0,0];
-const bestScores=[0,0,0,0], runs=[null,null,null,null];
+const bestScores=Array(7).fill(0);
 try{
-  const saved=JSON.parse(localStorage.getItem('big-scary-boss-v1'));
-  if(Array.isArray(saved))records=records.map((_,i)=>Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=15?saved[i]:0);
-  const scores=JSON.parse(localStorage.getItem('boss-scores-v2'));
-  for(let i=0;i<4;i++){
-    const run=scores?.runs?.[i],best=scores?.bestScores?.[i];
-    if(Number.isInteger(best)&&best>=0)bestScores[i]=best;
-    if(run&&['index','score','bestChain','cleanCount','chain'].every(k=>Number.isInteger(run[k])&&run[k]>=0)
-       &&run.index<interviews[i].questions.length)runs[i]=run;
-  }
+  const stored=JSON.parse(localStorage.getItem('boss-scores-v2'))?.bestScores;
+  bestScores.forEach((_,i)=>{if(Number.isSafeInteger(stored?.[i]))bestScores[i]=stored[i];});
 }catch{}
 function saveScore(){
-  const {id,score,chain,bestChain,cleanCount,progress,phase}=game;
-  bestScores[id]=Math.max(bestScores[id],score);
-  runs[id]=phase==='hired'?null:{index:progress,score,chain,bestChain,cleanCount};
-  try{
-    localStorage.setItem('big-scary-boss-v1',JSON.stringify(records));
-    localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores,runs}));
-  }catch{}
+  bestScores[game.id]=Math.max(bestScores[game.id],game.score);
+  try{localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores}));}catch{}
 }
 let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;
 let cheerUntil=0, keyUntil=0, pressedKey='', touchKeys=false;
 let eventName='', W,H,topY,answerY, pointer=0, prevTime=performance.now();
 let gesture='',gestureTime=0,timerStart=0;
-const dialogue=interviews.map((_,id)=>new Dialogue(id));
+const dialogue=lines.map((_,id)=>new Dialogue(id));
 let reply='',replyUntil=0,replyKind='';
 let dirty=true, prevArt=-100, prevUI='';
 
@@ -111,9 +98,9 @@ function announce(){
   if(mode==='school'||mode==='lesson')live.textContent=studyAnnouncement();
   else if(mode==='lobby')live.textContent='Карта города. Выберите чайную или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
-  else if(paused)live.textContent='Пауза. Продолжить или выбрать этаж.';
+  else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(game.phase==='fired'||game.phase==='hired')
-    live.textContent=(game.phase==='fired'?'Убирайся отсюда!':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+game.solution:'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
   else {
     const {code,clue,words}=game.question;
     live.textContent=game.phase==='correct'?reply+' Плюс '+game.award.points+' очков.':code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски. Время '+game.seconds+' секунд.';
@@ -132,11 +119,11 @@ function showSlide(i){
   slide=i;slideTime=clock;
   changeMode('intro');audio.play(storyboard[i][0],game.id);
 }
-function startLevel(id,index=0,resume=false) {
-  const run=resume?runs[id]:null;
-  game=new Interview(id,run?.index??index,matchMedia('(pointer: coarse)').matches);
-  if(run)Object.assign(game,run);
-  selection=id;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
+function startLevel(job,retry=false) {
+  if(retry){
+    game.phase='typing';game.mood=game.streak=0;game.beginQuestion();
+  }else game=companyInterview(job,matchMedia('(pointer: coarse)').matches);
+  selection=job.index+1;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
   reply='';replyUntil=0;
   showSlide(0);
 }
@@ -171,10 +158,11 @@ function choose(id) {
     if(id==='music')audio.music=!audio.music;
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
-    if(id==='retry'){startLevel(game.id);saveScore();}
+    if(id==='retry')startLevel(game.job);
+    if(id==='review'){studyJob=game.job;audio.stopVoice();startLesson(game.reviewLesson);}
     if(id==='again'){
-      if(game.phase==='hired')startLevel((game.id+1)%4);
-      else startLevel(game.id,game.index,true);
+      if(game.phase==='hired')choose('menu');
+      else if(game.phase==='fired')startLevel(game.job,true);
     }
     if(id==='type')keys.focus({preventScroll:true});
   }
@@ -218,7 +206,11 @@ function react(result){
   if(result==='bonus')cheerUntil=clock+490;
   if(result==='miss'||result==='fired'){cheerUntil=0;saveScore();}
   if(result==='correct'||result==='hired'){
-    records[game.id]=Math.max(records[game.id],game.progress);
+    if(result==='hired'){
+      const before=save.current;
+      Progress.recordWin(save,game.job.id,game.accuracy);
+      revealDistrict=save.current!==before?Progress.ids.indexOf(save.current)+1:-1;
+    }
     saveScore();
   }
   if(result==='hired'||result==='fired')keys.blur();
@@ -256,7 +248,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(key==='Escape'){
-    e.preventDefault();choose('pause');return;
+    e.preventDefault();choose(!paused&&['fired','hired'].includes(game.phase)?'menu':'pause');return;
   }
   if(key==='Enter'){
     if(paused)choose('resume');

@@ -166,7 +166,7 @@ function candidate(t){
   });
 }
 function elevator(t,id){
-  const n=id+1,open=round(Math.max(0,Math.min(1,(t-1290)/350))*85);
+  const n=game.job.index+1,open=round(Math.max(0,Math.min(1,(t-1290)/350))*85);
   rect(-160,-280,850,880,'#323456');
   for(let x=-161;x<680;x+=26) {
     rect(x,-210,3,700,'#262645');rect(x+3,-210,1,700,'#6a6082');
@@ -263,7 +263,7 @@ function storyMatte(w,h,top,bottom,id){
   }
   rect(0,upper,w,2,tint);rect(0,lower-2,w,2,tint);
   if(upper>=119)logo(mid,round(upper*.44),3);
-  if(upper>=78)label('ЭТАЖ 0'+(id+1)+'  /  '+interviews[id].topic,mid,upper-35,tint,1.5,'center',.5);
+  if(upper>=78)label('ОФИС 0'+(game.job.index+1)+'  /  '+game.job.topic,mid,upper-35,tint,1.5,'center',.5);
   if(h-bottom>110){
     const y=round((h+bottom+60)/2);
     label('Нажми на экран, чтобы продолжить',mid,y,ice,1,'center',.5);

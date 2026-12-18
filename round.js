@@ -38,10 +38,14 @@ function matchNext(state,key){
   if(choice.letters!==q.letters)state.variant={...q,...choice};
   state.pos++;return true;
 }
+function companyInterview(company,touch=false,random=Math.random){
+  const questions=shuffle(company.lessons.flat(),random).map(c=>makeQuestion(c,company.terms[c],'full',true));
+  return new Interview(company.art,0,touch,{...company,questions});
+}
 class Interview {
-  constructor(id=0,index=0,touch=false) {
+  constructor(id=0,index=0,touch=false,job=interviews[id]) {
     this.id=id;
-    this.job=interviews[id];
+    this.job=job;
     this.index=index;
     this.pos=this.streak=this.best=this.hits=this.errors=this.mood=0;
     this.touch=touch;
@@ -57,6 +61,8 @@ class Interview {
     this.award=null;
   }
   get question() {return this.variant||this.job.questions[this.index];}
+  get reviewLesson(){return this.job.lessons.findIndex(row=>row.includes(this.question.code));}
+  get solution(){return this.job.terms[this.question.code].full;}
   get length() {return this.question.letters.length;}
   get progress() {return this.index+Number(['hired','correct'].includes(this.phase));}
   get accuracy(){return Math.round(100*this.hits/Math.max(1,this.hits+this.errors));}
@@ -111,4 +117,4 @@ class Interview {
     return bonus?'bonus':'hit';
   }
 }
-if(typeof module!=='undefined') module.exports={Interview,interviews,letterFor,answerSeconds,streakStep,makeQuestion,matchNext,shuffle};
+if(typeof module!=='undefined') module.exports={companyInterview,Interview,interviews,letterFor,answerSeconds,streakStep,makeQuestion,matchNext,shuffle};

@@ -106,7 +106,7 @@ function toolbar(W,game,muted,paused,pointer,flash,age){
   const width=stacked?66:70;
   panel(x,y,width,25);
   caseIcon(x+6,y+5);
-  label('ЭТАЖ '+(game.id+1),x+26,y+4,gold,1,'left',.5);
+  label('ОФИС '+(game.job.index+1),x+26,y+4,gold,1,'left',.5);
   label((game.index+1)+'/'+game.job.questions.length,x+26,y+14,paper,1,'left',.5);
   const pauseX=W-x-26;
   soundControl(pauseX-30,y,muted);
@@ -119,7 +119,7 @@ function toolbar(W,game,muted,paused,pointer,flash,age){
   const trackWidth=2*Math.floor(Math.min(452,W-(stacked?10:161))/2);
   const lift=game.phase==='fired'?between(age,160,340):0;
   if(lift<1)at(0,-56*lift,()=>meter(round(W/2),trackWidth,pointer,flash,stacked));
-  target('pause',paused?'Вернуться в игру':'Пауза и выбор этажа',pauseX,y,26,25);
+  target('pause',paused?'Вернуться в игру':'Пауза и карта',pauseX,y,26,25);
 }
 function bubbleFrame(x,y,w,h,down) {
   at(x,y,()=>{
@@ -234,23 +234,7 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
       label('+'+game.award.points,w-14,8,scoreColor,1.5,'right',.5);
       rect(12,23,w-24,2,scoreColor);
     }
-    const gap=7;
-    const cell=Math.min(18,Math.floor((w-22-gap*(words.length-1))/game.length));
-    const scale=cell>=14?2:cell>=10?1.5:1;
-    let x=mid-(cell*game.length+gap*(words.length-1))/2;
-    let atIndex=0;
-    words.forEach((length,row)=>{
-      const baseline=round(46+(words.length-1)*1.5-row*3);
-      for(let j=0;j<length;j++,atIndex++){
-        const current=atIndex===game.pos,filled=atIndex<game.pos;
-        if(current)box(x,baseline-16,cell-1,20,2,miss?'#76263d':'#554337');
-        rect(x+1,baseline,cell-3,2,filled?'#47b783':current?(miss?red:gold):'#9cadd2');
-        if(filled)label(revealed[atIndex],x+cell/2,baseline-7*scale-2,mint,scale,'center');
-        else if(current&&miss)label('!',x+cell/2,baseline-14,red,1.5,'center');
-        x+=cell;
-      }
-      x+=gap;
-    });
+    slots(game,mid,41,w-24,miss);
     if(done){
       const {base,speed,factor}=game.award;
       label(game.clean?'БЕЗ ОШИБОК!':'ВЕРНО!',13,55,scoreColor,1,'left',.5);
@@ -300,7 +284,7 @@ function pauseCard(W,H,game) {
   const mid=round(W/2);
   rect(0,0,W,H,'#100e24ab');panel(x,y,w,209,true);
   label('ПАУЗА',mid,y+12,paper,2,'center',1);
-  label('Этаж '+(game.id+1)+' · '+game.job.topic,mid,y+33,gold,1.5,'center',.5);
+  label(game.job.company,mid,y+33,gold,1.5,'center',.5);
   label('Расшифруйте сокращение по-английски.',mid,y+54,paper,1,'center',.5);
   label('Скорость даёт до ×2, серия ещё до ×2.',mid,y+68,paper,1,'center',.5);
   label('Промах или тайм-аут обнуляет серию.',mid,y+82,'#ff9982',1,'center',.5);
@@ -308,17 +292,23 @@ function pauseCard(W,H,game) {
   action('resume','Продолжить',x+14,y+113,w-28,true);
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);
-  action('menu','Этажи',x+23+half,y+143,half);
+  action('menu','Карта',x+23+half,y+143,half);
   action('music',audio.music?'Музыка вкл.':'Музыка выкл.',x+14,y+173,w-28);
 }
 function resultCard(W,y,game) {
-  const w=Math.min(W-20,368),x=round((W-w)/2),mid=round(W/2);
+  const w=Math.min(W-18,404),x=round((W-w)/2),mid=round(W/2);
   const hired=game.phase==='hired';
-  const stats='Лучшая серия '+game.bestChain+'   ·   Рекорд этажа '+bestScores[game.id];
-  panel(x,y,w,72,true);
-  const headline=game.score+' очков  ·  '+game.cleanCount+' без ошибок';
-  label(headline,mid,y+8,hired?mint:'#ff9076',1.5,'center',.5);
-  label(stats,mid,y+25,ice,1,'center',.5);
-  action('menu','Этажи',x+12,y+38,round(w*.34)-15);
-  action('again',hired?(game.id===3?'С начала':'Следующий этаж'):'Ещё раз',x+round(w*.34)+4,y+38,round(w*.66)-16,true);
+  panel(x,y,w,76,true);
+  if(hired){
+    label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
+    label('Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id],mid,y+26,ice,1,'center',.5);
+    action('again','Получить бейдж',mid-80,y+43,160,true);
+  }else{
+    label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
+    centerText(game.solution,mid,y+15,w-25,26);
+    const third=Math.floor((w-26)/3);
+    action('menu','Карта',x+8,y+43,third-7);
+    action('review','К наставнику',x+third+5,y+43,third+10,true);
+    action('again','Ещё раз',x+third*2+19,y+43,third-2);
+  }
 }

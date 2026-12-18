@@ -263,11 +263,12 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
   });
 }
 function keypad(W,H,answerY,game,pressed,miss) {
-  const rows=keyboardRows;
+  const rows=game.question.kind==='calc'?['12345','67890']:
+    game.question.kind==='name'?['1234567890',...keyboardRows]:keyboardRows;
   const step=Math.floor((W-10)/rows[0].length);
-  const dy=Math.min(42,Math.floor((H-answerY-75)/3));
-  const y=round((answerY+72+H-3*dy)/2);
-  box(3,y-5,W-6,dy*3+10,6,'#17182d');
+  const dy=Math.min(42,Math.floor((H-answerY-75)/rows.length));
+  const y=round((answerY+72+H-rows.length*dy)/2);
+  box(3,y-5,W-6,dy*rows.length+10,6,'#17182d');
   rows.forEach((row,j)=>{
     const dx=step;
     const x=round((W-dx*row.length)/2);

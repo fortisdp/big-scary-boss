@@ -5,6 +5,7 @@ const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
 const room=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
+const save=Progress.read();
 const controls=new Map();
 const used=new Set();
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -75,6 +76,7 @@ function makeRoom(){
   ctx.setTransform(1,0,0,1,0,0);
   ctx.clearRect(0,0,W,H);
   if(mode==='lobby')lobbyBackground(W,H);
+  else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
     if(mode==='intro')introBackdrop(slide,game.id);
     else floorArt(game.id);
@@ -101,7 +103,8 @@ function resize(){
 }
 function announce(){
   keys.lang='en';
-  if(mode==='lobby')live.textContent='Выберите этаж от 1 до 4. Расшифруйте сокращения по-английски.';
+  if(mode==='school'||mode==='lesson')live.textContent=studyAnnouncement();
+  else if(mode==='lobby')live.textContent='Выберите этаж от 1 до 4. Расшифруйте сокращения по-английски.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или выбрать этаж.';
   else if(game.phase==='fired'||game.phase==='hired')
@@ -143,7 +146,18 @@ function choose(id) {
   audio.start();
   if(id==='sound')audio.toggle();
   else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
-  else if(mode==='lobby'&&id.startsWith('floor')){
+  else if(mode==='school'){
+    if(id.startsWith('study'))startLesson(Number(id.at(-1)));
+    if(id==='office')enterCompany(studyJob);
+    if(id==='previousJob'||id==='nextJob'){
+      const jobs=companies.filter(c=>Progress.status(save,c.id)!=='locked');
+      openSchool(jobs[(jobs.indexOf(studyJob)+(id==='previousJob'?-1:1)+jobs.length)%jobs.length]);
+    }
+  }else if(mode==='lesson'){
+    if(id==='forward')studyNext();
+    if(id.startsWith('key-'))studyKey(id.slice(4));
+    if(id==='type')keys.focus({preventScroll:true});
+  }else if(mode==='lobby'&&id.startsWith('floor')){
     const floor=Number(id.at(-1));
     startLevel(floor,records[floor]<15?records[floor]:0,true);
   }else if(mode==='intro'){
@@ -176,6 +190,7 @@ function updateTimer(now){
   else if(game.seconds<=4&&before!==game.seconds)audio.play('tick',game.id);
 }
 function type(key) {
+  if(mode==='lesson'){studyKey(key);return;}
   if(mode!=='playing'||paused||key.length!==1||key===' '||key==='-')return;
   if(game.phase!=='typing')return;
   updateTimer(performance.now());
@@ -211,6 +226,15 @@ document.addEventListener('keydown',e=>{
   const key=e.key;
   if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter'))return;
   if(e.repeat){if(key===' ')e.preventDefault();return;}
+  if(mode==='school'||mode==='lesson'){
+    if(key==='Escape')choose('menu');
+    else if(mode==='school'){
+      if(/^[1-3]$/.test(key))choose('study'+(Number(key)-1));
+      if(key==='ArrowLeft'||key==='ArrowRight')choose(key==='ArrowLeft'?'previousJob':'nextJob');
+    }else if(key==='Enter'||key===' '){e.preventDefault();choose('forward');}
+    else if(key.length===1){e.preventDefault();studyKey(key);}
+    return;
+  }
   if(mode==='lobby'){
     if(/^[1-4]$/.test(key))choose('floor'+(Number(key)-1));
     if(key==='Enter'||key===' ')choose('floor'+selection);
@@ -279,9 +303,12 @@ function draw() {
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,W,H);
     ctx.drawImage(room,0,0);
+    const study=mode==='school'||mode==='lesson';
+    if(study)studyArt(reduced.matches?600:clock);
     if(intro)at(W/2-240,storyTop(),()=>introScene(slide,game.id,reduced.matches?900:age));
     ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
-    if(intro){
+    if(study)studyUI();
+    else if(intro){
       if(!reduced.matches&&age<180)rect(0,0,W,H,'rgba(10,8,26,'+(.68*(1-age/180))+')');
       storyCaption(W,H,slide,age);soundControl(10,9,audio.muted);
     }else lobby(W,H,selection,reduced.matches?0:clock,records,reduced.matches?600:clock-portraitTime);
@@ -339,6 +366,7 @@ function frame(now) {
   if(!paused&&!document.hidden) {
     clock+=dt;
     updateTimer(now);
+    if(mode==='lesson'&&lesson.phase==='correct'&&clock-studyTime>1100)studyNext();
     if(mode==='intro'&&clock-slideTime>=storyboard[slide][1])showSlide(slide+1);
     const diff=game.mood-pointer;
     pointer=(reduced.matches||Math.abs(diff)<.01)?game.mood:pointer+diff*(1-Math.exp(-dt/69));

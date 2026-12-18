@@ -1,6 +1,6 @@
 'use strict';
 
-const storyboard=[
+const arrivalStory=[
   ['nerves',2450,'Только бы не забыть английский...'],
   ['lift',1750,'Лифт едет. Пульс тоже.'],
   ['room',1650,'А где же начальник?'],
@@ -8,6 +8,7 @@ const storyboard=[
   ['hello',2300,'Рады видеть вас сегодня.'],
   ['work',2200,'Приступим сразу к делу!']
 ];
+let storyboard=arrivalStory;
 const stageColors=['#ffb449','#fe81a3','#ba98ff','#57ecdd','#ee86de','#8deff2','#f58e87'];
 
 function sweatDrop(x,y,s=1){
@@ -275,11 +276,11 @@ function storyCaption(W,H,idx,elapsed){
   const bottom=Math.min(H-77,storyTop()+223);
   if(H>=410)storyMatte(W,H,storyTop(),bottom,game.id);
   panel(mid-w/2,bottom,w,65,true);
-  const who=idx<3?'КАНДИДАТ':bossName;
+  const who=storyboard[idx][3]||(idx<3?'КАНДИДАТ':bossName);
   label(who,mid-w/2+13,bottom+10,idx<3?gold:'#ff8872',1,'left',.5);
-  if(idx===5)label('Ответы на английском',mid+w/2-13,bottom+10,ice,1,'right',.5);
+  if(storyboard===arrivalStory&&idx===5)label('Ответы на английском',mid+w/2-13,bottom+10,ice,1,'right',.5);
   const subtitle=storyboard[idx][2];
-  label(subtitle,mid,bottom+26,paper,measure(subtitle,1.5,.5)>w-16?1:1.5,'center',.5);
+  centerText(subtitle,mid,bottom+21,w-20,26);
   for(let i=0;i<storyboard.length;i++){
     const x=mid-w/2+14+i*13;
     rect(x,bottom+51,10,3,i<idx?gold:'#525978');
@@ -290,3 +291,158 @@ function storyCaption(W,H,idx,elapsed){
   target('forward','Дальше',0,39,W,H-39);
   action('skip','Пропустить',W-118,9,108);
 }
+
+// Career scenes use the same timed frames, caption and skip controls as the bus ride.
+function careerStory(job,all){
+  const next=all[job.index+1];
+  const gifts=[
+    'Вместо ручки мне вручили ракетку.',
+    'Кот подарил коробку. Свою лучшую!',
+    'Шар предсказал мой первый оклад.',
+    'Мой первый отчёт уже на столе.',
+    'Колокол звенит в мою честь!',
+    'Пропуск выдали при свечах.',
+    'Доступ к серверной разрешён.'
+  ];
+  const frames=[
+    ['shake',2400,'Вы приняты в '+job.company+'!',bossName],
+    ['badge',2550,'Моя новая должность — '+job.role+'.','СОТРУДНИК'],
+    ['desk',2500,gifts[job.index],'СОТРУДНИК'],
+    ['salary',2400,'Первая зарплата! Угощаю чаем.','СОТРУДНИК']
+  ];
+  if(next)frames.push(
+    ['vacancy',2900,'В '+next.company+' ищут '+next.role+'!','НОВАЯ ВАКАНСИЯ'],
+    ['call',2600,'Ставлю чайник. Приходи, разберёмся.','МАСТЕР ЛИ']
+  );
+  else frames.push(
+    ['teacher',4200,'Теперь ты учитель.','МАСТЕР ЛИ'],
+    ['credits',4900,'Спасибо за игру!','BIG SCARY BOSS']
+  );
+  return frames;
+}
+function employed(t){
+  rumpledSuit();
+  at(0,round(Math.sin(t/230)),()=>{
+    candidateFace(t%2200<120?1:0,2,0,0);bedHead();
+    rect(-13,22,27,10,'#ffc184');
+    path(ink,2,-12,23,-7,28,3,29,10,25,12,22);
+    path('#fff6c6',1,-7,26,1,27,8,25);
+  });
+}
+function careerRoom(kind,job){
+  if(kind==='call'){
+    at(240,103,teaHouse);
+  }else if(['vacancy','teacher','credits'].includes(kind)){
+    rect(-200,-300,900,800,'#201938');
+    at(0,10,()=>highRises(123));
+    for(let x=-62;x<650;x+=106){
+      rect(x,-260,7,447,ink);rect(x+6,-260,2,447,'#664262');
+    }
+    rect(-180,163,860,300,'#613552');rect(-160,164,830,4,'#e7985e');
+  }else floorArt(job.art);
+}
+function badge(job,t){
+  const x=240,y=111+round(3*Math.sin(t/340));
+  at(x,y,()=>{
+    both(()=>{
+      path(ink,14,-74,-140,-13,-47);path('#a8304b',10,-72,-140,-11,-47);
+      path('#f35a4b',3,-69,-140,-9,-47);
+    });
+    box(-116,-58,232,135,12,'#19162a99');
+    box(-116,-62,232,132,11,ink);box(-112,-58,224,124,8,paper);
+    rect(-112,-41,224,24,stageColors[job.art]);rect(-112,-17,224,2,ink);
+    box(-18,-55,36,8,3,ink);rect(-8,-69,16,19,'#656181');rect(-6,-68,8,17,ice);
+    label(job.company,0,-35,ink,1.5,'center',.5);
+    box(-104,-9,70,68,5,ink);box(-101,-6,64,62,3,'#5984a4');
+    at(-69,25,()=>{ctx.scale(.37,.37);employed(t);});
+    label('СОТРУДНИК',36,-2,'#84404d',1,'center',.5);
+    centerText(job.role,36,10,129,26,ink);
+    for(let i=0;i<31;i++)rect(-24+4*i,42,1+i%3,12,ink);
+    spark(108,-53,paper,6);spark(-108,52,gold,5);
+    if(job.art===6){candlestick(-132,64,t);candlestick(132,64,t);}
+  });
+}
+function careerArt(kind,job,t){
+  const id=job.art,ts=Math.sin(t/190);
+  if(kind==='badge'){rect(-160,-260,850,820,'#1c103b80');badge(job,t);return;}
+  if(kind==='shake'){
+    at(315,91,()=>{jacket(id===1);bossHead(id,3,false,false,true,t%380<180,t);});
+    at(161,102,()=>{ctx.scale(.75,.75);employed(t);});
+    rect(50,164,370,51,'#5c3748');rect(50,163,370,4,'#efae6c');
+    const y=round(150+6*ts);
+    at(240,y,()=>{
+      both(side=>{
+        path(ink,30,-98,1,-52,-17,-15,-11);
+        path(side<0?'#326488':suits[id][1],24,-94,4,-50,-14,-16,-8);
+        rect(-39,-15,10,22,side<0?'#77b6c2':paper);
+      });
+      poly(ink,-34,-17,-16,-17,-8,-22,12,-17,34,-17,34,11,24,14,12,25,-1,22,-19,12,-34,10);
+      poly('#ffac72',-31,-14,-12,-14,18,6,7,21,-14,11,-31,7);
+      const [,skin,shade]=materials[id];
+      poly(shade,-22,-5,-8,-18,8,-16,29,-13,29,9,19,10,9,17,-6,3,-14,5);
+      poly(skin,-18,-6,-7,-16,10,-12,30,-12,29,4,17,6,2,-5,-11,1);
+      path(ink,2,-19,-4,-12,2,-2,-2,14,12);
+      for(let j=0;j<3;j++){
+        const x=-19+j*7,v=6+j*4;box(x,v,11,9,3,ink);box(x+2,v+1,7,6,2,skin);
+      }
+      for(let i=0;i<3;i++)line(0+9*i,-28,(-1+i)*16+6,-42,paper,2);
+    });
+    return;
+  }
+  if(kind==='salary'){
+    rect(-180,-240,830,800,'#180e2bb8');
+    at(240,129,()=>{
+      const lift=round(43*between(t,50,670));
+      poly(ink,-86,-19,0,-78,86,-19,86,60,-86,60);
+      poly('#e49348',-82,-17,0,-74,82,-17,82,56,-82,56);
+      box(-65,-31-lift,130,76,4,ink);box(-62,-28-lift,124,70,3,mint);
+      box(-56,-22-lift,112,56,5,'#27906c');oval(0,6-lift,24,24,mint);label('$',0,-6-lift,ink,3,'center',1);
+      poly(ink,-86,-20,0,13,86,-20,86,64,-86,64);
+      poly(gold,-82,-14,0,18,82,-14,82,59,-82,59);
+      path('#d56836',3,-79,55,-24,13,0,22,24,13,79,55);
+      oval(0,25,12,12,'#bc3a37');oval(0,23,10,10,red);spark(0,22,gold,6);
+      for(let j=0;j<10;j++)spark((j%2?1:-1)*(93+12*(j%3)),-55+j*10,paper,3+round(2*Math.sin(t/140+j)));
+    });return;
+  }
+  if(kind==='call'){
+    at(226,102,()=>masterLi(t,false,false,true));
+    at(323,146,()=>{ctx.scale(.85,.85);teaPot(t);});
+    phone(124,166);return;
+  }
+  if(kind==='credits'){
+    rect(-170,-245,850,850,'#1613309e');
+    logo(240,54,3);label('HEAD OF MARKETING',240,104,gold,2,'center',.5);
+    label('7 компаний  ·  21 урок  ·  105 терминов',240,134,paper,1,'center',.5);
+    label('Наставник   Мастер Ли',240,157,mint,1,'center',.5);
+    label('Главная роль   Ты',240,175,paper,1.5,'center',.5);
+    return;
+  }
+  const evening=kind==='vacancy',final=kind==='teacher';
+  if(!evening&&!final)floorDetail(id,t);
+  at(final?173:evening?164:239,102,()=>{ctx.scale(.78,.78);employed(t);});
+  if(final)at(314,100,()=>masterLi(t+740));
+  rect(-160,165,840,66,'#743f4b');rect(-160,165,840,4,'#e7985e');
+  if(final){
+    at(248,172,()=>{ctx.scale(.6,.6);teaPot(t);});
+    box(117,174,172,25,3,ink);label(job.role,203,181,gold,1.5,'center',.5);
+  }else{
+    const x=evening?212:164,y=128;
+    box(x,y,159,62,5,ink);rect(x+5,y+5,149,50,'#334875');box(x-9,y+59,177,8,2,ink);rect(x-7,y+60,173,3,ice);
+    if(evening){
+      label('ВАКАНСИЯ',x+79,y+11,mint,1,'center',.5);
+      centerText(companies[job.index+1].company,x+79,y+22,141,26,paper,1);
+      mug(140,180,false);vapor(141,151,t);
+    }else{
+      label(job.topic.toUpperCase(),x+80,y+18,paper,1.5,'center',.5);
+      for(let i=0;i<14;i++)rect(x+13+i*10,y+38,7,5,mint);
+      if(id===1){
+        box(341,143,46,39,3,ink);rect(344,146,40,33,'#e68c4d');rect(359,146,9,29,gold);
+        poly('#ffbc75',341,143,355,132,391,132,387,144);label('MEOW',364,158,ink,1,'center',.5);
+      }
+      if(id===0){line(135,164,160,191,ink,8);oval(134,161,21,21,ink);oval(134,161,18,18,red);oval(118,141,7,7,paper);}
+      if(id===5)spark(359,123,gold,6);
+      if(id===6)candlestick(356,187,t);
+    }
+  }
+}
+if(typeof module!=='undefined')module.exports={careerStory};

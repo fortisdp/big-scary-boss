@@ -70,7 +70,8 @@ function makeRoom(){
   if(mode==='lobby')cityBackground();
   else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
-    if(mode==='intro')introBackdrop(slide,game.id);
+    if(mode==='intro'&&storyboard!==arrivalStory)careerRoom(storyboard[slide][0],game.job);
+    else if(mode==='intro')introBackdrop(slide,game.id);
     else floorArt(game.id);
   });
 }
@@ -112,14 +113,29 @@ function changeMode(next){
 }
 function showSlide(i){
   if(i>=storyboard.length){
+    if(storyboard!==arrivalStory){
+      selection=revealDistrict>0?revealDistrict:game.job.index+1;
+      cityArrival=clock;choose('menu');return;
+    }
     timerStart=performance.now();
     changeMode('playing');audio.play('next',game.id);
     return;
   }
   slide=i;slideTime=clock;
-  changeMode('intro');audio.play(storyboard[i][0],game.id);
+  changeMode('intro');
+  if(storyboard===arrivalStory)audio.play(storyboard[i][0],game.id);
+  else{
+    audio.stopVoice();
+    if(i===3)audio.flourish();
+    else audio.tone(392+i*55,520+i*55,.3,.14,0,'triangle');
+  }
+}
+function promotion(){
+  storyboard=careerStory(game.job,companies);
+  showSlide(0);
 }
 function startLevel(job,retry=false) {
+  storyboard=arrivalStory;
   if(retry){
     game.phase='typing';game.mood=game.streak=0;game.beginQuestion();
   }else game=companyInterview(job,matchMedia('(pointer: coarse)').matches);
@@ -161,7 +177,7 @@ function choose(id) {
     if(id==='retry')startLevel(game.job);
     if(id==='review'){studyJob=companies[game.job.index];audio.stopVoice();startLesson(game.reviewLesson);}
     if(id==='again'){
-      if(game.phase==='hired')choose('menu');
+      if(game.phase==='hired')promotion();
       else if(game.phase==='fired')startLevel(game.job,true);
     }
     if(id==='type')keys.focus({preventScroll:true});
@@ -247,6 +263,7 @@ document.addEventListener('keydown',e=>{
     if(key===' '||key==='Enter'){e.preventDefault();choose('forward');}
     return;
   }
+  if(key==='Escape'&&!paused&&game.phase==='hired'){promotion();choose('skip');return;}
   if(key==='Escape'){
     e.preventDefault();choose(!paused&&['fired','hired'].includes(game.phase)?'menu':'pause');return;
   }
@@ -303,7 +320,11 @@ function draw() {
     const study=mode==='school'||mode==='lesson';
     if(mode==='lobby')cityArt(reduced.matches?0:clock);
     if(study)studyArt(reduced.matches?600:clock);
-    if(intro)at(W/2-240,storyTop(),()=>introScene(slide,game.id,reduced.matches?900:age));
+    if(intro)at(W/2-240,storyTop(),()=>{
+      const t=reduced.matches?900:age;
+      if(storyboard===arrivalStory)introScene(slide,game.id,t);
+      else careerArt(storyboard[slide][0],game.job,t);
+    });
     ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
     if(study)studyUI();
     else if(intro){
@@ -364,6 +385,7 @@ function frame(now) {
   if(!paused&&!document.hidden) {
     clock+=dt;
     updateTimer(now);
+    if(mode==='playing'&&game.phase==='hired'&&clock-eventTime>=3800)promotion();
     if(mode==='lesson'&&lesson.phase==='correct'&&clock-studyTime>1100)studyNext();
     if(mode==='intro'&&clock-slideTime>=storyboard[slide][1])showSlide(slide+1);
     const diff=game.mood-pointer;

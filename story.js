@@ -305,7 +305,7 @@ function careerStory(job,all){
     'Доступ к серверной разрешён.'
   ];
   const frames=[
-    ['shake',2400,'Вы приняты в '+job.company+'!',bossName],
+    ['shake',2400,'Вы приняты в '+job.company+'!',job.name],
     ['badge',2550,'Моя новая должность — '+job.role+'.','СОТРУДНИК'],
     ['desk',2500,gifts[job.index],'СОТРУДНИК'],
     ['salary',2400,'Первая зарплата! Угощаю чаем.','СОТРУДНИК']
@@ -341,6 +341,13 @@ function careerRoom(kind,job){
     rect(-180,163,860,300,'#613552');rect(-160,164,830,4,'#e7985e');
   }else floorArt(job.art);
 }
+function employeeSprite(t,scale){
+  const art=document.createElement('canvas'),previous=ctx;
+  art.width=200;art.height=240;ctx=art.getContext('2d');
+  at(100,80,()=>employed(t));
+  ctx=previous;ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(art,round(-100*scale),round(-80*scale),round(200*scale),round(240*scale));
+}
 function badge(job,t){
   const x=240,y=111+round(3*Math.sin(t/340));
   at(x,y,()=>{
@@ -354,7 +361,9 @@ function badge(job,t){
     box(-18,-55,36,8,3,ink);rect(-8,-69,16,19,'#656181');rect(-6,-68,8,17,ice);
     label(job.company,0,-35,ink,1.5,'center',.5);
     box(-104,-9,70,68,5,ink);box(-101,-6,64,62,3,'#5984a4');
-    at(-69,25,()=>{ctx.scale(.37,.37);employed(t);});
+    ctx.save();ctx.beginPath();ctx.rect(-101,-6,64,62);ctx.clip();
+    at(-69,25,()=>employeeSprite(t,.37));
+    ctx.restore();
     label('СОТРУДНИК',36,-2,'#84404d',1,'center',.5);
     centerText(job.role,36,10,129,26,ink);
     for(let i=0;i<31;i++)rect(-24+4*i,42,1+i%3,12,ink);
@@ -367,8 +376,8 @@ function careerArt(kind,job,t){
   if(kind==='badge'){rect(-160,-260,850,820,'#1c103b80');badge(job,t);return;}
   if(kind==='shake'){
     at(315,91,()=>{jacket(id===1);bossHead(id,3,false,false,true,t%380<180,t);});
-    at(161,102,()=>{ctx.scale(.75,.75);employed(t);});
-    rect(50,164,370,51,'#5c3748');rect(50,163,370,4,'#efae6c');
+    at(161,102,()=>employeeSprite(t,.75));
+    rect(-160,164,840,51,'#5c3748');rect(-160,163,840,4,'#efae6c');
     const y=round(150+6*ts);
     at(240,y,()=>{
       both(side=>{
@@ -419,7 +428,7 @@ function careerArt(kind,job,t){
   }
   const evening=kind==='vacancy',final=kind==='teacher';
   if(!evening&&!final)floorDetail(id,t);
-  at(final?173:evening?164:239,102,()=>{ctx.scale(.78,.78);employed(t);});
+  at(final?173:evening?164:239,102,()=>employeeSprite(t,.78));
   if(final)at(314,100,()=>masterLi(t+740));
   rect(-160,165,840,66,'#743f4b');rect(-160,165,840,4,'#e7985e');
   if(final){

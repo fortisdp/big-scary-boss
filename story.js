@@ -305,13 +305,13 @@ function careerStory(job,all){
     'Доступ к серверной разрешён.'
   ];
   const frames=[
-    ['shake',2400,'Вы приняты в '+job.company+'!',job.name],
+    ['shake',2400,job.company+'. Вы приняты!',job.name],
     ['badge',2550,'Моя новая должность — '+job.role+'.','СОТРУДНИК'],
     ['desk',2500,gifts[job.index],'СОТРУДНИК'],
     ['salary',2400,'Первая зарплата! Угощаю чаем.','СОТРУДНИК']
   ];
   if(next)frames.push(
-    ['vacancy',2900,'В '+next.company+' ищут '+next.role+'!','НОВАЯ ВАКАНСИЯ'],
+    ['vacancy',2900,next.company+' ищет '+next.role+'!','НОВАЯ ВАКАНСИЯ'],
     ['call',2600,'Ставлю чайник. Приходи, разберёмся.','МАСТЕР ЛИ']
   );
   else frames.push(
@@ -415,7 +415,7 @@ function careerArt(kind,job,t){
   }
   if(kind==='call'){
     at(226,102,()=>masterLi(t,false,false,true));
-    at(323,146,()=>{ctx.scale(.85,.85);teaPot(t);});
+    at(266,122,()=>{ctx.scale(.85,.85);teaPot(t);});
     phone(124,166);return;
   }
   if(kind==='credits'){
@@ -435,7 +435,7 @@ function careerArt(kind,job,t){
     at(248,172,()=>{ctx.scale(.6,.6);teaPot(t);});
     box(117,174,172,25,3,ink);label(job.role,203,181,gold,1.5,'center',.5);
   }else{
-    const x=evening?212:164,y=128;
+    const x=evening?212:164,y=evening?128:140;
     box(x,y,159,62,5,ink);rect(x+5,y+5,149,50,'#334875');box(x-9,y+59,177,8,2,ink);rect(x-7,y+60,173,3,ice);
     if(evening){
       label('ВАКАНСИЯ',x+79,y+11,mint,1,'center',.5);

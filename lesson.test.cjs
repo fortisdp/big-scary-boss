@@ -31,3 +31,14 @@ test('Hint after two consecutive misses, mask comes back on next hit, no clock o
   for(const c of 'operat')l.type(c);
   assert.equal(l.mask,true);assert.equal(l.streak,6);
 });
+test('Even the shortest phone width fits every spelling on at most two rows',()=>{
+  const {answerRows}=require('./mentor.js');
+  const {companies}=require('./content.js');
+  for(const job of companies)for(const [code,t] of Object.entries(job.terms)){
+    for(const {words} of require('./round.js').makeQuestion(code,t).choices){
+      const {cell,rows,gap}=answerRows(words,266);
+      assert.ok(cell>=7&&rows.length<=2,code);
+      for(const r of rows)assert.ok(r.reduce((a,b)=>a+b)*cell+gap*(r.length-1)<=266,code);
+    }
+  }
+});

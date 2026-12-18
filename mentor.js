@@ -15,6 +15,20 @@ function teaHouse(){
     rect(x,32-h,11,h,'#78517a');rect(x,32-h,3,h,'#b46478');
     for(let j=0;j<h-6;j+=6)rect(x+5,35-h+j,4,2,rand()>.4?gold:'#493657');
   }
+  if(H>430){
+    const rand=rng(621);
+    for(let j=0;j<15;j++){
+      const x=round(rand()*264)-132,y=round(rand()*106)-218;
+      box(x-20,y,40,4,2,'#fce5d35c');box(x-13,y-4,14,6,3,'#fce5d35c');
+    }
+    for(const x of [-143,-73,0,73,143]){
+      rect(x-2,-300,4,102,ink);
+      box(x-15,-206,31,40,9,ink);box(x-13,-204,27,36,7,'#cf3741');
+      box(x-8,-203,17,34,5,'#ff8145');rect(x-3,-202,6,32,gold);
+      for(let j=-201;j<-168;j+=6)rect(x-12,j,25,1,'#aa3b40');
+      rect(x-5,-168,11,6,ink);rect(x-1,-163,3,9,gold);rect(x-3,-156,7,5,red);
+    }
+  }
   for(const x of [-156,-66,61,151]){
     rect(x,-320,6,356,'#4b263f');rect(x,-320,2,356,'#a34b43');
   }
@@ -107,7 +121,11 @@ function masterLi(t,mask=false,explain=false,nod=false,bright=false){
   both(side=>{
     const pointer=side<0&&explain;
     const ax=pointer?-49:-20,ay=pointer?23:side>0?48-sip:39+lift*2;
-    path(ink,25,-57,35,ax-14,ay-10);path('#277977',20,-55,37,ax-12,ay-7);
+    const ex=pointer?-55:-47;
+    oval(-47,45,16,16,ink);oval(-47,45,13,13,'#164a5a');
+    path(ink,22,ex-11,33,ax-17,ay-11);
+    path('#277977',17,ex-9,36,ax-15,ay-8);
+    path('#51af91',2,ex-6,38,ax-15,ay-6);
     box(ax-11,ay-4,15,17,4,ink);rect(ax-8,ay-2,10,12,gold);
     if(pointer){box(ax-3,ay-23,10,24,4,ink);box(ax-1,ay-21,6,22,3,skin);}
     box(ax-6,ay-8,19,19,6,ink);box(ax-4,ay-6,15,15,4,rose);
@@ -129,14 +147,24 @@ function studyLayout(){
   const scale=Math.min(W/195,1.75,(top-36)/125);
   return {top,height,scale,cy:round((top+32)/2)};
 }
+let masterSprite;
+if(typeof module!=='undefined')module.exports={answerRows};
 function studyArt(t){
   const {scale,cy}=studyLayout();
   at(W/2,cy,()=>{
     ctx.imageSmoothingEnabled=false;
     teaPot(t);
-    ctx.scale(scale,scale);
+    if(!masterSprite){
+      masterSprite=document.createElement('canvas');
+      masterSprite.width=166;masterSprite.height=136;
+    }
+    const previous=ctx;
+    ctx=masterSprite.getContext('2d');ctx.clearRect(0,0,166,136);
     const teaching=mode==='lesson';
-    masterLi(t,teaching&&lesson.mask,teaching&&lesson.step==='explain',teaching&&lesson.phase==='correct',teaching&&lesson.streak>=12);
+    const nod=teaching&&lesson.phase==='correct'&&(reduced.matches||clock-studyTime<420);
+    at(83,66,()=>masterLi(t,teaching&&lesson.mask,teaching&&lesson.step==='explain',nod,teaching&&lesson.streak>=12));
+    ctx=previous;
+    ctx.drawImage(masterSprite,round(-83*scale),round(-66*scale),round(166*scale),round(136*scale));
   });
 }
 function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
@@ -145,22 +173,27 @@ function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
   const dy=s*8+3;
   rows.forEach((row,i)=>label(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
 }
-function slots(g,cx,y,w,miss=false){
-  const gap=5,words=g.question.words;
-  const dense=g.length*8+gap*(words.length-1)>w;
-  const cell=dense?Math.min(10,Math.floor((w-10)/Math.ceil(g.length/2))):Math.min(17,Math.floor((w-gap*(words.length-1))/g.length));
-  const size=dense?1:cell>=14?2:cell>=10?1.5:1;
-  const rows=[[]];
-  for(const n of words){
-    const row=rows.at(-1);
-    if(row.length&&(row.reduce((sum,v)=>sum+cell*v+gap,0)+n*cell>w))rows.push([n]);
-    else row.push(n);
+// Reflow whole words, reserving a maximum of two rows even for EBITDA.
+function answerRows(words,w){
+  const gap=5,length=words.reduce((a,b)=>a+b);
+  const single=Math.min(17,Math.floor((w-gap*(words.length-1))/length));
+  if(single>=8)return {rows:[words],cell:single,dense:false,gap};
+  let best={cell:0};
+  for(let i=1;i<words.length;i++){
+    const rows=[words.slice(0,i),words.slice(i)];
+    const cell=Math.min(10,...rows.map(row=>Math.floor((w-gap*(row.length-1))/row.reduce((a,b)=>a+b))));
+    if(cell>best.cell)best={rows,cell,dense:true,gap};
   }
+  return best;
+}
+function slots(g,cx,y,w,miss=false){
+  const {cell,dense,rows,gap}=answerRows(g.question.words,w);
+  const size=dense?1:cell>=14?2:cell>=10?1.5:1;
   let k=0;
   rows.forEach((row,i)=>{
     let x=cx-(row.reduce((a,b)=>a+b)*cell+gap*(row.length-1))/2;
     row.forEach((n,j)=>{
-      const baseline=round(y+5+(i-(rows.length-1)/2)*14+(dense?0:(row.length-1)*1.5-j*3));
+      const baseline=round(y+(dense?4:5)+(i-(rows.length-1)/2)*12+(dense?0:(row.length-1)*1.5-j*3));
       for(let a=0;a<n;a++,k++,x+=cell){
         const filled=k<g.pos,now=k===g.pos;
         if(now)box(x,baseline-size*7-3,cell-1,size*7+6,1,miss?'#74273c':'#654839');
@@ -175,13 +208,25 @@ function slots(g,cx,y,w,miss=false){
 function studyUI(){
   const {top:y,height:h}=studyLayout(),cx=round(W/2),w=Math.min(448,W-14),x=round((W-w)/2);
   const book=mode==='school',l=lesson;
-  action('menu','Карта',7,7,58);soundControl(W-34,6,audio.muted);
+  if(book||l.step!=='done')action('menu','Карта',7,7,58);
+  soundControl(W-34,6,audio.muted);
   const header=book?'МАСТЕР ЛИ':('УРОК '+(l.number+1)+' · '+lessonTitles[['explain','drill','mock','done'].indexOf(l.step)].toUpperCase());
   const hw=Math.min(W-142,measure(header,1.5,.5)+24);
   panel(cx-round(hw/2),5,hw,26);centerText(header,cx,6,hw-12,23,gold);
+  if(y>430){
+    const saying=book?'Ученик, который исправил ошибку, уже знает больше, чем тот, кто угадал.':
+      l.step==='done'?'Знаниям тоже нужно настояться.':
+      ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
+       'Чай заваривают по листочку, а слова собирают по буквам.',
+       'Не спеши. Хорошему ответу нужно время.',
+       'Если забыл слово, вспомни пример.',
+       'Сделаем глоток чая и попробуем сами.'][l.index%5];
+    bubbleFrame(cx-126,56,252,62,true);centerText(saying,cx,61,228,47,ink);
+  }
   panel(x,y,w,h,true);
   if(book){
-    centerText(studyJob.company+' · '+studyJob.role,cx,y+6,w-16,20,gold);
+    const name=studyJob.company+' · '+studyJob.role;
+    centerText(name,cx,y+5,w-78,21,gold,measure(name,1.5,.5)>w-78?1:1.5);
     centerText('Не спеши. Буквы никуда не убегут.',cx,y+25,w-20,14,paper,1);
     studyJob.lessons.forEach((codes,i)=>{
       const id='study'+i,done=save.lessons[studyJob.id][i],on=hover===id;
@@ -194,17 +239,24 @@ function studyUI(){
       target(id,'Урок '+(i+1)+' '+row,x+10,lineY,w-20,28);
     });
     const next=Progress.status(save,studyJob.id);
-    if(['interview','passed'].includes(next))action('office','На собеседование',cx-75,y-31,150,true);
+    if(['interview','passed'].includes(next)){
+      if(W>=407)action('office','В офис',x+w-104,y-34,97,true);
+      else action('office','На собеседование',cx-75,y-31,150,true);
+    }
     const available=companies.filter(c=>Progress.status(save,c.id)!=='locked');
     if(available.length>1){
       action('previousJob','<',x+8,y+4,25);action('nextJob','>',x+w-33,y+4,25);
+      target('previousJob','Предыдущая компания',x+8,y+4,25,25);
+      target('nextJob','Следующая компания',x+w-33,y+4,25,25);
     }
   }else if(l.step==='done'){
     centerText('УРОК ПРОЙДЕН!',cx,y+5,w-20,21,mint,2);
     l.codes.forEach((code,i)=>{
       const lineY=y+29+16*i;
       label(code,x+16,lineY,gold,1,'left',.5);
-      centerText(l.job.terms[code].full,cx+16,lineY-4,w-68,18,paper,1,0);
+      const full=l.job.terms[code].full;
+      const rows=wrap(full,w-68,1,0);
+      rows.forEach((row,r)=>label(row,cx+16,lineY+8*r-(rows.length>1?4:0),paper,1,'center'));
     });
     action('menu','На карту',cx-64,y+115,128,true);
   }else if(l.step==='explain'){
@@ -235,7 +287,14 @@ function studyUI(){
     label((l.index+1)+' / '+l.queue.length,x+13,y+10,ice,1,'left',.5);
     label('СЕРИЯ '+l.streak,x+w-13,y+10,l.streak?mint:ice,1,'right',.5);
     label(q.kind==='calc'?'ВВЕДИ ЧИСЛО':q.kind==='name'?'СОКРАЩЕНИЕ':q.code,cx,y+8,gold,1.5,'center',.5);
-    centerText(q.clue,cx,y+23,w-22,34);
+    const rolePlay=l.step==='mock'&&W>=407;
+    if(rolePlay){
+      const bw=Math.min(146,round(W/2)-88),bx=cx-bw-78,by=round(y/2)-30;
+      bubbleFrame(bx,by,bw,88,false);
+      centerText(q.clue,bx+bw/2,by+5,bw-18,77,ink);
+      label(l.mask?'BIG SCARY BOSS':'МАСТЕР ЛИ',cx,y+30,l.mask?paper:mint,1.5,'center',.5);
+      for(let j=0;j<6;j++)box(cx-42+j*14,y+48,12,4,1,j<l.streak%6||l.streak>0&&l.streak%6===0?mint:'#545d86');
+    }else centerText(q.clue,cx,y+23,w-22,34);
     slots(l,cx,y+76,w-26);
     const caption=correct?'Верно! Идём дальше.':l.hint?'Здесь нужна '+l.hint+'. Попробуй ещё раз.':l.misses?'Почти. Попробуй ещё раз.':l.mask?'Кхм! Я очень грозный босс.':q.kind==='full'?'Напечатай расшифровку по-английски.':'Не спеши. Я подожду.';
     centerText(caption,cx,y+98,w-20,19,correct?mint:l.hint?gold:ice,1);
@@ -254,7 +313,6 @@ function studyNext(){
   if(lesson.step!=='explain'&&lesson.phase!=='correct')return;
   lesson.advance();
   if(lesson.step==='done'){
-    Progress.recordLesson(save,studyJob.id,lesson.number);
     audio.flourish();
   }else audio.tone(445,540,.12,.11);
   makeRoom();dirty=true;announce();
@@ -265,6 +323,8 @@ function studyKey(key){
   audio.start();pressedKey=letterFor(key);keyUntil=clock+104;
   if(result!=='hint')audio.key(result==='correct');
   if(result==='correct'||result==='bonus')audio.tone(660,880,.27,.18);
+  if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1)
+    Progress.recordLesson(save,studyJob.id,lesson.number);
   studyTime=clock;dirty=true;
   live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
 }

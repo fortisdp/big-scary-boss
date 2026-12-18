@@ -198,8 +198,6 @@ function mult(n){return '×'+n.toFixed(2).replace(/0$/,'');}
 
 function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
   const w=Math.min(395,W-18),mid=round(w/2);
-  const revealed=game.revealed;
-  const words=game.question.words;
   const done=!!game.award;
   const fraction=game.fraction,urgent=game.seconds<=4;
   const timeColor=urgent?red:game.seconds<8?gold:'#59e3e2';
@@ -234,7 +232,7 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
       label('+'+game.award.points,w-14,8,scoreColor,1.5,'right',.5);
       rect(12,23,w-24,2,scoreColor);
     }
-    slots(game,mid,41,w-24,miss);
+    slots(game,mid,40,w-24,miss);
     if(done){
       const {base,speed,factor}=game.award;
       label(game.clean?'БЕЗ ОШИБОК!':'ВЕРНО!',13,55,scoreColor,1,'left',.5);
@@ -248,7 +246,7 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
 }
 function keypad(W,H,answerY,game,pressed,miss) {
   const rows=game.question.kind==='calc'?['12345','67890']:
-    game.question.kind==='name'?['1234567890',...keyboardRows]:keyboardRows;
+    game.question.kind==='name'||game.question.choices?.some(c=>/\d/.test(c.letters))?['1234567890',...keyboardRows]:keyboardRows;
   const step=Math.floor((W-10)/rows[0].length);
   const dy=Math.min(42,Math.floor((H-answerY-75)/rows.length));
   const y=round((answerY+72+H-rows.length*dy)/2);

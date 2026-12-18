@@ -243,8 +243,8 @@ function files(x,y) {
 }
 function paintDesk() {
   const random=rng(991);
-  rect(-165,164,800,245,ink);
-  rect(-165,166,800,245,'#a94939');
+  rect(-165,164,800,520,ink);
+  rect(-165,166,800,520,'#a94939');
   rect(-165,166,800,18,'#e58246');
   rect(-165,166,800,2,'#ffb052');
   rect(-165,184,800,48,'#ca623d');
@@ -417,8 +417,8 @@ function floorArt(id){
     label('AI',348,166,ink,1,'center',1);
   }
 }
-function floorDetail(id,t) {
-  if(id>=4)return specialDetail(id,t,game.mood);
+function floorDetail(id,t,mood=0) {
+  if(id>=4)return specialDetail(id,t,mood);
   if(id===1)fishSchool(t);
   if(id<3)officeDetail(t,id);
   if(id===2){
@@ -742,6 +742,11 @@ function specialOffice(id){
 function specialDetail(id,t,mood){
   const hot=mood<0;
   if(id===5){
+    for(let i=0;i<7;i++){
+      const shift=round((t/55)%57);
+      rect(-25+89*i+shift,85,2,41,'#74f9bc64');
+      rect(-24+89*i+shift,88+round(Math.sin(t/390+i)*6),4,6,mint);
+    }
     rect(-160,39,810,20,ink);rect(-160,42,810,13,'#0a2533');
     for(let j=0;j<10;j++)label(j%2?'RTB +8%':'CPM -3%',-102+j*86-(t/45)%172,45,j%2?mint:red,1,'left',.5);
     if(hot)spark(358,127,gold,4+round(Math.sin(t/53)*2));

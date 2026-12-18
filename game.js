@@ -33,8 +33,8 @@ function target(id,caption,x,y,w,h) {
     const el=document.createElement('button');
     el.type='button';
     el.addEventListener('click',event=>{
-      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==selection){
-        tapped=selection;dirty=true;return;
+      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.at(-1))){
+        tapped=selection=Number(id.at(-1));dirty=true;return;
       }
       choose(id);
     });
@@ -57,7 +57,6 @@ function target(id,caption,x,y,w,h) {
   if(btn.dataset.pos!==style){btn.style.cssText=style;btn.dataset.pos=style;}
   if(btn.getAttribute('aria-label')!==caption){
     btn.setAttribute('aria-label',caption);
-    if(!id.startsWith('place')&&!id.startsWith('key-'))btn.title=caption;
   }
   btn.hidden=false;
 }
@@ -66,7 +65,7 @@ function storyTop(){return round((H-270)*.53);}
 function makeRoom(){
   ctx=room.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.clearRect(0,0,W,H);
+  rect(0,0,W,H,ink);
   if(mode==='lobby')cityBackground();
   else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
@@ -108,7 +107,7 @@ function announce(){
   }
 }
 function changeMode(next){
-  mode=next;paused=false;tapped=-1;dirty=true;keys.blur();
+  mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
   makeRoom();announce();
 }
 function showSlide(i){
@@ -241,6 +240,11 @@ document.addEventListener('keydown',e=>{
   if(mode==='school'||mode==='lesson'){
     if(key==='Escape')choose('menu');
     else if(mode==='school'){
+      if(key===' '||key==='Enter'){
+        e.preventDefault();
+        const first=save.lessons[studyJob.id].indexOf(false);
+        choose(first<0?'office':'study'+first);
+      }
       if(/^[1-3]$/.test(key))choose('study'+(Number(key)-1));
       if(key==='ArrowLeft'||key==='ArrowRight')choose(key==='ArrowLeft'?'previousJob':'nextJob');
     }else if(key==='Enter'||key===' '){e.preventDefault();choose('forward');}
@@ -248,7 +252,10 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='lobby'){
-    if(/^[1-7]$/.test(key))choose('place'+key);
+    if(/^[1-7]$/.test(key)){
+      controls.get('place'+key)?.focus({preventScroll:true});
+      choose('place'+key);
+    }
     if(key==='Enter'||key===' ')choose('place'+selection);
     if(key.startsWith('Arrow')){
       e.preventDefault();
@@ -349,7 +356,7 @@ function draw() {
     // Flying paperwork passes behind the boss so the pointing hand stays visible.
     if(fired)ending(age-175,false);
     at(round(W/2)-240,topY,()=>{
-      floorDetail(game.id,artTime);
+      floorDetail(game.id,artTime,miss||fired?-3:game.mood);
       at(shake,0,()=>character(artTime,{id:game.id,mood:game.mood,fired,hired,miss,bonus,correct,age,gesture,gestureAge,still:reduced.matches,talking:!paused&&audio.speaking()}));
     });
     if(fx)reactionArt(W,H,topY,fx,gestureAge,game.chain,true,reduced.matches);

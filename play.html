@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#201e35">
-  <title>BIG SCARY BOSS · Собеседование в маркетинг</title>
+  <title>BIG SCARY BOSS 2 · Город маркетологов</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23211f38' d='M1 4h4V1h6v3h4v10H1z'/%3E%3Cpath fill='%23ffc558' d='M6 2h4v1H6zM2 5h12v3H2zM2 9h12v4H2z'/%3E%3Cpath fill='%23fff8ca' d='M7 7h2v3H7z'/%3E%3C/svg%3E">
   <style>
     *{box-sizing:border-box}
@@ -22,7 +22,7 @@
   <main id="game" aria-label="BIG SCARY BOSS · Собеседование в маркетинг">
     <canvas id="scene" aria-hidden="true"></canvas>
     <canvas id="ui" aria-hidden="true"></canvas>
-    <input id="keys" type="text" aria-label="Введите английскую расшифровку по буквам" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none">
+    <input id="keys" tabindex="-1" type="text" aria-label="Введите ответ по буквам или цифрам" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none">
     <div id="live" role="status" aria-live="polite"></div>
   </main>
   <script>
@@ -102,12 +102,245 @@ const courses = [
 ];
 const bossName='BIG SCARY BOSS';
 const lettersOnly = phrase => phrase.replaceAll(' ','');
-const interviews=courses.map(([topic,entries])=>({
+const legacyInterviews=courses.map(([topic,entries])=>({
   topic, name:bossName,
   questions:entries.map(([code,phrase,clue])=>({
     code, clue, words:phrase.split(' ').map(w=>w.length), letters:lettersOnly(phrase).toUpperCase()
   })).sort((a,b)=>a.letters.length-b.letters.length)
 }));
+if(typeof module!=='undefined')module.exports={legacyInterviews};
+
+// Company order is also the order of the districts on the map.
+// The short lines below keep the four cards and reverse prompt together.
+const curriculum=[
+  ['ads','Пинг-Понг Медиа','usach',0,'Стажёр','Реклама'],
+  ['social','Мурлык Соцсети','cat',1,'Junior','Аудитория'],
+  ['funnel','Салон «Мадам Воронка»','madam',4,'Junior+','Воронка'],
+  ['analytics','Дата Холдинг','director',2,'Middle','Аналитика'],
+  ['traffic','Бычий Трафик','bull',5,'Middle+','Трафик'],
+  ['finance','Банк «Граф Профит»','count',6,'Senior','Финансы'],
+  ['strategy','NEXUS','robot',3,'Head of Marketing','Стратегия']
+];
+const calculations={
+  CPC:['600 за 30 кликов. Сколько стоит клик?',20],
+  CPM:['2000 показов за 700. Цена 1000 показов?',350],
+  CPL:['10 заявок за 900. Цена заявки?',90],
+  CPA:['600 за 12 целевых действий. Каков CPA?',50],
+  CTR:['1000 показов, 30 кликов. CTR в процентах?',3],
+  ER:['100 реакций при охвате 500. ER по охвату в %?',20],
+  OR:['Из 400 доставленных писем открыли 80. OR в %?',20],
+  CTOR:['Письмо открыли 200 человек, кликнули 10. CTOR в %?',5],
+  CR:['Из 300 гостей купили 12. Конверсия в %?',4],
+  AOV:['Выручка 3600 за 12 заказов. Средний чек?',300],
+  ROI:['Вложили 200, вернули 250 с учётом вложений. ROI в %?',25],
+  ROAS:['На рекламу ушло 500, выручка 2000. ROAS в %?',400],
+  CAC:['На привлечение 50 клиентов ушло 10000. Каков CAC?',200],
+  ARPU:['Выручка 900 на 300 пользователей. Чему равен ARPU?',3],
+  ARR:['MRR равна 120. Какова ARR при том же темпе?',1440],
+  ROMI:['Маржа до маркетинга 900, на маркетинг ушло 300. ROMI в %?',200],
+  ARPPU:['Выручка 6000, из 100 человек платят 20. Чему равен ARPPU?',300],
+  YoY:['В марте год назад 50 продаж, в этом марте 60. Рост в %?',20],
+  MoM:['В мае 200 заказов, в июне 250. Рост за месяц в %?',25],
+  BEP:['Постоянные затраты 300. Цена 50, переменные 20 за шт. BEP в штуках?',10]
+};
+const alternateForms={
+  CPM:['Cost Per Thousand'],B2B:['Business 2 Business'],B2C:['Business 2 Consumer'],
+  LTV:['Life Time Value'],CLV:['Customer Life Time Value'],CRO:['Conversion Rate Optimisation'],
+  TOFU:['Top Of The Funnel'],MOFU:['Middle Of The Funnel'],BOFU:['Bottom Of The Funnel'],
+  USP:['Unique Selling Point'],JTBD:['Job To Be Done'],CSAT:['Customer Satisfaction Score'],
+  SEO:['Search Engine Optimisation'],ASO:['App Store Optimisation'],SERP:['Search Engine Result Page'],
+  SSP:['Sell Side Platform'],VTR:['View Thru Rate'],
+  OPEX:['Operating Expense','Operational Expenditure','Operational Expense'],D2C:['Direct 2 Consumer'],
+  GMV:['Gross Merchandise Volume'],
+  TAM:['Total Available Market'],SAM:['Serviceable Addressable Market'],HADI:['Hypothesis Action Data Insights'],
+  PEST:['Political Economic Sociocultural Technological'],RFM:['Recency Frequency Monetary Value'],
+  EBITDA:['Earnings Before Interest Taxes Depreciation And Amortisation','Earnings Before Interest And Taxes Depreciation And Amortization'],
+  SMB:['Small And Medium Sized Business','Small And Midsize Business','Small And Midsized Business'],OKR:['Objective And Key Results','Objectives And Key Results'],
+  YoY:['Year On Year'],MoM:['Month On Month'],eCPM:['Effective Cost Per Thousand']
+};
+// Code, meaning, measurement, example, reverse prompt, optional expansion and boss clue.
+const chapters=[
+`PPC|Модель оплаты рекламы за клик.|Платим за переходы по объявлению.|Баннер увидели сто раз, нажали два. Платим за два клика.|Модель, где платят только за клики?
+CPC|Средняя цена одного клика.|Расход на рекламу / число кликов.|Потратили 500 на 100 кликов. Клик стоит 5.|Метрика цены одного клика?
+CPM|Цена тысячи рекламных показов.|Расход / показы × 1000. Mille значит тысяча.|За 5000 показов отдали 1000. Тысяча стоит 200.|Цена тысячи показов?
+CPL|Цена одного лида, например заявки с телефоном.|Расход / полученные лиды.|Десять заявок за 2000. Лид стоит 200.|Стоимость одного лида?
+CPV|Цена рекламного просмотра видео.|Расход / засчитанные просмотры.|За 100 просмотров отдали 300. Один стоит 3.|Цена просмотра видео?
+CPI|Стоимость установки приложения.|Расход / установки из рекламы.|За 50 установок игры заплатили 500. По 10 за каждую.|Цена установки приложения?
+CPA|Стоимость заданного действия в рекламе.|Расход / число целевых действий.|За 40 регистраций заплатили 800. Одна стоит 20.|Цена целевого действия?
+CPE|Стоимость одного взаимодействия с рекламой.|Расход / число вовлечений.|За 100 реакций отдали 400. Одна стоит 4.|Цена одного вовлечения?
+CTA|Призыв сделать следующий шаг.|Смотрим, сколько людей откликнулось.|На кнопке написано «Записаться на чай».|Как сократить призыв к действию?
+OOH|Реклама, которую видят вне дома.|Учитывают охват и частоту контактов.|Плакат чайной висит на остановке.|Реклама вне дома?
+CTR|Доля кликов от числа показов.|Клики / показы × 100%.|Показали 200 раз, нажали 10. Получаем 5%.|Кликабельность объявления?
+PR|Связи с общественностью, работа с репутацией.|Смотрят на упоминания бренда и их тон.|Газета рассказала о нашей чайной.|Связи с общественностью?
+B2B|Бизнес продаёт другому бизнесу.|Изучают сделки с компаниями.|Поставщик продаёт чай ресторанам.|Фирма продаёт фирме?
+B2C|Бизнес продаёт конечному потребителю.|Считают покупателей и их заказы.|Чайная продаёт гостю чашку чая.|Бизнес продаёт частному покупателю?
+SMM|Маркетинг в социальных сетях.|Следят за охватом, реакциями и заказами.|Выложили ролик в соцсеть и привели гостей.|Маркетинг в соцсетях?`,
+`DM|Личное сообщение в соцсети.|Считают диалоги и время до ответа.|Гость в личке спросил, когда мы открыты.|Личное сообщение?
+WOM|Люди сами рассказывают другим о продукте.|Изучают рекомендации и их источники.|Друг привёл друга без всякой рекламы.|Сарафанное радио?
+UI|Интерфейс, через который управляют продуктом.|Проверяют читаемость и расположение элементов.|Меню и кнопка покупки на экране.|Интерфейс пользователя?
+UX|Опыт использования продукта.|Измеряют, легко ли решить задачу.|Покупатель заказал чай за два нажатия.|Опыт пользователя в приложении?
+CX|Весь опыт общения клиента с компанией.|Оценивают путь от первого контакта до сервиса.|И сайт удобный, и курьер вежливый.|Общий опыт клиента с брендом?
+OR|Доля получателей, открывших рассылку.|Открывшие / доставленные письма × 100%.|Из 100 писем открыли 30. Это 30%.|Доля открывших письмо?
+ER|Уровень вовлечённости. Здесь считаем по охвату.|Реакции / охват × 100%.|Пост увидели 200 человек, реакций 10. Это 5%.|Уровень вовлечённости?
+CTOR|Доля кликнувших среди открывших письмо.|Уникальные кликнувшие / открывшие × 100%.|Из 50 читателей ссылку нажали 10. Это 20%.|Клики среди открывших письмо?
+UGC|Материалы, созданные пользователями.|Считают посты, отзывы и их охват.|Гость сам снял обзор нашего чая.|Пользовательский контент?
+NPS|Индекс готовности рекомендовать компанию.|Из доли оценок 9 и 10 вычитаем долю от 0 до 6.|60% сторонников и 10% критиков дают 50 баллов.|Индекс готовности рекомендовать?
+DAU|Уникальные активные пользователи за день.|Каждого считаем раз за сутки.|Трое зашли по пять раз. Активных трое.|Активные за сутки?
+WAU|Уникальные активные пользователи за неделю.|Берём уникальных за семь дней.|Каждый день приходили те же 10 человек. За неделю тоже 10.|Активные за неделю?
+MAU|Уникальные активные пользователи за месяц.|Считаем каждого активного за месяц один раз.|В апреле урок прошли 90 разных людей. Получаем 90.|Активные за месяц?
+ESP|Сервис для отправки рассылок.|Помогает проверить доставку и открытия.|Сервис разослал приглашения всей базе.|Провайдер почтовых рассылок?
+CRM|Управление отношениями с клиентами.|Система хранит контакты и историю сделок.|Менеджер видит, что гость любит зелёный чай.|Управление отношениями с клиентами?`,
+`TOFU|Верх воронки, где люди впервые узнают о вас.|Отслеживаем охват и новых посетителей.|Статья приводит людей, которые пока не думают о покупке.|Верх воронки продаж?|Top Of Funnel|Люди только узнали о бренде. Что за этап?
+MOFU|Середина воронки. Люди сравнивают варианты.|Считают запросы демо и скачивания обзоров.|Клиент сравнивает два чайных набора.|Середина воронки продаж?|Middle Of Funnel|В шаре два предложения. Клиент сравнивает. Где он?
+BOFU|Низ воронки. Человек готов сделать выбор.|Следят за оплатами и переходами к заказу.|Клиент запросил счёт на выбранный набор.|Низ воронки продаж?|Bottom Of Funnel|Вижу руку над кнопкой оплаты. Каков этап?
+CJM|Карта пути клиента от потребности до результата.|На каждом шаге отмечают действия, эмоции и трудности.|На карте видно, где клиент запутался с доставкой.|Карта пути клиента?|Customer Journey Map|На карте путь от желания до покупки. Как её зовут?
+AIDA|Модель пути от первого внимания к действию.|Внимание, интерес, желание, действие.|Яркая витрина, рассказ о чае, аромат, покупка.|Модель из четырёх шагов от внимания до действия?
+MQL|Лид прошёл проверку маркетинга.|Маркетинг оценивает интерес и совпадение с аудиторией.|Посетитель скачал каталог и оставил контакты.|Лид, отобранный маркетингом?
+SQL|Лид, которого отдел продаж готов вести к сделке.|Продавец проверяет потребность, сроки и бюджет.|Менеджер уточнил бюджет и назначил встречу.|Лид, одобренный продажами?
+ICP|Профиль идеального клиента.|Выделяют признаки самых подходящих покупателей.|Наш идеал для опта — сеть из десяти кафе.|Профиль идеального клиента?
+USP|Уникальное предложение, объясняющее выбор бренда.|Проверяем, отличает ли выгода нас от конкурентов.|Только мы доставляем горячий чай за десять минут.|Уникальное торговое предложение?
+JTBD|Подход к продукту через задачу человека.|Ищут, какой результат в каких условиях нужен.|Покупают чайник, чтобы быстро согреть гостей.|Метод изучения задач клиента?|Jobs To Be Done|Какой подход ищет работу, ради которой берут продукт?
+RFM|Сегментация по истории покупок.|Давность, частота, сумма покупок.|Гость купил вчера, приходит часто, тратит много.|Анализ давности, частоты и суммы?|Recency Frequency Monetary|Три карты покупок от давности до денег. Какие?
+FOMO|Страх упустить возможность.|Изучают реакцию на ограниченность предложения.|Последний билет хочется купить сразу.|Страх что-то упустить?|Fear Of Missing Out|Остался один билет. Что за страх подгоняет клиента?
+CSAT|Оценка удовлетворённости конкретным опытом.|Довольные / все ответившие × 100%.|Из десяти гостей довольны восемь. Получаем 80%.|Оценка удовлетворённости клиента?|Customer Satisfaction|Как измерить довольство сразу после доставки?
+CRR|Доля клиентов, оставшихся за период.|Клиенты на конец без новых / клиенты на начало × 100%.|Из ста старых гостей осталось 90. Удержали 90%.|Коэффициент удержания клиентов?|Customer Retention Rate|Кто остался с нами из прежней базы? Что за доля?
+ABM|Персональный маркетинг для выбранных компаний.|Смотрят на контакты и сделки по целевым компаниям.|Для каждого из трёх банков подготовили свою презентацию.|Маркетинг для конкретных компаний?`,
+`CR|Доля посетителей, совершивших целевое действие.|Конверсии / посетители × 100%.|Из 50 гостей купили 5. Это 10%.|Коэффициент конверсии?
+AOV|Средняя стоимость заказа.|Выручка / заказы.|Заказы на 100 и 300 дают средний чек 200.|Средний чек?
+ROI|Окупаемость всех вложений.|Чистая прибыль / вложения × 100%.|Вложили 100, вернули 120. Прибыль 20, отдача 20%.|Возврат на все инвестиции?
+ROAS|Выручка на единицу расходов на рекламу.|Выручка от рекламы / затраты на неё × 100%.|На рекламу ушло 100, пришло 500 выручки. Это 500%.|Выручка от рекламы на рубль её затрат?
+LTV|Ценность за весь срок жизни клиента.|В простой модели берём средний чек × число заказов.|За 5 заказов по 100 клиент принёс 500.|Ценность за весь срок, три буквы?
+CAC|Полная стоимость привлечения нового клиента.|Расходы на маркетинг и продажи / новые клиенты.|Потратили 1000 и получили 5 клиентов. По 200 за каждого.|Цена привлечения клиента с учётом продаж?
+CLV|Ценность клиента за всё время, с явным словом Customer.|Можно считать как прибыль на заказ × число заказов.|Десять заказов по 30 прибыли дают 300.|Ценность за весь срок с Customer в начале?
+ARPU|Средняя выручка на пользователя за период.|Выручка / все пользователи, даже бесплатные.|На 100 игроков пришлось 500 выручки. В среднем 5.|Выручка на пользователя, включая бесплатных?
+ARPA|Средняя выручка на аккаунт за период.|Выручка / число аккаунтов.|Две команды платят 200 и 400. На аккаунт выходит 300.|Средняя выручка на аккаунт?
+MRR|Регулярная месячная выручка.|Сумма подписок в пересчёте на месяц.|Три клиента по 100 в месяц дают 300.|Регулярная выручка за месяц?
+ARR|Регулярная выручка в годовом выражении.|Месячная регулярная выручка × 12.|С подписками на 100 в месяц годовой темп равен 1200.|Регулярная выручка за год?
+ACV|Средняя годовая стоимость одного договора.|Стоимость контракта / срок в годах.|Договор на 600 за три года даёт 200 в год.|Годовая стоимость контракта?
+KPI|Ключевой показатель результата.|Сравнивают показатель с целевым значением.|Цель отдела продаж на месяц равна 50 сделкам.|Ключевой показатель эффективности?
+CRO|Оптимизация конверсии.|Сравнивают конверсию до и после изменения.|Упростили корзину, доля покупок выросла.|Оптимизация конверсии?
+NRR|Сколько выручки сохранила прежняя база с учётом роста.|Конечная выручка той же группы / начальная × 100%.|Было 100, ушло 10, допродали 20. Удержали 110%.|Чистое удержание выручки?`,
+`SEO|Улучшение видимости сайта в обычном поиске.|Смотрят на позиции и органические переходы.|Исправили заголовки и получили больше переходов из поиска.|Оптимизация для поисковых систем?
+SEM|Маркетинг в поиске, часто так называют платное продвижение.|Проверяем поисковые запросы, клики и стоимость заказов.|На запрос о чае запускаем рекламу в поиске.|Маркетинг в поисковых системах?
+SERP|Страница, на которой поисковик показывает ответы.|Изучают места, сниппеты и рекламные блоки.|На странице по запросу видим карту и ссылки.|Страница поисковой выдачи?
+ASO|Оптимизация страницы приложения в магазине.|Смотрят на позиции в магазине и установки.|Сменили иконку и получили больше установок.|Оптимизация карточки приложения?
+UTM|Метки в ссылках, по которым различают источники трафика.|Указывают источник, канал и кампанию.|У ссылки в письме есть метка весенней рассылки.|Метки источников в ссылках?|Urchin Tracking Module|У ссылки хвост из меток. Откуда пришёл клик?
+DSP|Платформа для автоматической покупки рекламы.|Рекламодатель задаёт аудиторию, ставки и бюджет.|Байер покупает места сразу на нескольких биржах.|Платформа на стороне покупателя рекламы?|Demand Side Platform|Кто торгуется за показ на стороне покупателя?
+SSP|Платформа, через которую площадки продают показы.|Смотрят на заполнение мест и доход площадки.|Издатель выставляет баннерное место на аукцион.|Платформа на стороне продавца рекламы?|Supply Side Platform|Кто выставляет показы на торги от имени площадки?
+RTB|Торги за отдельный показ в реальном времени.|Сравнивают ставки и долю выигранных аукционов.|Пока открывается сайт, проходит аукцион за показ.|Торги за показ в реальном времени?|Real Time Bidding|Ставки за один показ летят прямо сейчас. Что за торги?
+DMP|Платформа управления данными для рекламных сегментов.|Объединяет сигналы поведения в аудитории.|Площадка собирает сегмент читателей про спорт.|Платформа управления данными аудиторий?|Data Management Platform|Где собрать из сигналов сегмент для закупки?
+eCPM|Фактический доход на тысячу показов у площадки.|Доход / показы × 1000.|На 2000 показов заработали 300. Это 150 за тысячу.|Эффективная цена тысячи показов?|Effective Cost Per Mille|Что приносит тысяча по факту при разных моделях оплаты?
+VTR|Доля просмотров видео. Здесь считаем досмотры от показов.|Полные просмотры / показы × 100%.|Из 200 показов 80 досмотрели. Это 40%.|Доля просмотров видео с Through?|View Through Rate|Из показов оставьте досмотры. Какая метрика с Through?
+SOV|Доля голоса бренда в категории.|Упоминания бренда / все упоминания категории × 100%.|Из 100 упоминаний категории наши 20. Это 20%.|Доля голоса бренда?|Share Of Voice|Нас слышно громче конкурентов? Назовите долю голоса.
+KOL|Авторитетный лидер мнений в определённой теме.|Смотрят на доверие аудитории и влияние рекомендаций.|Известный дегустатор рекомендует сорт чая.|Ключевой лидер мнений?|Key Opinion Leader|Как назвать главного эксперта, за которым идёт аудитория?
+ATL|Массовые каналы рекламы в классическом делении.|Оценивают широкий охват и узнаваемость.|Ролик бренда вышел на национальном ТВ.|Массовая реклама над чертой?|Above The Line|ТВ и радио над условной чертой. Что за группа?
+BTL|Прямые промоакции в классическом делении.|Считают контакты, пробы и покупки после акции.|В магазине проводят дегустацию.|Промоактивности под чертой?|Below The Line|Пробники под условной чертой. Какая группа?`,
+`ROMI|Отдача от вложений именно в маркетинг.|Из маржи вычесть маркетинг, разделить на его затраты × 100%.|Маржа 500, маркетинг 100. Получаем 400%.|Возврат инвестиций в маркетинг?|Return On Marketing Investment|Какую отдачу считаем только по вложениям в маркетинг?
+ARPPU|Выручка на одного платящего пользователя.|Выручка / число платящих за тот же период.|Из 100 игроков платят 5, всего 500. По 100 на платящего.|Средняя выручка только на платящих?|Average Revenue Per Paying User|Бесплатных вычеркнуть. Сколько в среднем принёс платящий?
+GMV|Общая стоимость проданных товаров через площадку.|Суммируют стоимость сделок до комиссии площадки.|Продали на 1000, комиссия 50. Оборот равен 1000.|Валовый товарный оборот площадки?|Gross Merchandise Value|Весь оборот товаров до моей комиссии. Что за величина?
+COGS|Себестоимость проданных товаров.|Сумма прямых затрат на проданные единицы.|Продали 20 пачек с себестоимостью 30. Итого 600.|Себестоимость проданных товаров?|Cost Of Goods Sold|Сколько стоили мне уже проданные товары?
+EBIT|Прибыль до процентов и налогов.|К чистой прибыли прибавляют проценты и налог на прибыль.|Чистая прибыль 70, проценты 10, налог 20. Получаем 100.|Прибыль до процентов и налогов?|Earnings Before Interest And Taxes|Верните к прибыли проценты и налоги. Что получилось?
+EBITDA|Прибыль до процентов, налогов и двух видов амортизации.|К EBIT прибавляют амортизацию материальных и нематериальных активов.|EBIT равен 100, амортизация 20. Получаем 120.|Прибыль до процентов, налогов и амортизации?|Earnings Before Interest Taxes Depreciation And Amortization|Исключите ещё и оба вида амортизации. Что осталось?
+YoY|Изменение к тому же периоду прошлого года.|Разница / значение год назад × 100%.|В прошлом январе 100, в этом 110. Рост на 10%.|Изменение год к году?|Year Over Year|Сравните этот квартал с тем же кварталом год назад.
+MoM|Изменение к предыдущему месяцу.|Разница / значение прошлого месяца × 100%.|В мае 200, в июне 220. Рост на 10%.|Изменение месяц к месяцу?|Month Over Month|Сопоставьте соседние месяцы. Как назвать динамику?
+OKR|Система целей и измеримых ключевых результатов.|К каждой цели задаём проверяемые результаты.|Цель — лучший сервис. Результат — ответ за минуту.|Цели и ключевые результаты?|Objectives And Key Results|Какая система связывает цель с измеримыми результатами?
+SaaS|Программное обеспечение как услуга.|Поставщик обслуживает программу, клиент получает доступ.|За доступ к онлайн-бухгалтерии платим ежемесячно.|Программа как услуга?|Software As A Service|Программа живёт у поставщика. Что за модель сервиса?
+SMB|Сегмент малого и среднего бизнеса.|Критериями могут служить выручка и штат.|Сервис продают небольшим фирмам и местным сетям.|Малый и средний бизнес с буквой B?|Small And Medium Business|Мелкие и средние компании. Как сократить с Business?
+D2C|Производитель сам продаёт потребителю.|Смотрят на прямые продажи без посредников.|Фабрика чая открыла собственный интернет-магазин.|Прямые продажи производителя с цифрой 2?|Direct To Consumer|Фабрика продаёт людям напрямую. Что за модель?
+CAPEX|Капитальные затраты на долгосрочные активы.|Считают вложения в покупку и улучшение активов.|Купили станок, который прослужит пять лет.|Капитальные затраты?|Capital Expenditure|Станок прослужит годы. Куда отнести вложения?
+OPEX|Операционные расходы на текущую работу.|Суммируют текущие расходы за период.|Оплатили связь и уборку офиса за месяц.|Операционные расходы?|Operating Expenditure|Текущие расходы на содержание склепа. Как назвать?
+BEP|Точка, в которой выручка покрывает все затраты.|Постоянные затраты / разница цены и переменных затрат на штуку.|Затраты 100, с пачки остаётся 10. Нужно продать 10 пачек.|Точка безубыточности?|Break Even Point|Где кончаются убытки, а прибыль ещё нулевая?`,
+`TAM|Весь потенциальный рынок решения.|Все потенциальные покупатели × средний расход.|Миллион покупателей по 10 дают рынок 10 миллионов.|Весь потенциальный рынок?||Если убрать все границы, каков предел спроса?
+SAM|Часть общего рынка, которую можем обслужить.|Учитываем возможности продукта и географию.|Доставляем только в два города. Считаем их спрос.|Доступный для обслуживания рынок?|Serviceable Available Market|Отсеките лишние регионы. Как назовём доступный рынок?
+SOM|Доля доступного рынка, которую реально занять.|Учитываем конкурентов и ресурсы.|В городе 10000 заказов. Реально забрать 500.|Реально достижимая часть рынка?|Serviceable Obtainable Market|Какую часть доступного пирога реально забрать?
+MVP|Минимальный продукт для проверки идеи.|Смотрят на реальное использование и обратную связь.|Сначала продаём чай через простую форму.|Минимально жизнеспособный продукт?|Minimum Viable Product|Выпустили только ядро для проверки спроса. Что это?
+PMF|Соответствие продукта потребностям рынка.|Ищут устойчивый спрос и повторные покупки.|Гости возвращаются и советуют сервис другим.|Соответствие продукта рынку?|Product Market Fit|Спрос стал устойчивым. Как назвать совпадение с рынком?
+GTM|План выхода продукта на рынок.|Определяют сегмент, предложение и каналы продаж.|Новую смесь сначала предложим местным отелям.|План выхода на рынок?||Сегмент, цена, каналы запуска. Как зовут план выхода?
+PLG|Рост за счёт самого продукта.|Следят за активацией, приглашениями и оплатами.|Игроки приводят друзей прямо из игры.|Рост, движимый продуктом?||Функция приглашений заменила продавца. Что за модель?
+SWOT|Разбор сильных и слабых сторон, возможностей и угроз.|Внутренние факторы отделяют от внешних.|Сильная команда внутри, новый конкурент снаружи.|Анализ сил, слабостей, возможностей и угроз?|Strengths Weaknesses Opportunities Threats|Два поля внутри и два снаружи. Назовите четыре фактора.
+PEST|Анализ внешней среды бизнеса.|Политика, экономика, общество и технологии.|Изучаем пошлины, доходы, привычки и автоматизацию.|Анализ четырёх факторов макросреды?|Political Economic Social Technological|Четыре внешние силы от политики до технологий?
+HADI|Цикл проверки гипотезы.|Формулируем идею, действуем, собираем данные, делаем вывод.|Сменили заголовок, замерили клики, сделали вывод.|Цикл от гипотезы до вывода?|Hypothesis Action Data Insight|От предположения через действие и данные к выводу?
+GDPR|Общий регламент ЕС о защите данных.|Задаёт правила обработки персональных данных.|Сервис объясняет пользователю, зачем нужен его адрес.|Общий регламент ЕС о защите данных?|General Data Protection Regulation|Какой регламент ЕС касается работы с данными людей?
+PII|Сведения, позволяющие определить личность.|Проверяем, можно ли по данным узнать человека.|Имя вместе с номером паспорта указывает на человека.|Информация для идентификации личности?|Personally Identifiable Information|Какие сведения могут указать на конкретного человека?
+SLA|Соглашение о качестве обслуживания.|Закрепляет сроки ответа и уровень доступности.|Поддержка обязуется ответить в течение часа.|Соглашение об уровне сервиса?|Service Level Agreement|Где зафиксировать обещанное время реакции сервиса?
+CDP|Платформа, объединяющая клиентские данные.|Связывает события из разных каналов в единый профиль.|Касса и сайт видят покупки одного гостя.|Платформа клиентских данных?||Кто склеит офлайн и онлайн в единый профиль клиента?
+API|Интерфейс для общения программ.|Описывает запросы и ответы между системами.|Сайт запрашивает остатки чая у склада.|Программный интерфейс приложения?|Application Programming Interface|Как закрепить правила обмена запросами между программами?`
+];
+const oldTerms=new Map(courses.flatMap(([,rows])=>rows.map(row=>[row[0],row])));
+const companies=curriculum.map(([id,company,boss,art,role,topic],index)=>{
+  const terms={},codes=[];
+  for(const line of chapters[index]?.split('\n')||[]){
+    const [code,what,tracks,example,name,expansion,clue]=line.split('|');
+    const [,phrase,prompt]=oldTerms.get(code)||[];
+    const calc=calculations[code];
+    terms[code]={full:expansion||phrase,alt:alternateForms[code]||[],what,tracks,example,
+      ask:clue||prompt,name,calc:calc?{q:calc[0],a:String(calc[1])}:null};
+    codes.push(code);
+  }
+  const lessons=[0,5,10].map(n=>codes.slice(n,n+5));
+  return {id,company,boss,art,role,topic,index,terms,lessons,name:bossName};
+});
+if(typeof module!=='undefined')module.exports.companies=companies;
+
+</script>
+<script>
+'use strict';
+const Progress=(()=>{
+  const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
+  const key='big-scary-boss-v2';
+  function status(save,id){
+    const n=ids.indexOf(id);
+    if(n<0)return 'locked';
+    if(save.interviews[id].passed)return 'passed';
+    // A migrated later pass also opens the skipped districts.
+    if(n&&!ids.slice(n-1).some(k=>save.interviews[k].passed))return 'locked';
+    return save.lessons[id].every(Boolean)?'interview':'lessons';
+  }
+  function restore(data){
+    const save={lessons:{},interviews:{},current:ids[0]};
+    for(const id of ids){
+      const old=data?.interviews?.[id],passed=old?.passed===true;
+      const acc=old?.bestAccuracy;
+      save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
+      save.lessons[id]=[0,1,2].map(i=>passed||data?.lessons?.[id]?.[i]===true);
+    }
+    save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
+    return save;
+  }
+  function migrate(v1){
+    const interviews={};
+    if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
+    return restore({interviews});
+  }
+  function write(save,storage){
+    try{(storage??localStorage).setItem(key,JSON.stringify(save));}catch{}
+  }
+  function read(storage){
+    const get=k=>{try{return JSON.parse((storage??localStorage).getItem(k));}catch{return null;}};
+    const data=get(key);
+    if(data?.lessons&&data?.interviews)return restore(data);
+    const save=migrate(get('big-scary-boss-v1'));
+    write(save,storage);
+    return save;
+  }
+  function recordLesson(save,id,i,storage){
+    if(status(save,id)==='locked'||![0,1,2].includes(i))return;
+    save.lessons[id][i]=true;write(save,storage);
+  }
+  function recordWin(save,id,accuracy,storage){
+    if(!['interview','passed'].includes(status(save,id)))return;
+    const row=save.interviews[id];
+    row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
+    save.current=restore(save).current;write(save,storage);
+  }
+  return {ids,status,migrate,read,recordWin,recordLesson};
+})();
+if(typeof module!=='undefined')module.exports=Progress;
+
+</script>
+<script>
+'use strict';
+const interviews=typeof module!=='undefined'?require('./content.js').legacyInterviews:legacyInterviews;
 const streakStep=6;
 const limit=3;
 // Reading / recall time, then two letters a second and a beat between words.
@@ -121,10 +354,39 @@ function letterFor(key) {
   return pos<0?letter:keyboardRows.join('')[pos];
 }
 
+function shuffle(list,random=Math.random){
+  const out=list.slice();
+  for(let i=out.length-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));
+    [out[i],out[j]]=[out[j],out[i]];
+  }
+  return out;
+}
+function makeQuestion(code,term,kind='full',mock=false){
+  const clue=kind==='calc'?term.calc.q:kind==='name'?term.name:mock?term.ask:'Как расшифровывается '+code+'?';
+  const forms=kind==='calc'?[term.calc.a]:kind==='name'?[code]:[term.full,...term.alt];
+  const choices=forms.flatMap(s=>/ And /i.test(s)?[s,s.replace(/ And /gi,' ')]:[s]).map(s=>{
+    const words=s.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+    return {letters:words.join(''),words:words.map(w=>w.length)};
+  });
+  return {code,kind,clue,choices,...choices[0]};
+}
+// Keep all valid spellings alive until the next keystroke distinguishes them.
+function matchNext(state,key){
+  const q=state.question,prefix=state.revealed+letterFor(key).toUpperCase();
+  const choice=(q.choices||[q]).find(c=>c.letters.startsWith(prefix));
+  if(!choice)return false;
+  if(choice.letters!==q.letters)state.variant={...q,...choice};
+  state.pos++;return true;
+}
+function companyInterview(company,touch=false,random=Math.random){
+  const questions=shuffle(company.lessons.flat(),random).map(c=>makeQuestion(c,company.terms[c],'full',true));
+  return new Interview(company.art,0,touch,{...company,questions});
+}
 class Interview {
-  constructor(id=0,index=0,touch=false) {
+  constructor(id=0,index=0,touch=false,job=interviews[id]) {
     this.id=id;
-    this.job=interviews[id];
+    this.job=job;
     this.index=index;
     this.pos=this.streak=this.best=this.hits=this.errors=this.mood=0;
     this.touch=touch;
@@ -133,13 +395,15 @@ class Interview {
     this.beginQuestion();
   }
   beginQuestion(){
-    this.pos=0;
+    this.variant=null;this.pos=0;
     this.timeLeft=this.duration=answerSeconds(this.question,this.touch)*1000;
     this.overtime=false;
     this.clean=true;
     this.award=null;
   }
-  get question() {return this.job.questions[this.index];}
+  get question() {return this.variant||this.job.questions[this.index];}
+  get reviewLesson(){return this.job.lessons.findIndex(row=>row.includes(this.question.code));}
+  get solution(){return this.job.terms[this.question.code].full;}
   get length() {return this.question.letters.length;}
   get progress() {return this.index+Number(['hired','correct'].includes(this.phase));}
   get accuracy(){return Math.round(100*this.hits/Math.max(1,this.hits+this.errors));}
@@ -179,11 +443,11 @@ class Interview {
     this.phase='typing';this.index++;this.beginQuestion();
   }
   type(key){
-    if(this.phase!=='typing'||key.length!==1||key===' '||key==='-')return;
-    if(letterFor(key)!==this.question.letters[this.pos].toLowerCase()){
+    if(this.phase!=='typing'||key.length!==1||key===' '||key==='-'||key==='&')return;
+    if(!matchNext(this,key)){
       return this.fault('miss');
     }
-    this.pos++;this.hits++;this.best=Math.max(this.best,++this.streak);
+    this.hits++;this.best=Math.max(this.best,++this.streak);
     const bonus=this.streak%streakStep===0;
     if(bonus)this.mood=Math.min(limit,this.mood+1);
     if(this.pos===this.length){
@@ -194,7 +458,57 @@ class Interview {
     return bonus?'bonus':'hit';
   }
 }
-if(typeof module!=='undefined') module.exports={Interview,interviews,letterFor,answerSeconds};
+if(typeof module!=='undefined') module.exports={companyInterview,Interview,interviews,letterFor,answerSeconds,streakStep,makeQuestion,matchNext,shuffle};
+
+</script>
+<script>
+'use strict';
+const Lesson=(()=>{
+  const rules=typeof module!=='undefined'?require('./round.js'):{makeQuestion,matchNext,shuffle,streakStep};
+  return class Lesson{
+    constructor(job,number,random=Math.random){
+      this.job=job;this.number=number;this.codes=job.lessons[number];
+      this.step='explain';this.index=this.card=this.streak=0;
+      const build=(c,k,m)=>rules.makeQuestion(c,job.terms[c],k,m);
+      // Each term occurs twice. Include calculations while retaining reverse recall.
+      const mixed=this.codes.map((c,i)=>build(c,job.terms[c].calc&&(i<4||!this.codes.slice(0,4).some(k=>job.terms[k].calc))?'calc':'name'));
+      this.drill=rules.shuffle([...this.codes.map(c=>build(c,'full')),...mixed],random);
+      this.mock=rules.shuffle(this.codes,random).map(c=>build(c,'full',true));
+    }
+    get code(){return this.step==='explain'?this.codes[this.index]:this.question?.code;}
+    get term(){return this.job.terms[this.code];}
+    get question(){return this.variant||this.queue?.[this.index];}
+    get revealed(){return this.question.letters.slice(0,this.pos);}
+    get length(){return this.question.letters.length;}
+    get mask(){return this.step==='mock'&&!this.misses;}
+    get hint(){return this.misses>=2||this.step==='mock'&&this.misses?this.question.letters[this.pos]:'';}
+    advance(){
+      if(this.step==='done')return;
+      if(this.step==='explain'){
+        this.card=(this.card+1)%4;
+        if(this.card||++this.index<5)return;
+        this.step='drill';this.index=0;
+      }else{
+        if(this.phase!=='correct')return;
+        if(++this.index===this.queue.length){
+          this.step=this.step==='drill'?'mock':'done';this.index=this.streak=0;
+        }
+      }
+      this.queue=this[this.step];this.phase=this.step==='done'?'done':'typing';
+      this.variant=null;this.pos=this.misses=0;
+    }
+    type(key){
+      if(this.phase!=='typing'||key.length!==1||' -&'.includes(key))return;
+      if(!rules.matchNext(this,key)){
+        this.misses++;this.streak=0;return 'hint';
+      }
+      this.misses=0;this.streak++;
+      if(this.pos===this.length)return this.phase='correct';
+      return this.streak%rules.streakStep?'hit':'bonus';
+    }
+  };
+})();
+if(typeof module!=='undefined')module.exports={Lesson};
 
 </script>
 <script>
@@ -267,6 +581,9 @@ function rng(seed) {
 
 // Hand-lettered 5×7 pixel alphabet. Each row is a five-bit mask.
 const glyphs = {
+  '$':[4,15,20,14,5,30,4],
+  '=':[0,0,31,0,31,0,0],':':[0,4,4,0,4,4,0], '—':[0,0,0,31,0,0,0],
+  '«':[0,0,9,18,9,0,0],'»':[0,0,18,9,18,0,0],'<':[2,4,8,16,8,4,2],'>':[8,4,2,1,2,4,8],
   ' ':[0], '.':[0,0,0,0,0,0,4], ',':[0,0,0,0,0,4,4,8], '!':[4,4,4,4,4,0,4],
   '?':[14,17,1,2,4,0,4], '/':[1,1,2,4,8,16,16], '-':[0,0,0,31,0,0,0],
   '×':[0,17,10,4,10,17,0], '+':[0,4,4,31,4,4,0], '·':[0,0,0,4,0,0,0], '%':[17,1,2,4,8,16,17],
@@ -591,8 +908,8 @@ function files(x,y) {
 }
 function paintDesk() {
   const random=rng(991);
-  rect(-165,164,800,245,ink);
-  rect(-165,166,800,245,'#a94939');
+  rect(-165,164,800,520,ink);
+  rect(-165,166,800,520,'#a94939');
   rect(-165,166,800,18,'#e58246');
   rect(-165,166,800,2,'#ffb052');
   rect(-165,184,800,48,'#ca623d');
@@ -714,6 +1031,7 @@ function servers(){
 }
 
 function floorArt(id){
+  if(id>=4)return specialOffice(id);
   if(id<2){
     if(id===1)aquarium();
     else {agency();paintDesk();}
@@ -764,7 +1082,8 @@ function floorArt(id){
     label('AI',348,166,ink,1,'center',1);
   }
 }
-function floorDetail(id,t) {
+function floorDetail(id,t,mood=0) {
+  if(id>=4)return specialDetail(id,t,mood);
   if(id===1)fishSchool(t);
   if(id<3)officeDetail(t,id);
   if(id===2){
@@ -1019,6 +1338,109 @@ function fishSchool(t){
   }
 }
 
+function candlestick(x,y,t,hot=false){
+  at(x,y,()=>{
+    rect(-3,-23,7,24,ink);rect(-1,-19,3,18,gold);box(-9,-4,19,6,2,ink);rect(-6,-3,13,2,gold);
+    rect(-6,-28,13,10,ink);rect(-4,-34,9,16,'#f99652');rect(-4,-35,6,15,paper);
+    const height=round((hot?26:10)+Math.sin(t/115+x)*3);
+    oval(0,-38,hot?24:13,hot?32:16,'#ff933534');
+    poly('#fd6630',-6,-36,2,-38-height,6,-36,0,-32);
+    oval(0,-37,3,4,gold);rect(-1,-40,2,6,paper);
+  });
+}
+function specialOffice(id){
+  const bank=id===6,market=id===5;
+  rect(-180,-360,870,840,market?'#162842':bank?'#29223f':'#44254d');
+  if(market){
+    for(let j=-3;j<9;j++)for(let k=-2;k<2;k++){
+      const x=j*89-36,y=12+61*k;
+      box(x,y,87,60,5,ink);box(x+3,y+3,81,54,3,'#30546b');
+      rect(x+6,y+6,75,46,'#162b44');
+      for(let c=0;c<10;c++)rect(x+8+c*7,y+9,1,42,'#20465a');
+      for(let a=0;a<5;a++)rect(x+8,y+10+a*9,71,1,'#20465a');
+      for(let a=0;a<13;a++){
+        const b=round(13+Math.sin(a*2.1+j)*6),v=round(a*1.2*Math.sign(j-2));
+        const X=x+11+a*5,Y=y+18+b-v,C=a%3?mint:red;
+        rect(X,Y-6,1,15,C);rect(X-1,Y-3,3,9,C);
+      }
+      label(j%2?'RTB':'DSP',x+10,y+9,gold,1);
+    }
+  }else{
+    for(let x=-160;x<680;x+=28){
+      rect(x,-260,26,399,bank?'#442344':'#802345');
+      rect(x+4,-260,14,396,bank?'#702b51':'#ae3058');
+      rect(x+6,-260,4,401,bank?'#823753':'#db4363');
+      rect(x+24,-260,3,401,ink);
+    }
+    for(let x=-172;x<612;x+=133){
+      oval(x,0,73,55,ink);oval(x,-4,71,56,'#b96246');oval(x,-7,71,56,'#682044');oval(x,-15,71,54,'#9b2751');
+    }
+    if(bank){
+      box(317,51,137,110,8,ink);box(322,55,126,103,6,'#726284');box(328,61,114,91,5,ink);box(334,65,101,82,5,'#454569');
+      for(const y of [73,129])rect(324,y,14,12,'#a99086');
+      oval(384,104,31,31,ink);oval(384,104,27,27,'#8f8298');oval(384,104,21,21,'#312b51');
+      for(let j=0;j<6;j++)line(382,102,382+22*Math.cos(j*1.047),102+22*Math.sin(j*1.047),gold,5);
+      oval(384,104,8,8,ink);oval(384,104,6,6,gold);
+      poly(ink,58,150,42,82,67,49,113,49,135,82,115,150);
+      for(let j=0;j<4;j++){box(62,64+j*21,53,19,3,'#83424d');rect(78,71+j*21,20,5,gold);}
+    }else{
+      for(const x of [105,354,397]){
+        box(x,57,39,60,3,ink);box(x+2,59,35,56,2,gold);rect(x+5,62,29,50,'#422953');
+        spark(x+19,72,gold,5);path(mint,2,x+9,94,x+14,83,x+21,90,x+28,78);
+        label(x===354?'CR':'SQL',x+19,101,paper,1,'center');
+      }
+    }
+  }
+  rect(-180,152,850,490,ink);rect(-180,157,850,490,market?'#30526a':bank?'#573548':'#60235c');
+  for(let y=162;y<500;y+=26){rect(-160,y,850,1,ink);rect(-160,y+1,850,1,'#f9a35a6b');}
+  rect(-160,157,850,3,market?mint:gold);
+  oval(245,174,105,10,'#1a132d');
+  if(market){
+    at(359,175,()=>{
+      oval(0,2,29,6,ink);rect(-26,-6,54,7,'#a2503a');
+      box(-20,-31,40,27,12,ink);box(-17,-29,34,23,10,'#d8842f');box(-14,-27,19,17,6,gold);rect(-11,-23,6,4,paper);
+      rect(-22,-11,44,4,gold);box(-5,-37,10,8,2,ink);rect(-3,-36,6,4,gold);
+    });
+    files(128,176);
+  }
+}
+function specialDetail(id,t,mood){
+  const hot=mood<0;
+  if(id===5){
+    for(let i=0;i<7;i++){
+      const shift=round((t/55)%57);
+      rect(-25+89*i+shift,85,2,41,'#74f9bc64');
+      rect(-24+89*i+shift,88+round(Math.sin(t/390+i)*6),4,6,mint);
+    }
+    rect(-160,39,810,20,ink);rect(-160,42,810,13,'#0a2533');
+    for(let j=0;j<10;j++)label(j%2?'RTB +8%':'CPM -3%',-102+j*86-(t/45)%172,45,j%2?mint:red,1,'left',.5);
+    if(hot)spark(358,127,gold,4+round(Math.sin(t/53)*2));
+    return;
+  }
+  for(const x of [138,421])for(const k of [-1,0,1])candlestick(x+14*k,159-Math.abs(k-1)*5,t,hot);
+  if(id===4){
+    at(351,145,()=>{
+      oval(0,33,33,6,ink);box(-22,21,44,13,3,ink);rect(-20,27,40,4,gold);
+      oval(0,0,30,30,ink);oval(0,0,27,27,hot?'#512250':'#72dad9');
+      oval(0,1,24,24,hot?'#251939':'#5750aa');oval(0,3,19,19,hot?'#391c43':'#32347d');
+      for(let j=0;j<4;j++){
+        const a=t/400+j,r=17-j*4;
+        oval(0,j*7-9,r,3,hot?red:mint);oval(0,j*7-10,r-2,1,hot?'#a3234f':'#21609e');
+        rect(Math.cos(a)*r-1,j*7-10+Math.sin(a)*2,3,3,paper);
+      }
+      spark(-14,-17,paper,4);rect(-21,-10,3,6,paper);
+    });
+  }else{
+    for(let j=0;j<6;j++){
+      const x=324+17*j;
+      for(let k=0;k<1+(j+round(t/850))%5;k++){
+        oval(x,180-4*k,9,3,ink);oval(x,179-4*k,8,2,'#ca6931');oval(x,178-4*k,7,1,gold);
+      }
+    }
+    if(hot&&Math.sin(t/115)>.47)rect(-150,-340,850,830,'#140e324f');
+  }
+}
+
 </script>
 <script>
 'use strict';
@@ -1027,13 +1449,19 @@ const materials=[
   ['#ffe6af','#ffad71','#d96148','#a4423c'],
   ['#fff7d5','#ffe3a8','#f49a39','#b94d28'],
   ['#fff0c8','#ffb47c','#d87154','#9d4042'],
-  ['#c7f9ed','#81b0c9','#467292','#2c445f']
+  ['#c7f9ed','#81b0c9','#467292','#2c445f'],
+  ['#ffcf90','#e18c60','#bc5548','#7f3740'],
+  ['#ffbd77','#b8603f','#773d38','#522336'],
+  ['#fff6dd','#d3c3db','#9584ac','#654364']
 ];
 const suits=[
   ['#242641','#3c4a77','#657bae'],
   ['#32203e','#573259','#97568b'],
   ['#193852','#236079','#47979a'],
-  ['#233152','#384a68','#7188ab']
+  ['#233152','#384a68','#7188ab'],
+  ['#43204c','#6e306d','#ac5799'],
+  ['#706578','#b9c3c8','#fff2d7'],
+  ['#341e3c','#502646','#a53b51']
 ];
 function ease(x){
   x=Math.max(0,Math.min(1,x));
@@ -1282,7 +1710,7 @@ function armRig(t,state,pose,side){
   const wy=round(166+side-3*arc-(right?46:24)*open-bounce*3-13*windup+3*hit-
     (right?76*stand:0)+5*aim+7*prep-17*pump);
   const clench=slap&&ms<400||fired||state.mood<0||open>.07||pump>.35;
-  const human=id===0||id===2;
+  const human=id===0||id===2||id===4||id===6;
   const fist=human&&clench&&open<=.24&&aim<=.16;
   const brace=fist&&!right?stand:0;
   // With the supporting hand planted, let the shoulder carry the elbow
@@ -1301,11 +1729,22 @@ function armRig(t,state,pose,side){
       sleeve(id,ex,elbowY,cuffX,cuffY);
       if(fist)at(contactX,contactY,()=>plantedFist(id,brace));
       else at(wx,wy,()=>{
-        if(aim>.48)dismissHand(id);
+        if(id===5&&aim<=.48&&open<.69){
+          box(-7,-15,33,31,9,ink);box(-4,-13,27,25,7,'#964831');
+          for(let k=0;k<2;k++){
+            box(4+11*k,-6,12,20,3,ink);box(6+11*k,-4,8,13,2,'#4e3541');
+            rect(7+11*k,-3,5,3,'#976772');
+          }
+        }else if(aim>.48)dismissHand(id);
         else if(open>.69)welcomeHand(id);
         else if(open>.24||aim>.16)turningHand(id);
         else deskHand(id,clench,tap);
       });
+      if(id===6&&right&&!clench){
+        const lift=still?0:round(11*Math.max(0,Math.sin(t/175)));
+        oval(wx+15,wy-12-lift,7,7,ink);oval(wx+15,wy-12-lift,5,5,gold);
+        rect(wx+14,wy-15-lift,2,7,'#a95231');
+      }
       if(hit>.4){
         path(gold,2,wx+36,177,wx+44,174,wx+41,178,wx+47,178);
         path(paper,2,wx-6,179,wx-13,175);
@@ -1577,9 +2016,11 @@ function character(t,state) {
   const faceX=lean+jolt+round(thrust*8),faceY=y+nod;
   at(245,0,()=>{
     at(round(-13*stand),round(6*stand),()=>chair(cat||id===2));
+    if(id===6)at(lean,y,()=>cape(emotion<0));
     const sides=[-1,1].map(side=>armRig(t,state,pose,side));
     both(side=>sides[side>0?1:0].back());
     at(lean,y,()=>torso(id,y,mood));
+    if(id>=4)at(lean,y,()=>costume(id,t,emotion));
     at(faceX,faceY,()=>{
       const open=shout||miss||talking||((correct||hired)&&t%420<235);
       bossHead(id,emotion,blink,miss||fired,cheer,open,t);
@@ -1601,6 +2042,7 @@ function character(t,state) {
   });
 }
 function bossHead(id,mood=0,blink=false,shock=false,cheer=false,open=false,t=0){
+  if(id>=4)return executiveHead(id,mood,blink,open,t);
   if(id===3)return monitorHead(mood,blink,open,t);
   if(id===2)return directorHead(mood,blink,open);
   const cat=id===1;
@@ -1690,12 +2132,145 @@ function monitorHead(mood,blink,open,t){
   path('#517687',2,-38,-22,-33,-28,-23,-28);
 }
 
+// The three visiting executives share the rig and have their own silhouettes.
+function executiveHead(id,mood,blink,open,t){
+  const mystic=id===4,bull=id===5,angry=mood<0,happy=mood>=2;
+  const [highlight,skin,shade,deep]=materials[id],eye=angry?'#ff3a33':mystic?'#17b69e':bull?'#683044':'#a0366e';
+  if(bull){
+    both(()=>{
+      // Ivory horns and folded ears.
+      poly(ink,-25,-26,-48,-47,-58,-60,-65,-50,-64,-35,-54,-20,-38,-15);
+      poly('#da9464',-28,-25,-48,-39,-58,-53,-61,-48,-60,-35,-51,-24,-38,-19);
+      poly(paper,-39,-27,-53,-39,-58,-52,-59,-37,-53,-30);
+      poly(ink,-33,-19,-56,-24,-63,-17,-56,-7,-39,0);
+      poly(skin,-36,-16,-54,-20,-58,-16,-52,-11,-39,-6);
+    });
+    box(-46,-41,92,75,26,ink);box(-42,-37,84,68,24,deep);
+    box(-39,-35,78,57,22,skin);
+    poly('#f7bf78',-16,-35,-5,-19,-9,8,11,10,5,-16,18,-33);
+    poly(ink,-20,-31,-31,-47,-13,-44,-18,-56,6,-46,20,-52,26,-36,17,-27,3,-25);
+    poly('#783831',-14,-35,-24,-44,-7,-39,-11,-49,6,-41,17,-46,18,-34,3,-30);
+    path('#c56b42',2,-7,-43,4,-36,13,-40);
+  }else{
+    both(()=>{
+      if(mystic){
+        oval(-32,-4,18,39,ink);oval(-34,-4,13,36,'#40254d');
+        for(let j=0;j<3;j++)oval(-39,j*10-10,6,7,'#603064');
+      }else{
+        poly(ink,-32,26,-50,7,-54,-20,-26,-6);
+        poly(skin,-35,20,-47,5,-50,-12,-33,-3);
+        path(shade,2,-45,-3,-37,2,-38,10);
+      }
+    });
+    poly(ink,-41,-26,-19,-41,23,-40,41,-19,36,12,20,31,7,41,-7,41,-27,29,-39,11);
+    poly(shade,-37,-23,-15,-37,20,-36,37,-17,33,10,17,29,5,37,-5,37,-24,26,-35,10);
+    poly(skin,-34,-23,-15,-34,20,-34,35,-17,29,9,15,27,5,33,-6,33,-26,19,-32,9);
+    if(mystic){
+      // Wrapped silk, brooch and drop earrings.
+      box(-49,-57,98,44,21,ink);box(-45,-54,90,37,18,'#67297c');
+      oval(0,-49,32,16,ink);oval(0,-49,28,13,'#c83783');
+      both(()=>{
+        poly(ink,-48,-21,-49,-39,-35,-53,-20,-54,6,-30,0,-21,-33,-17);
+        poly('#a63786',-45,-24,-45,-38,-35,-49,-21,-51,4,-28,-32,-20);
+        path('#fc7594',3,-43,-34,-35,-44,-23,-47,-9,-35);
+        path('#f7ad61',2,-43,-25,-26,-26,-5,-31);
+        oval(-42,9,4,4,ink);oval(-42,9,2,2,gold);oval(-42,22,9,12,ink);oval(-42,22,7,10,gold);oval(-42,21,4,7,ink);
+        spark(-45,15,paper,3);
+      });
+      oval(0,-30,12,14,ink);oval(0,-30,10,12,gold);oval(0,-30,7,9,'#00748b');oval(0,-33,5,5,'#41ead0');spark(-2,-35,paper,3);
+    }else{
+      poly(ink,-38,3,-48,-15,-47,-36,-37,-52,-15,-49,-4,-56,24,-55,41,-47,46,-22,35,4,30,-24,17,-30,0,-14,-17,-31,-32,-23);
+      both(()=>{
+        poly('#414067',-41,-20,-41,-35,-34,-46,-16,-43,-5,-29,-18,-35,-34,-30,-37,-12);
+        path('#777794',2,-39,-29,-31,-39,-20,-38);
+      });
+      poly('#343052',-20,-47,2,-51,26,-51,14,-38,0,-23);
+    }
+  }
+  both(side=>{
+    const brow=angry?6:happy?-5:side*2;
+    if(blink||happy){
+      path(ink,3,-31,2,-25,-4,-17,-4,-11,2);
+      if(happy)rect(-28,7,11,3,'#ed7674');
+    }else{
+      poly(ink,-37,-9,-28,-11,-7,-8+brow,-5,2,-13,9,-24,9,-32,4);
+      poly(paper,-32,-7,-10,-6+brow,-9,2,-14,6,-23,6,-29,3);
+      oval(-17,0,6,7,ink);oval(-17,0,4,5,eye);rect(-17,-2,3,6,ink);rect(-20,-4,3,3,paper);
+      if(mystic)poly(ink,-38,-13,-22,-9,-28,-4);
+    }
+    path(ink,bull?5:3,-32,-14-brow*.5,-25,-16-brow*.5,-8,-12+brow);
+  });
+  if(bull){
+    box(-32,5,64,36,16,ink);box(-29,8,58,29,13,'#de805d');box(-27,9,54,20,10,'#faa574');
+    oval(0,29,happy?21:15,open?10:5,ink);
+    if(open||happy)rect(-12,26,24,4,paper);
+    if(open)oval(0,35,9,3,red);
+    for(const x of [-14,14])oval(x,16,5,4,ink);
+    oval(0,21,10,9,ink);oval(0,21,8,8,gold);oval(0,20,5,5,'#e08256');spark(-5,16,paper,2);
+    if(angry)both(()=>{
+      for(let j=0;j<4;j++){
+        const a=(t/24+j*5)%24;
+        oval(-20-a,16-a*.7,round(a*.28)+1,round(a*.23)+1,'#ffedd7af');
+      }
+    });
+    both(()=>{
+      at(-48,5+round(Math.sin(t/129)*2),()=>{
+        path(ink,9,-5,-21,-12,-16,-15,11,-5,20);
+        path('#3e4158',4,-5,-21,-12,-16,-15,11,-5,20);
+        for(const y of [-25,14]){
+          box(-12,y,19,14,4,ink);box(-10,y+2,14,9,2,'#3e445f');rect(-7,y+2,10,2,ice);
+        }
+        path(ink,2,-5,25,-6,34,-11,38,-7,42,-10,46,-3,60);
+      });
+    });
+  }else{
+    path(shade,2,0,-3,-5,9,2,10);
+    if(!mystic){
+      for(let k=0;k<9;k++)rect(32+round(Math.sin(k*.6)*5),k*5+2,2,4,gold);
+      oval(19,-1,17,17,ink);oval(19,-1,15,15,gold);oval(19,-1,13,13,'#604470');oval(19,-1,11,11,paper);
+      oval(16,-1,5,7,ink);rect(14,-2,5,4,eye);rect(13,-5,3,3,paper);
+      path('#fffeea',2,22,-10,26,-7,27,-4);
+    }
+    const lip=mystic?'#ae1546':ink;
+    if(open||happy){
+      poly(lip,-19,13,-3,17,17,13,10,25,0,30,-11,25);
+      rect(-11,18,22,3,paper);oval(0,25,6,2,red);
+    }else path(lip,3,-12,angry?23:18,0,angry?18:20,11,angry?23:16);
+    if(!mystic)both(()=>poly(paper,-12,19,-6,20,-9,29));
+    else{oval(-24,11,6,3,'#e36760');rect(24,11,3,3,ink);}
+  }
+}
+function costume(id,t,emotion){
+  if(id===4)both(()=>{
+    poly('#59205c',-50,23,-31,17,-4,53,-6,64,-49,46);
+    path('#d87991',2,-51,26,-28,40,-7,57);
+    for(const [x,y] of [[-40,35],[-24,44],[-22,53]])spark(x,y,gold,3);
+  });
+  if(id===5)both(()=>{
+    path(ink,10,-38,24,-32,49,-29,64);
+    path('#ac2938',6,-36,25,-30,51,-27,64);
+    rect(-31,51,9,6,ink);rect(-29,52,5,3,gold);
+  });
+  if(id===6){
+    both(()=>poly('#9f2547',0,45,-22,37,-15,55,0,49));
+    oval(0,47,7,7,ink);oval(0,47,5,5,gold);oval(0,47,3,4,'#b92048');
+  }
+}
+function cape(angry){
+  both(()=>{
+    const x=angry?-113:-71;
+    poly(ink,x,-39,-42,-18,-17,18,-37,54,x+15,18,x+4,23,x+12,-5);
+    poly('#8b2043',x+6,-32,-40,-12,-22,16,-42,48,x+18,12,x+12,14,x+16,-6);
+    path('#e5425b',3,x+9,-28,-45,-5,-34,9);
+  });
+}
+
 </script>
 
   <script>
 'use strict';
 
-const storyboard=[
+const arrivalStory=[
   ['nerves',2450,'Только бы не забыть английский...'],
   ['lift',1750,'Лифт едет. Пульс тоже.'],
   ['room',1650,'А где же начальник?'],
@@ -1703,7 +2278,8 @@ const storyboard=[
   ['hello',2300,'Рады видеть вас сегодня.'],
   ['work',2200,'Приступим сразу к делу!']
 ];
-const stageColors=['#ffb449','#fe81a3','#ba98ff','#57ecdd'];
+let storyboard=arrivalStory;
+const stageColors=['#ffb449','#fe81a3','#ba98ff','#57ecdd','#ee86de','#8deff2','#f58e87'];
 
 function sweatDrop(x,y,s=1){
   at(x,y,()=>{
@@ -1861,7 +2437,7 @@ function candidate(t){
   });
 }
 function elevator(t,id){
-  const n=id+1,open=round(Math.max(0,Math.min(1,(t-1290)/350))*85);
+  const n=game.job.index+1,open=round(Math.max(0,Math.min(1,(t-1290)/350))*85);
   rect(-160,-280,850,880,'#323456');
   for(let x=-161;x<680;x+=26) {
     rect(x,-210,3,700,'#262645');rect(x+3,-210,1,700,'#6a6082');
@@ -1958,7 +2534,7 @@ function storyMatte(w,h,top,bottom,id){
   }
   rect(0,upper,w,2,tint);rect(0,lower-2,w,2,tint);
   if(upper>=119)logo(mid,round(upper*.44),3);
-  if(upper>=78)label('ЭТАЖ 0'+(id+1)+'  /  '+interviews[id].topic,mid,upper-35,tint,1.5,'center',.5);
+  if(upper>=78)label('ОФИС 0'+(game.job.index+1)+'  /  '+game.job.topic,mid,upper-35,tint,1.5,'center',.5);
   if(h-bottom>110){
     const y=round((h+bottom+60)/2);
     label('Нажми на экран, чтобы продолжить',mid,y,ice,1,'center',.5);
@@ -1970,11 +2546,11 @@ function storyCaption(W,H,idx,elapsed){
   const bottom=Math.min(H-77,storyTop()+223);
   if(H>=410)storyMatte(W,H,storyTop(),bottom,game.id);
   panel(mid-w/2,bottom,w,65,true);
-  const who=idx<3?'КАНДИДАТ':bossName;
+  const who=storyboard[idx][3]||(idx<3?'КАНДИДАТ':bossName);
   label(who,mid-w/2+13,bottom+10,idx<3?gold:'#ff8872',1,'left',.5);
-  if(idx===5)label('Ответы на английском',mid+w/2-13,bottom+10,ice,1,'right',.5);
+  if(storyboard===arrivalStory&&idx===5)label('Ответы на английском',mid+w/2-13,bottom+10,ice,1,'right',.5);
   const subtitle=storyboard[idx][2];
-  label(subtitle,mid,bottom+26,paper,measure(subtitle,1.5,.5)>w-16?1:1.5,'center',.5);
+  centerText(subtitle,mid,bottom+21,w-20,26);
   for(let i=0;i<storyboard.length;i++){
     const x=mid-w/2+14+i*13;
     rect(x,bottom+51,10,3,i<idx?gold:'#525978');
@@ -1986,23 +2562,174 @@ function storyCaption(W,H,idx,elapsed){
   action('skip','Пропустить',W-118,9,108);
 }
 
+// Career scenes use the same timed frames, caption and skip controls as the bus ride.
+function careerStory(job,all){
+  const next=all[job.index+1];
+  const gifts=[
+    'Вместо ручки мне вручили ракетку.',
+    'Кот подарил коробку. Свою лучшую!',
+    'Шар предсказал мой первый оклад.',
+    'Мой первый отчёт уже на столе.',
+    'Колокол звенит в мою честь!',
+    'Пропуск выдали при свечах.',
+    'Доступ к серверной разрешён.'
+  ];
+  const frames=[
+    ['shake',2400,job.company+'. Вы приняты!',job.name],
+    ['badge',2550,'Моя новая должность — '+job.role+'.','СОТРУДНИК'],
+    ['desk',2500,gifts[job.index],'СОТРУДНИК'],
+    ['salary',2400,'Первая зарплата! Угощаю чаем.','СОТРУДНИК']
+  ];
+  if(next)frames.push(
+    ['vacancy',2900,next.company+' ищет '+next.role+'!','НОВАЯ ВАКАНСИЯ'],
+    ['call',2600,'Ставлю чайник. Приходи, разберёмся.','МАСТЕР ЛИ']
+  );
+  else frames.push(
+    ['teacher',4200,'Теперь ты учитель.','МАСТЕР ЛИ'],
+    ['credits',4900,'Спасибо за игру!','BIG SCARY BOSS']
+  );
+  return frames;
+}
+function employed(t){
+  rumpledSuit();
+  at(0,round(Math.sin(t/230)),()=>{
+    candidateFace(t%2200<120?1:0,2,0,0);bedHead();
+    rect(-13,22,27,10,'#ffc184');
+    path(ink,2,-12,23,-7,28,3,29,10,25,12,22);
+    path('#fff6c6',1,-7,26,1,27,8,25);
+  });
+}
+function careerRoom(kind,job){
+  if(kind==='call'){
+    at(240,103,teaHouse);
+  }else if(['vacancy','teacher','credits'].includes(kind)){
+    rect(-200,-300,900,800,'#201938');
+    at(0,10,()=>highRises(123));
+    for(let x=-62;x<650;x+=106){
+      rect(x,-260,7,447,ink);rect(x+6,-260,2,447,'#664262');
+    }
+    rect(-180,163,860,300,'#613552');rect(-160,164,830,4,'#e7985e');
+  }else floorArt(job.art);
+}
+function employeeSprite(t,scale){
+  const art=document.createElement('canvas'),previous=ctx;
+  art.width=200;art.height=240;ctx=art.getContext('2d');
+  at(100,80,()=>employed(t));
+  ctx=previous;ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(art,round(-100*scale),round(-80*scale),round(200*scale),round(240*scale));
+}
+function badge(job,t){
+  const x=240,y=111+round(3*Math.sin(t/340));
+  at(x,y,()=>{
+    both(()=>{
+      path(ink,14,-74,-140,-13,-47);path('#a8304b',10,-72,-140,-11,-47);
+      path('#f35a4b',3,-69,-140,-9,-47);
+    });
+    box(-116,-58,232,135,12,'#19162a99');
+    box(-116,-62,232,132,11,ink);box(-112,-58,224,124,8,paper);
+    rect(-112,-41,224,24,stageColors[job.art]);rect(-112,-17,224,2,ink);
+    box(-18,-55,36,8,3,ink);rect(-8,-69,16,19,'#656181');rect(-6,-68,8,17,ice);
+    label(job.company,0,-35,ink,1.5,'center',.5);
+    box(-104,-9,70,68,5,ink);box(-101,-6,64,62,3,'#5984a4');
+    ctx.save();ctx.beginPath();ctx.rect(-101,-6,64,62);ctx.clip();
+    at(-69,25,()=>employeeSprite(t,.37));
+    ctx.restore();
+    label('СОТРУДНИК',36,-2,'#84404d',1,'center',.5);
+    centerText(job.role,36,10,129,26,ink);
+    for(let i=0;i<31;i++)rect(-24+4*i,42,1+i%3,12,ink);
+    spark(108,-53,paper,6);spark(-108,52,gold,5);
+    if(job.art===6){candlestick(-132,64,t);candlestick(132,64,t);}
+  });
+}
+function careerArt(kind,job,t){
+  const id=job.art,ts=Math.sin(t/190);
+  if(kind==='badge'){rect(-160,-260,850,820,'#1c103b80');badge(job,t);return;}
+  if(kind==='shake'){
+    at(315,91,()=>{jacket(id===1);bossHead(id,3,false,false,true,t%380<180,t);});
+    at(161,102,()=>employeeSprite(t,.75));
+    rect(-160,164,840,51,'#5c3748');rect(-160,163,840,4,'#efae6c');
+    const y=round(150+6*ts);
+    at(240,y,()=>{
+      both(side=>{
+        path(ink,30,-98,1,-52,-17,-15,-11);
+        path(side<0?'#326488':suits[id][1],24,-94,4,-50,-14,-16,-8);
+        rect(-39,-15,10,22,side<0?'#77b6c2':paper);
+      });
+      poly(ink,-34,-17,-16,-17,-8,-22,12,-17,34,-17,34,11,24,14,12,25,-1,22,-19,12,-34,10);
+      poly('#ffac72',-31,-14,-12,-14,18,6,7,21,-14,11,-31,7);
+      const [,skin,shade]=materials[id];
+      poly(shade,-22,-5,-8,-18,8,-16,29,-13,29,9,19,10,9,17,-6,3,-14,5);
+      poly(skin,-18,-6,-7,-16,10,-12,30,-12,29,4,17,6,2,-5,-11,1);
+      path(ink,2,-19,-4,-12,2,-2,-2,14,12);
+      for(let j=0;j<3;j++){
+        const x=-19+j*7,v=6+j*4;box(x,v,11,9,3,ink);box(x+2,v+1,7,6,2,skin);
+      }
+      for(let i=0;i<3;i++)line(0+9*i,-28,(-1+i)*16+6,-42,paper,2);
+    });
+    return;
+  }
+  if(kind==='salary'){
+    rect(-180,-240,830,800,'#180e2bb8');
+    at(240,129,()=>{
+      const lift=round(43*between(t,50,670));
+      poly(ink,-86,-19,0,-78,86,-19,86,60,-86,60);
+      poly('#e49348',-82,-17,0,-74,82,-17,82,56,-82,56);
+      box(-65,-31-lift,130,76,4,ink);box(-62,-28-lift,124,70,3,mint);
+      box(-56,-22-lift,112,56,5,'#27906c');oval(0,6-lift,24,24,mint);label('$',0,-6-lift,ink,3,'center',1);
+      poly(ink,-86,-20,0,13,86,-20,86,64,-86,64);
+      poly(gold,-82,-14,0,18,82,-14,82,59,-82,59);
+      path('#d56836',3,-79,55,-24,13,0,22,24,13,79,55);
+      oval(0,25,12,12,'#bc3a37');oval(0,23,10,10,red);spark(0,22,gold,6);
+      for(let j=0;j<10;j++)spark((j%2?1:-1)*(93+12*(j%3)),-55+j*10,paper,3+round(2*Math.sin(t/140+j)));
+    });return;
+  }
+  if(kind==='call'){
+    at(226,102,()=>masterLi(t,false,false,true));
+    at(266,122,()=>{ctx.scale(.85,.85);teaPot(t);});
+    phone(124,166);return;
+  }
+  if(kind==='credits'){
+    rect(-170,-245,850,850,'#1613309e');
+    logo(240,54,3);label('HEAD OF MARKETING',240,104,gold,2,'center',.5);
+    label('7 компаний  ·  21 урок  ·  105 терминов',240,134,paper,1,'center',.5);
+    label('Наставник   Мастер Ли',240,157,mint,1,'center',.5);
+    label('Главная роль   Ты',240,175,paper,1.5,'center',.5);
+    return;
+  }
+  const evening=kind==='vacancy',final=kind==='teacher';
+  if(!evening&&!final)floorDetail(id,t);
+  at(final?173:evening?164:239,102,()=>employeeSprite(t,.78));
+  if(final)at(314,100,()=>masterLi(t+740));
+  rect(-160,165,840,66,'#743f4b');rect(-160,165,840,4,'#e7985e');
+  if(final){
+    at(248,172,()=>{ctx.scale(.6,.6);teaPot(t);});
+    box(117,174,172,25,3,ink);label(job.role,203,181,gold,1.5,'center',.5);
+  }else{
+    const x=evening?212:164,y=evening?128:140;
+    box(x,y,159,62,5,ink);rect(x+5,y+5,149,50,'#334875');box(x-9,y+59,177,8,2,ink);rect(x-7,y+60,173,3,ice);
+    if(evening){
+      label('ВАКАНСИЯ',x+79,y+11,mint,1,'center',.5);
+      centerText(companies[job.index+1].company,x+79,y+22,141,26,paper,1);
+      mug(140,180,false);vapor(141,151,t);
+    }else{
+      label(job.topic.toUpperCase(),x+80,y+18,paper,1.5,'center',.5);
+      for(let i=0;i<14;i++)rect(x+13+i*10,y+38,7,5,mint);
+      if(id===1){
+        box(341,143,46,39,3,ink);rect(344,146,40,33,'#e68c4d');rect(359,146,9,29,gold);
+        poly('#ffbc75',341,143,355,132,391,132,387,144);label('MEOW',364,158,ink,1,'center',.5);
+      }
+      if(id===0){line(135,164,160,191,ink,8);oval(134,161,21,21,ink);oval(134,161,18,18,red);oval(118,141,7,7,paper);}
+      if(id===5)spark(359,123,gold,6);
+      if(id===6)candlestick(356,187,t);
+    }
+  }
+}
+if(typeof module!=='undefined')module.exports={careerStory};
+
 </script>
 <script>
 'use strict';
 
-function lobbyBackground(W,H){
-  rect(0,0,W,H,'#15142d');
-  at(W/2-240,H*.60-89,()=>highRises(197));
-  rect(0,0,W,H,'#17133044');
-  const rand=rng(78);
-  for(let i=0;i<96;i++){
-    const x=rand()*W,y=rand()*H*.32;
-    if(x>W/2-91&&x<W/2+91)continue;
-    if(i%16===0)spark(x,y,'#ffda88',2);
-    else rect(x,y,1,1,'#fff8d5ad');
-  }
-  for(let y=round(H*.77);y<H;y+=2)rect(0,y,W,1,'#0b152854');
-}
 const portraits=new Map();
 function portrait(id,frame){
   const key=id+'-'+frame;
@@ -2010,7 +2737,7 @@ function portrait(id,frame){
     const previous=ctx;
     const art=document.createElement('canvas');art.width=132;art.height=139;
     ctx=art.getContext('2d');
-    const colors=[['#923b3f','#f4823f'],['#852252','#ef5281'],['#382362','#825acf'],['#065469','#1aa89d']][id];
+    const colors=[['#923b3f','#f4823f'],['#852252','#ef5281'],['#382362','#825acf'],['#065469','#1aa89d'],['#672e72','#cd548a'],['#2f4c70','#609583'],['#531d46','#af364b']][id];
     rect(0,0,132,139,colors[0]);
     for(let n=0;n<16;n++){
       const a=n*Math.PI/8,b=a+.21;
@@ -2021,7 +2748,8 @@ function portrait(id,frame){
     at(66,79,()=>{
       jacket(id===1);
       const react=frame>0;
-      if(!react)bossHead(id,0,false,false,false,false,756);
+      if(id>=4)bossHead(id,react?(id===6?-2:3):0,false,false,react,frame===1,530);
+      else if(!react)bossHead(id,0,false,false,false,false,756);
       else if(id===0)bossHead(id,-2,false,true,false,frame===1);
       else if(id===1)bossHead(id,3,false,false,true,frame===1);
       else if(id===2)directorHead(1,false,false,true);
@@ -2054,57 +2782,275 @@ function logo(cx,y,scale){
   ctx.restore();
 }
 
-function lobby(W,H,selected,t,records,elapsed){
-  const mid=round(W/2),twoRows=W<407;
-  const columns=twoRows?2:4;
-  const gap=twoRows?12:9;
-  const width=twoRows?Math.min(131,Math.floor((H-176)/1.76)):Math.min(110,Math.floor((W-43)/4));
-  const artH=round(width*.88);
-  const height=artH+36;
-  const total=twoRows?height*2+gap:height;
-  const startY=round((H-total)*(twoRows?.62:.64));
-  const blockW=columns*width+(columns-1)*gap;
-  const size=W>=480?4.5:W>=415?4:W>=365?3.5:3;
-  const titleY=Math.max(8,round(startY*.42-size*5.3));
-  logo(mid,titleY,size);
-  const lineY=titleY+7*size+(twoRows&&H<385?11:16);
-  label('МАРКЕТИНГ  /  ВЫБЕРИ ЭТАЖ',mid,lineY,'#fff5da',1,'center',.5);
-  for(let i=0;i<4;i++){
-    const active=i===selected, tone=stageColors[i];
-    const x=round((W-blockW)/2)+(i%columns)*(width+gap);
-    const rowY=startY+Math.floor(i/columns)*(height+gap);
-    const y=rowY-(active?(twoRows?2:4):0);
-    const reacting=hover==='floor'+i;
-    const frame=reacting?(elapsed<190?1:2):0;
-    at(x,y,()=>{
-      if(active)box(-2,-2,width+4,height+4,6,gold);
-      box(0,3,width,height,5,'#0e1026');box(0,0,width,height,4,'#171930');
-      box(2,2,width-4,height-4,3,active?paper:'#67638c');rect(4,4,width-8,height-8,panelBlue);
-      ctx.imageSmoothingEnabled=false;
-      const inset=reacting?(frame===1?6:3):0;
-      ctx.drawImage(portrait(i,frame),inset,inset,132-inset*2,126-inset*2,4,4,width-8,artH);
-      rect(4,artH+3,width-8,2,tone);
-      box(6,6,24,14,2,ink);label('0'+(i+1),18,9,tone,1,'center',.5);
-      const word=interviews[i].topic;
-      const size=width<97?1:1.5;
-      label(word,width/2,artH+(size===1?11:9),active?gold:paper,size,'center',.5);
-      const s=Math.floor((width-12)/15);
-      for(let n=0;n<15;n++)rect((width-s*15)/2+n*s,artH+25,s-1,3,records[i]>n?mint:'#4c5272');
-      if(active&&!twoRows){
-        const cy=-10+round(1.5*Math.sin(t/260));
-        poly(ink,width/2-9,cy-3,width/2+10,cy-3,width/2,cy+6);
-        poly(gold,width/2-6,cy-2,width/2+7,cy-2,width/2,cy+4);
-      }
-    });
-    target('floor'+i,'Этаж '+(i+1)+' · '+interviews[i].topic,x,rowY-4,width,height+4);
-  }
-  const y=round((H+startY+total)/2);
-  const line=twoRows?'Нажми на портрет':'Выбери босса мышью или нажми 1 / 2 / 3 / 4';
-  const length=measure(line,1,.5);
-  box(mid-length/2-9,y-10,length+18,19,4,'#14152de8');
-  label(line,mid,y-4,paper,1,'center',.5);
-  soundControl(W-35,H-32,audio.muted);
+</script>
+<script>
+'use strict';
+let revealDistrict=-1,cityArrival=-5000,tapped=-1;
+const mapNames=['ЧАЙНАЯ','МЕДИА','МУРЛЫК','САЛОН','ДАТА','БИРЖА','БАНК','NEXUS'];
+const mapTints=['#79f2be','#ffce58','#ff96ba','#d7aaff','#97caff','#71e6ec','#ff9898','#56ffea'];
+function blocks(w,h){
+  const cols=h>=450?2:4,rows=8/cols,dx=(w-8)/cols;
+  const top=h>=450?round(54+(h-450)*.18):h>=295?42:31;
+  const bottom=h-(h>=450?107:70),dy=(bottom-top)/rows;
+  return mapNames.map((_,i)=>({x:round(4+dx*(i%cols+.5)),y:round(top+dy*(Math.floor(i/cols)+1)-15),dx,dy,
+    scale:Math.min(1.6,(dx-9)/82,(dy-15)/76)}));
 }
+function districtStatus(s,n){return n?Progress.status(s,companies[n-1].id):'mentor';}
+function tree(x,y){
+  oval(x,y,9,3,'#293658');rect(x-1,y-11,3,11,ink);
+  oval(x,y-12,8,10,ink);oval(x,y-13,7,8,'#18605d');oval(x-1,y-16,6,5,'#48b06f');
+  rect(x-4,y-20,5,2,'#addb69');rect(x+1,y-16,4,2,'#93da6b');
+}
+function cityBackground(){
+  const {dx,dy,y}=blocks(W,H)[0],start=y-dy+15;
+  rect(0,0,W,H,'#8564a1');
+  for(let i=0;i<6;i++)rect(0,start-52+i*10,W,11,['#8168ac','#b86994','#e4808a','#ff9980','#ffb97c','#ffda92'][i]);
+  oval(W*.8,start-9,16,16,paper);
+  const random=rng(998);
+  for(let i=0;i<W;i+=10){
+    const h=round(6+random()*21);rect(i,start-h,9,h+6,'#594874');rect(i,start-h,2,h,'#9c5d84');
+    for(let j=3;j<h;j+=4)rect(i+5,start-h+j,2,2,gold);
+  }
+  rect(0,start,W,H,'#313151');
+  // Waterfront and paths between districts.
+  const river=round(W/2)-8;
+  rect(river-3,start,22,H,ink);rect(river,start,16,H,'#337c9a');
+  for(let i=start;i<H;i+=4)rect(river+random()*9,i,6,1,'#6ac6c1');
+  for(const [i,b] of blocks(W,H).entries()){
+    const {x,y}=b,wide=round((dx-26)/2);
+    box(x-wide-2,y-dy+20,wide*2+4,dy-16,6,'#776985');
+    box(x-wide-2,y-dy+18,wide*2+4,dy-16,6,'#edb390');
+    box(x-wide,y-dy+20,wide*2,dy-20,5,i===0?'#4eab6b':'#448975');
+    for(let j=0;j<30;j++)rect(x-wide+random()*(wide*2-5),y-random()*(dy-24),3,1,'#accf746b');
+    for(const sign of [-1,1]){
+      tree(x+sign*(wide-4),y-8-random()*9);
+      if(dx>97)tree(x+sign*(wide-1),y-dy*.51);
+    }
+    if(i%(H>=450?2:4)===0){
+      rect(0,y+5,W,10,'#393959');rect(river-4,y+3,24,2,'#ffa973');
+      for(let j=4;j<W;j+=15)rect(j,y+10,8,1,'#c58e80');
+      for(let j=0;j<4;j++)rect(river-14,y+6+j*2,7,1,paper);
+    }
+  }
+}
+const facades=new Map();
+function building(n,glow){
+  const key=n+'-'+glow;
+  if(facades.has(key))return facades.get(key);
+  const canvas=document.createElement('canvas');canvas.width=84;canvas.height=80;
+  const previous=ctx;ctx=canvas.getContext('2d');
+  const accent=mapTints[n];
+  at(42,76,()=>{
+    const h=[40,41,43,41,50,51,44,59][n];
+    const facade=['#ca4234','#c85643','#b84978','#745095','#356a9c','#286278','#714261','#195370'][n];
+    rect(-27,-h,55,h,ink);rect(-25,2-h,51,h-4,facade);
+    rect(-24,2-h,4,h-5,accent);rect(19,2-h,6,h-4,'#25193e7a');
+    for(let y=-h+6;y<-7;y+=9)for(let x=-18;x<19;x+=10){
+      rect(x-1,y-2,8,8,ink);rect(x,y,6,5,(x+y)%3?accent:'#7198ba');rect(x,y,6,1,paper);
+    }
+    for(const x of [-28,17]){rect(x,-7,11,7,ink);rect(x+2,-5,7,3,'#ad7487');}
+    switch(n){
+      case 0:
+        for(const [y,w] of [[-34,37],[-50,29]]){
+          rect(-w+8,y-4,w*2-16,13,ink);rect(-w+10,y,w*2-20,6,'#f26e41');
+          poly(ink,-w,y-6,-w+7,y-4,-7,y-15,6,y-15,w-8,y-4,w,y-6,w-5,y+3,-w+6,y+3);
+          poly('#22616b',-w+6,y-2,-5,y-12,5,y-12,w-6,y-2,w-9,y,-w+7,y);
+          path(accent,2,-w+2,y-4,-w+7,y,-7,y-3,w-8,y,w-3,y-4);
+        }
+        for(const x of [-25,25]){box(x-5,-31,11,14,3,ink);box(x-3,-30,7,11,3,red);rect(x-1,-29,2,8,gold);}
+        break;
+      case 1:
+        box(-31,-48,62,12,3,ink);rect(-29,-46,58,7,'#f57844');
+        oval(-5,-54,12,12,ink);oval(-5,-54,10,10,red);line(0,-48,9,-38,ink,6);line(0,-48,9,-38,gold,3);
+        oval(13,-61,5,5,ink);oval(13,-61,3,3,paper);break;
+      case 2:
+        both(()=>{
+          poly(ink,-30,-39,-29,-63,-8,-47);poly('#ff7996',-27,-40,-26,-57,-12,-45);
+          path(ink,2,-31,-38,-37,-40);path(ink,2,-31,-35,-38,-34);
+        });
+        oval(0,-44,22,12,ink);oval(0,-45,20,10,'#ffa240');
+        both(()=>{rect(-12,-47,6,4,ink);rect(-11,-47,2,2,paper);});
+        poly(ink,-4,-43,4,-43,0,-39);break;
+      case 3:
+        rect(-1,-69,3,13,gold);spark(0,-68,gold,4);oval(0,-44,23,18,ink);oval(0,-44,20,16,'#a455c7');
+        oval(0,-44,16,9,ink);oval(0,-44,13,6,paper);oval(0,-44,6,6,'#00abb1');rect(-2,-48,4,8,ink);
+        rect(-30,-36,60,4,ink);rect(-28,-36,56,2,gold);break;
+      case 4:
+        rect(-20,-57,40,8,ink);rect(-17,-55,34,4,accent);
+        for(let j=0;j<4;j++){rect(-18+j*10,-34-j*6,7,12+j*6,ink);rect(-17+j*10,-33-j*6,5,10+j*6,mint);}
+        break;
+      case 5:
+        for(let x=-23;x<22;x+=9)rect(x,-49,2,44,'#85e7ed');
+        box(-33,-45,66,16,3,ink);label('RTB +12%',0,-41,mint,1,'center');
+        for(const x of [-16,13]){rect(x,-61,5,10,ink);rect(x+1,-60,2,9,red);}
+        break;
+      case 6:
+        both(()=>{
+          poly(ink,-31,-21,-30,-47,-24,-67,-17,-47,-16,-21);
+          rect(-28,-46,8,27,'#924564');rect(-26,-43,4,10,gold);
+          poly('#535072',-39,-50,-28,-43,-22,-48,-21,-36,-31,-37);
+          rect(-28,-43,2,2,red);
+        });
+        poly(ink,-27,-41,0,-60,27,-41);oval(0,-46,8,8,gold);label('$',0,-49,ink,1,'center');break;
+      case 7:
+        rect(-15,-66,30,8,ink);rect(-12,-64,24,5,'#37bfcc');rect(-1,-74,3,9,ink);spark(0,-73,red,2);
+        both(()=>{rect(-32,-40,8,40,ink);rect(-30,-38,4,34,accent);});
+        label('N',0,-55,ink,3,'center',1);label('N',0,-57,paper,3,'center',1);break;
+    }
+    rect(-8,-15,17,15,ink);rect(-5,-13,11,11,'#f69a50');rect(-4,-12,8,8,'#fff4ab');rect(0,-13,1,12,ink);
+    const sign=mapNames[n],width=measure(sign,1,.5)+9;
+    box(-round(width/2),-28,width,14,2,ink);label(sign,0,-25,accent,1,'center',.5);
+  });
+  if(glow){
+    const layer=document.createElement('canvas');layer.width=84;layer.height=80;
+    const g=layer.getContext('2d');
+    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)g.drawImage(canvas,j,k);
+    g.globalCompositeOperation='source-in';g.fillStyle=glow===2?'#fff6a3':mint;g.fillRect(0,0,84,80);
+    ctx.globalCompositeOperation='destination-over';ctx.drawImage(layer,0,0);
+  }
+  facades.set(key,canvas);ctx=previous;return canvas;
+}
+function miniPerson(x,y,player,stride){
+  at(x,y,()=>{
+    oval(0,0,5,2,'#211e3c77');
+    rect(-3,-5,2,5-stride,ink);rect(1,-5,2,4+stride,ink);
+    box(-4,-10,9,7,2,ink);rect(-3,-9,7,5,player?'#338ed1':'#b74858');rect(0,-9,1,3,paper);
+    box(-4,-17,9,9,2,ink);rect(-3,-14,7,5,'#f8ac69');rect(-2,-13,1,2,ink);rect(2,-13,1,2,ink);
+    if(player){poly(ink,-5,-19,0,-17,2,-20,5,-15,-3,-14);rect(-4,-17,6,2,'#a64937');rect(2,-7,5,4,gold);}
+  });
+}
+function cityArt(t){
+  const cols=H>=450?2:4;
+  ctx.imageSmoothingEnabled=false;
+  const spots=blocks(W,H);
+  for(let j=0;j<6;j++){
+    const x=((t/70+75*j)%(W+44))-20,y=7+(j%3)*10;
+    if(j%2)path('#4b375c',1,x-4,y,x,y+2,x+4,y);
+    else{box(x-14,y,28,5,2,'#ffdbc597');box(x-6,y-4,13,6,3,'#ffdbc597');}
+  }
+  for(const [n,b] of spots.entries()){
+    const {x,y,scale:s,dx,dy}=b,state=districtStatus(save,n),locked=state==='locked',active=selection===n;
+    const w=round(s*84),h=round(s*80);
+    oval(x,y-2,round(w*.46),5,'#2d3354');
+    ctx.drawImage(building(n,active&&!locked?2:locked||state==='lessons'?0:1),x-w/2,y-h+3,w,h);
+    if(state==='interview'||state==='passed'){
+      const pos=(t/2000+n*.314)%1;
+      spark(x+round(28*s),y-round((5+pos*36)*s),paper,2+round(Math.sin(t/300+n)));
+    }
+    if((t/500+n)%3<.8)rect(x+13*s,y-11*s,4*s,3*s,paper);
+    if(n===5){
+      ctx.save();ctx.beginPath();ctx.rect(x-29*s,y-44*s,58*s,11*s);ctx.clip();
+      rect(x-30*s,y-44*s,60*s,11*s,ink);
+      const offset=round((t/87)%54);
+      for(let i=0;i<2;i++)label('RTB +12%',x+(-27+i*54-offset)*s,y-42*s,mint,1);
+      ctx.restore();
+    }
+    if(!locked&&active)spark(x+22*s,y-h*.68,paper,3+round(Math.cos(t/240)));
+    const age=clock-cityArrival,fade=!reduced.matches&&n===revealDistrict&&age<1800;
+    if(locked||fade){
+      const a=locked?1:1-age/1800;
+      ctx.save();ctx.globalAlpha=a;
+      box(x-dx*.45,y-dy+16,dx*.9,dy-13,10,'#41426598');
+      const rand=rng(187+n*991);
+      for(let k=0;k<5;k++){
+        const px=x+Math.sin(t/2240+k+n)*4+(rand()-.5)*dx*.36+(k%2?1:-1)*(1-a)*dx*.75;
+        const py=y-dy*(.14+k*.11)+rand()*6;
+        const r=round(dx*(.14+rand()*.13));
+        box(px-r,py-4,r*2,10,4,'#777ba9bd');
+        box(px-r-3,py-6,r*2+5,8,4,'#a0a5c8c9');
+        box(px-r*.8,py-10,r,8,4,'#a0a5c8c9');
+        rect(px-r*.65,py-10,r*.7,2,'#cbd1e3b0');
+        rect(px+r-5,py+7,12,2,'#b8b9d4ac');
+      }
+      if(locked){
+        box(x-9,y-h*.42-9,18,16,3,ink);box(x-6,y-h*.42-13,12,11,4,ink);
+        box(x-4,y-h*.42-11,8,9,3,ice);rect(x-2,y-h*.42-9,4,6,ink);rect(x-6,y-h*.42-5,12,9,ice);rect(x-1,y-h*.42-3,2,5,ink);
+      }
+      ctx.restore();
+    }
+    if(n===Progress.ids.indexOf(save.current)+1)miniPerson(x+12,y+3,true,0);
+    if(n%cols===0){
+      const ax=(t/38+n*41)%(W+40)-20;
+      box(ax,y+5,19,7,2,ink);box(ax+2,y+3,12,6,2,n?red:gold);rect(ax+6,y+3,6,3,ice);rect(ax+16,y+6,3,2,paper);
+      miniPerson(W-(t/145+n*37)%W,y+3,false,round(t/240)%2);
+    }
+  }
+}
+
+function mapInfo(save,n){
+  const state=districtStatus(save,n),job=companies[n-1],study=companies[Progress.ids.indexOf(save.current)];
+  const title=n?job.company:'Мастер Ли';
+  const count=n?save.lessons[job.id].filter(Boolean).length:0;
+  const best=n?save.interviews[job.id].bestAccuracy:0;
+  const status={mentor:'Чайная',locked:'Закрыто',lessons:'Сначала уроки',interview:'Можно идти',passed:'Пройдено'}[state];
+  const description=state==='locked'?'Сначала устройся в '+companies[n-2].company:
+    state==='lessons'?'Пройди 3 урока у Мастера Ли · '+count+'/3':
+    state==='mentor'?'Уроки и репетиция без таймера':
+    state==='interview'?'Все 3 урока пройдены':best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
+  const role=job?job.role+' · '+job.topic:study.company;
+  return {state,title,status,description,role,action:state==='locked'?'Закрыто':state==='mentor'||state==='lessons'?'К урокам':state==='passed'?'Повторить':'В офис'};
+}
+function cityUI(){
+  const tall=H>=450,cx=round(W/2);
+  logo(cx,tall?17:9,tall?2.5:H<295?1.5:2);
+  if(tall&&H>545)label('ГОРОД МАРКЕТОЛОГОВ',cx,49,paper,1,'center',.5);
+  const places=blocks(W,H);
+  for(const [n,{x,y,dx,dy,scale}] of places.entries()){
+    const info=mapInfo(save,n),on=selection===n;
+    const lx=round(x-dx*.42),ty=round(y-dy+15);
+    if(n){
+      box(lx,ty,17,15,3,ink);label(String(n),lx+8,ty+3,on?gold:paper,1,'center',.5);
+      if(info.state==='passed')spark(lx+17,ty+4,mint,3);
+    }
+    if(on){
+      const tip=round(y-70*scale+(reduced.matches?0:Math.sin(clock/240)*2));
+      poly(ink,x-8,tip-7,x+9,tip-7,x,tip+2);
+      poly(gold,x-5,tip-6,x+6,tip-6,x,tip);
+      for(const side of [-1,1])path(gold,2,x+side*dx*.36,y+1,x+side*dx*.43,y+1,x+side*dx*.43,y-6);
+    }
+    target('place'+n,[info.title,info.role,info.status,info.description].join('. '),x-dx*.47,ty,dx*.94,dy-3);
+  }
+  const {state,title,role,status,description,action:cta}=mapInfo(save,selection);
+  const w=Math.min(W-10,490),x=round((W-w)/2),h=tall?99:62,y=H-h-5;
+  const col=state==='locked'?ice:state==='lessons'?gold:mint;
+  panel(x,y,w,h,true);
+  const size=tall?43:46;
+  box(x+8,y+7,size+2,size+2,4,ink);
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  if(!selection){
+    box(x+9,y+8,size,size,3,'#417679');
+    at(x+9+size/2,y+8+size/2,()=>{ctx.scale(size/124,size/124);masterLi(0);});
+  }else{
+    const id=companies[selection-1].art;
+    const img=portrait(id,hover==='place'+selection?(clock-portraitTime<320&&!reduced.matches?1:2):0);
+    ctx.drawImage(img,x+9,y+8,size,size);
+  }
+  ctx.restore();
+  const tx=x+size+17,lineW=w-size-27-(!tall&&w>375?105:0);
+  const titleSize=measure(title,1.5,.5)<lineW?1.5:1;
+  label(title,tx,y+9,gold,titleSize,'left',.5);
+  label(role,tx,y+25,paper,1,'left',.5);
+  label(status,tx,y+38,col,1,'left',.5);
+  label(description,tall?x+14:tx,y+(tall?55:49),ice,1,'left',measure(description,1,.5)>w-(tall?26:size+26)?0:.5);
+  if(tall||w>375){
+    const ax=tall?x+10:x+w-104,ay=y+(tall?68:13),aw=tall?w-20:94;
+    if(state!=='locked')action('visit',cta,ax,ay,aw,true);
+    else if(tall)centerText('Выбери открытый район',cx,ay,aw,22,gold,1);
+  }
+  soundControl(W-34,4,audio.muted);
+}
+function enterCompany(job){
+  const state=Progress.status(save,job.id);
+  if(state==='locked'){audio.tone(240,190,.1,.1);return;}
+  if(state==='lessons')openSchool(job);
+  else startLevel(job);
+}
+function visit(n){
+  selection=n;
+  if(n)enterCompany(companies[n-1]);
+  else openSchool(companies[Progress.ids.indexOf(save.current)]);
+}
+if(typeof module!=='undefined')module.exports={blocks,mapInfo};
 
 </script>
 
@@ -2123,7 +3069,10 @@ const voices=[
   {pitch:114,size:.89,pace:1.16,syllables:[0,1,2,1,5,0,2],rise:1.17},
   {pitch:232,size:1.26,pace:.91,syllables:[3,4,2,4,1,2,0],rise:1.46},
   {pitch:185,size:1.09,pace:.98,syllables:[5,3,2,0,4,1,3],rise:1.26},
-  {pitch:136,size:.97,pace:.85,syllables:[1,4,0,3,1,5,2],rise:1.12}
+  {pitch:136,size:.97,pace:.85,syllables:[1,4,0,3,1,5,2],rise:1.12},
+  {pitch:198,size:1.04,pace:1.18,syllables:[2,1,4,0,5,3,1],rise:1.41},
+  {pitch:89,size:.81,pace:.79,syllables:[0,2,0,1,1,2,1],rise:1.25},
+  {pitch:125,size:.93,pace:1.36,syllables:[4,3,5,1,0,3,1],rise:1.07}
 ];
 
 // A short voiced pulse drives three damped resonators. Nasal onsets,
@@ -2199,6 +3148,11 @@ const scores=[
    lead:[[2,5,,7,,5,4,],[,2,5,,7,9,,7],[5,,3,,1,,3,4],[,6,,4,,2,1,]],
    bass:[0,12,,0,7,,12,7],chop:[1,4,6],tone:'square'}
 ];
+scores.push(
+  {...scores[2],root:39,bpm:93,tone:'sine',lead:[[7,,5,4,,2,1,],[2,,3,,6,,4,],[5,6,7,,,4,,],[6,,4,,2,,1,]]},
+  {...scores[0],root:41,bpm:137,swing:.05,lead:[[1,3,,1,4,,1,],[,4,,1,6,,5,],[5,3,1,,1,,3,],[3,5,7,,4,,2,]]},
+  {...scores[3],root:35,bpm:98,tone:'triangle',lead:[[1,,4,,6,7,,],[4,,3,2,1,,,],[2,,5,4,,3,1,],[6,,4,,2,1,,]]}
+);
 const degree=k=>[0,2,4,5,7,9,11][k%7]+12*Math.floor(k/7);
 const tuneHz=n=>440*2**((n-69)/12);
 function scoreStep(audio,id,step,delay,chain,urgent){
@@ -2348,6 +3302,12 @@ class OfficeAudio {
     if(['nerves','lift','room','dark','hello','work','next'].includes(what))this.stopVoice();
     if(perfect)this.flourish();
     if(['hit','miss','bonus','fired','hired','correct'].includes(what))this.key(['hired','correct'].includes(what));
+    if(id>=4&&['miss','correct','hired','fired','timeout'].includes(what)){
+      const good=what==='correct'||what==='hired';
+      if(id===4)[740,988,1480].forEach((f,i)=>this.tone(f,good?f*1.1:f*.72,.3,.09,i*.07));
+      if(id===5)this.tone(good?1320:115,good?1310:46,.29,.26,0,good?'sine':'triangle');
+      if(id===6)this.tone(good?1900:520,good?2100:120,.4,.13,.02,good?'sine':'noise');
+    }
     switch(what){
       case 'tick':
         this.tone(620,510,.085,.15);break;
@@ -2513,7 +3473,7 @@ function toolbar(W,game,muted,paused,pointer,flash,age){
   const width=stacked?66:70;
   panel(x,y,width,25);
   caseIcon(x+6,y+5);
-  label('ЭТАЖ '+(game.id+1),x+26,y+4,gold,1,'left',.5);
+  label('ОФИС '+(game.job.index+1),x+26,y+4,gold,1,'left',.5);
   label((game.index+1)+'/'+game.job.questions.length,x+26,y+14,paper,1,'left',.5);
   const pauseX=W-x-26;
   soundControl(pauseX-30,y,muted);
@@ -2526,7 +3486,7 @@ function toolbar(W,game,muted,paused,pointer,flash,age){
   const trackWidth=2*Math.floor(Math.min(452,W-(stacked?10:161))/2);
   const lift=game.phase==='fired'?between(age,160,340):0;
   if(lift<1)at(0,-56*lift,()=>meter(round(W/2),trackWidth,pointer,flash,stacked));
-  target('pause',paused?'Вернуться в игру':'Пауза и выбор этажа',pauseX,y,26,25);
+  target('pause',paused?'Вернуться в игру':'Пауза и карта',pauseX,y,26,25);
 }
 function bubbleFrame(x,y,w,h,down) {
   at(x,y,()=>{
@@ -2605,8 +3565,6 @@ function mult(n){return '×'+n.toFixed(2).replace(/0$/,'');}
 
 function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
   const w=Math.min(395,W-18),mid=round(w/2);
-  const revealed=game.revealed;
-  const words=game.question.words;
   const done=!!game.award;
   const fraction=game.fraction,urgent=game.seconds<=4;
   const timeColor=urgent?red:game.seconds<8?gold:'#59e3e2';
@@ -2641,23 +3599,7 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
       label('+'+game.award.points,w-14,8,scoreColor,1.5,'right',.5);
       rect(12,23,w-24,2,scoreColor);
     }
-    const gap=7;
-    const cell=Math.min(18,Math.floor((w-22-gap*(words.length-1))/game.length));
-    const scale=cell>=14?2:cell>=10?1.5:1;
-    let x=mid-(cell*game.length+gap*(words.length-1))/2;
-    let atIndex=0;
-    words.forEach((length,row)=>{
-      const baseline=round(46+(words.length-1)*1.5-row*3);
-      for(let j=0;j<length;j++,atIndex++){
-        const current=atIndex===game.pos,filled=atIndex<game.pos;
-        if(current)box(x,baseline-16,cell-1,20,2,miss?'#76263d':'#554337');
-        rect(x+1,baseline,cell-3,2,filled?'#47b783':current?(miss?red:gold):'#9cadd2');
-        if(filled)label(revealed[atIndex],x+cell/2,baseline-7*scale-2,mint,scale,'center');
-        else if(current&&miss)label('!',x+cell/2,baseline-14,red,1.5,'center');
-        x+=cell;
-      }
-      x+=gap;
-    });
+    slots(game,mid,40,w-24,miss);
     if(done){
       const {base,speed,factor}=game.award;
       label(game.clean?'БЕЗ ОШИБОК!':'ВЕРНО!',13,55,scoreColor,1,'left',.5);
@@ -2670,11 +3612,12 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
   });
 }
 function keypad(W,H,answerY,game,pressed,miss) {
-  const rows=keyboardRows;
+  const rows=game.question.kind==='calc'?['12345','67890']:
+    game.question.kind==='name'||game.question.choices?.some(c=>/\d/.test(c.letters))?['1234567890',...keyboardRows]:keyboardRows;
   const step=Math.floor((W-10)/rows[0].length);
-  const dy=Math.min(42,Math.floor((H-answerY-75)/3));
-  const y=round((answerY+72+H-3*dy)/2);
-  box(3,y-5,W-6,dy*3+10,6,'#17182d');
+  const dy=Math.min(42,Math.floor((H-answerY-75)/rows.length));
+  const y=round((answerY+72+H-rows.length*dy)/2);
+  box(3,y-5,W-6,dy*rows.length+10,6,'#17182d');
   rows.forEach((row,j)=>{
     const dx=step;
     const x=round((W-dx*row.length)/2);
@@ -2706,7 +3649,7 @@ function pauseCard(W,H,game) {
   const mid=round(W/2);
   rect(0,0,W,H,'#100e24ab');panel(x,y,w,209,true);
   label('ПАУЗА',mid,y+12,paper,2,'center',1);
-  label('Этаж '+(game.id+1)+' · '+game.job.topic,mid,y+33,gold,1.5,'center',.5);
+  label(game.job.company,mid,y+33,gold,1.5,'center',.5);
   label('Расшифруйте сокращение по-английски.',mid,y+54,paper,1,'center',.5);
   label('Скорость даёт до ×2, серия ещё до ×2.',mid,y+68,paper,1,'center',.5);
   label('Промах или тайм-аут обнуляет серию.',mid,y+82,'#ff9982',1,'center',.5);
@@ -2714,19 +3657,25 @@ function pauseCard(W,H,game) {
   action('resume','Продолжить',x+14,y+113,w-28,true);
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);
-  action('menu','Этажи',x+23+half,y+143,half);
+  action('menu','Карта',x+23+half,y+143,half);
   action('music',audio.music?'Музыка вкл.':'Музыка выкл.',x+14,y+173,w-28);
 }
 function resultCard(W,y,game) {
-  const w=Math.min(W-20,368),x=round((W-w)/2),mid=round(W/2);
+  const w=Math.min(W-18,404),x=round((W-w)/2),mid=round(W/2);
   const hired=game.phase==='hired';
-  const stats='Лучшая серия '+game.bestChain+'   ·   Рекорд этажа '+bestScores[game.id];
-  panel(x,y,w,72,true);
-  const headline=game.score+' очков  ·  '+game.cleanCount+' без ошибок';
-  label(headline,mid,y+8,hired?mint:'#ff9076',1.5,'center',.5);
-  label(stats,mid,y+25,ice,1,'center',.5);
-  action('menu','Этажи',x+12,y+38,round(w*.34)-15);
-  action('again',hired?(game.id===3?'С начала':'Следующий этаж'):'Ещё раз',x+round(w*.34)+4,y+38,round(w*.66)-16,true);
+  panel(x,y,w,76,true);
+  if(hired){
+    label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
+    label('Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id],mid,y+26,ice,1,'center',.5);
+    action('again','Получить бейдж',mid-80,y+43,160,true);
+  }else{
+    label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
+    centerText(game.solution,mid,y+15,w-25,26);
+    const third=Math.floor((w-26)/3);
+    action('menu','Карта',x+8,y+43,third-7);
+    action('review','К наставнику',x+third+5,y+43,third+10,true);
+    action('again','Ещё раз',x+third*2+19,y+43,third-2);
+  }
 }
 
 </script>
@@ -2774,6 +3723,24 @@ const lines=[
     bonus:['Турборежим!', 'Ловлю ваш ритм!', 'Совпадение 100%!', 'Бип! Ещё шесть!'],
     miss:['Бип! Сбой ввода.', 'Перегрев пальцев?', 'Проверьте контакты.', 'Ваш код не сходится.', 'Ошибка кожаного ввода.', 'Байт не в ту сторону.'],
     warning:['Остался один предохранитель!', 'Кулер уже на взлёте.', 'Готовлю перезагрузку.']
+  },
+  {
+    correct:['Звёзды сошлись, лид созрел!','У воронки сегодня удачный день.','Карты сулят вам премию!','Вижу вас в штате.','Шар аплодирует изнутри.'],
+    bonus:['Ретроградный Меркурий отступил!','Третьим глазом печатаете?','Звёздная серия!'],
+    miss:['Туман в шаре... Где конверсия?','Карты шепчут другую букву.','Упустили судьбу за хвост.','Кто сглазил воронку?'],
+    warning:['Последняя свеча догорает!','Осталась одна карта.']
+  },
+  {
+    correct:['ПРОДАНО! Ставка выиграна!','Покупаю ваши ответы оптом!','Берём по рынку!','Ловко! Обошли весь отдел!','Этому столику премию!'],
+    bonus:['Торги пошли!','Бычий тренд!','Ещё шесть в портфеле!'],
+    miss:['Ты сливаешь бюджет, парень!','Ставка ушла соседям!','Это кто тут демпингует?','Оба телефона красные!'],
+    warning:['Торги вот-вот закроются!','Осталась одна ставка!']
+  },
+  {
+    correct:['Прибыль течёт как... Впрочем, неважно.','Ваш баланс прекрасен.','Кровно заинтересован в вас.','Я даже согрелся.','Оставьте автограф в книге доходов.'],
+    bonus:['Какой свежий капитал!','Ценю вашу выдержку.','Вечность бы смотрел.'],
+    miss:['Вы потеряли мне кровные.','У меня от вас убыль.','Бледнею от этих цифр.','Убытки страшнее рассвета.'],
+    warning:['Последний грош, сударь.','Закрываю склеп на учёт.']
   }
 ];
 class Dialogue {
@@ -2887,43 +3854,372 @@ function exitSign(w,top,ms){
 </script>
 <script>
 'use strict';
+// Tea house, in local coordinates relative to the master's nose.
+function teaHouse(){
+  rect(-360,-490,720,920,'#66384a');
+  for(let x=-350;x<350;x+=32){
+    rect(x,-440,30,500,'#b56250');rect(x,-440,27,500,'#de875a');
+    for(let j=0;j<6;j++)rect(x+3+j*4,-440,1,500,'#cc7353');
+  }
+  box(-166,-322,332,362,6,ink);rect(-160,-320,320,355,'#793952');
+  for(const [y,c] of [[-310,'#6876b0'],[-123,'#e07b91'],[-79,'#ffab79'],[-47,'#ffda90']])rect(-154,y,308,32-y,c);
+  oval(-96,-36,23,23,'#fff3b4');
+  const rand=rng(65);
+  for(let i=0;i<26;i++){
+    const x=-154+i*12,h=16+round(rand()*53);
+    rect(x,32-h,11,h,'#78517a');rect(x,32-h,3,h,'#b46478');
+    for(let j=0;j<h-6;j+=6)rect(x+5,35-h+j,4,2,rand()>.4?gold:'#493657');
+  }
+  if(H>430){
+    const rand=rng(621);
+    for(let j=0;j<15;j++){
+      const x=round(rand()*264)-132,y=round(rand()*106)-218;
+      box(x-20,y,40,4,2,'#fce5d35c');box(x-13,y-4,14,6,3,'#fce5d35c');
+    }
+    for(const x of [-143,-73,0,73,143]){
+      rect(x-2,-300,4,102,ink);
+      box(x-15,-206,31,40,9,ink);box(x-13,-204,27,36,7,'#cf3741');
+      box(x-8,-203,17,34,5,'#ff8145');rect(x-3,-202,6,32,gold);
+      for(let j=-201;j<-168;j+=6)rect(x-12,j,25,1,'#aa3b40');
+      rect(x-5,-168,11,6,ink);rect(x-1,-163,3,9,gold);rect(x-3,-156,7,5,red);
+    }
+  }
+  for(const x of [-156,-66,61,151]){
+    rect(x,-320,6,356,'#4b263f');rect(x,-320,2,356,'#a34b43');
+  }
+  for(const y of [-91,-22,23])rect(-158,y,316,5,'#542c3f');
+  for(const x of [-137,126]){
+    rect(x,-280,4,224,ink);
+    box(x-15,-64,34,43,9,ink);box(x-13,-62,30,39,8,'#b52f40');
+    box(x-10,-60,24,34,7,'#ff613b');box(x-6,-60,16,34,6,'#ffae43');
+    for(let j=-56;j<-26;j+=6)rect(x-11,j,26,1,'#d34835');
+    spark(x+2,-43,paper,5);rect(x-5,-23,14,5,ink);rect(x,-18,4,13,red);rect(x-2,-9,8,5,gold);
+  }
+  for(const x of [-224,172]){
+    rect(x,-75,52,110,'#5a3240');rect(x+3,-73,46,106,'#336b67');rect(x+7,-63,38,86,paper);
+    for(const y of [-76,31])box(x-4,y,60,6,2,ink);
+    oval(x+26,-41,11,11,'#f55c44');
+    poly('#458679',x+7,-9,x+26,-39,x+45,-9);poly('#204858',x+7,4,x+31,-28,x+45,-11,x+45,13);
+    rect(x+11,14,25,2,'#759984');
+  }
+  rect(-340,43,680,450,'#dfab66');
+  for(let i=0;i<400;i+=4)rect(-340,i+45,680,1,'#b38559');
+  for(const x of [-333,-162,0,162,333])line(x,43,2*x,403,'#5d6548',4);
+  for(const y of [45,126,242])rect(-340,y,680,4,'#5d6548');
+  box(-173,49,346,43,6,ink);box(-169,52,338,33,4,'#ad5540');rect(-168,53,336,9,'#f5a353');
+  for(const x of [-160,142])rect(x,91,17,27,'#622f36');
+  at(-98,51,()=>{
+    path(ink,8,-3,0,-11,-17,0,-30,-8,-40);path('#a15b37',4,-2,0,-9,-16,2,-30,-7,-40);
+    path(ink,4,-6,-14,10,-20,18,-28);
+    for(const [x,y,w] of [[-12,-41,22],[16,-29,14],[-18,-19,13]]){
+      oval(x,y,w,9,ink);oval(x,y-1,w-2,7,'#236358');oval(x-3,y-4,w-6,5,'#6eaf52');rect(x-6,y-8,9,2,'#c8e170');
+    }
+    box(-21,-2,43,12,4,ink);rect(-16,0,33,6,'#477e88');rect(-21,-2,42,2,'#9bdcb6');
+  });
+}
+function vapor(x,y,t){
+  for(let i=0;i<3;i++){
+    const dy=(t/104+i*7)%20;
+    path('#fff6db98',2,x+Math.sin(dy)*2,y-dy,x+3,y-dy-3,x,y-dy-6);
+  }
+}
+function teaPot(t){
+  at(98,49,()=>{
+    oval(0,8,28,4,'#723548');
+    oval(13,-6,12,12,ink);oval(14,-6,8,8,'#f5a353');
+    poly(ink,-12,-12,-32,-19,-33,-14,-19,1,-11,4);
+    poly('#388c88',-12,-9,-29,-16,-21,-4,-14,1);
+    box(-19,-18,38,29,11,ink);box(-16,-16,32,24,9,'#205364');box(-14,-15,25,19,7,'#3c9390');
+    rect(-16,-6,32,3,gold);box(-12,-21,24,6,2,ink);rect(-9,-19,18,2,gold);oval(0,-23,4,3,ink);vapor(0,-28,t);
+  });
+}
+function masterLi(t,mask=false,explain=false,nod=false,bright=false){
+  const bob=round(1.4*Math.sin(t/580)),lift=round(2*Math.cos(t/370));
+  const skin='#ffb376',rose='#dd694d',snow='#fff5d5',shade='#92a6b6';
+  const sip=!mask&&!explain?Math.max(0,Math.sin(t/770))*22:0;
+  both(()=>{
+    box(-58,10,64,53,18,ink);box(-55,13,56,46,15,'#185061');
+    poly('#28847b',-50,34,-36,16,-22,16,-7,53,-49,50);
+    path(gold,3,-30,18,-5,46,-5,56);
+  });
+  at(0,bob+(nod?3:0),()=>{
+    both(()=>{
+      oval(-35,1,9,13,ink);oval(-35,0,6,10,skin);oval(-36,1,3,6,rose);
+    });
+    oval(0,-3,37,33,ink);oval(0,-4,34,30,rose);oval(0,-6,32,26,skin);
+    // Pointed layers in the beard.
+    for(const [n,c] of [[0,ink],[3,shade],[6,snow]])
+      poly(c,-36+n,3,-20,13-n,-7,9,0,13,7,9,20,13-n,36-n,3,31-n,29,22,25,19,41-n,15,38,2+lift,60-n,-15,45-n,-24,27,-31+n,30);
+    path('#d8daca',2,-10,30,-6,41,2,48,9,36);
+    both(()=>{
+      oval(-22,4,8,4,'#fa7b65');rect(-28,1,4,2,'#ffdab0');
+      at(0,bright?-5:0,()=>{
+        for(const [d,c] of [[0,ink],[2,shade],[4,snow]])
+          poly(c,-38+d,-19,-26,-16,-18,-18,-5,-14-(mask?1:0),-2-d,-2,-14,-1-d,-19,3-d,-31,-1-d);
+      });
+    });
+    oval(0,17,10,7,ink);oval(0,20,6,2,red);
+    both(()=>{
+      const m=mask?'#57293c':snow;
+      poly(ink,1,9,-9,4,-17,8,-24,15,-32,14,-25,23,-13,22,0,16);
+      poly(m,1,11,-10,7,-22,17,-27,17,-22,20,-14,19,1,13);
+    });
+    if(mask){rect(-37,8,74,2,'#8e4539');path(ink,3,-28,-13,-9,-6,-5,-6);path(ink,3,28,-13,9,-6,5,-6);}
+    oval(0,5,10,8,ink);oval(0,4,8,6,rose);oval(-1,2,7,4,'#ff9754');rect(-4,0,5,2,paper);
+    poly(ink,-60,-16,-54,-24,-5,-55,5,-55,54,-24,60,-16,57,-12,32,-15,0,-18,-32,-15,-57,-12);
+    poly('#ad5438',-56,-17,-4,-52,4,-52,56,-17,0,-21);
+    poly('#ef9e3f',-53,-19,-4,-52,3,-52,36,-23,-16,-22);
+    for(let j=-4;j<=4;j++)line(j,-50,j*11,-22,j<1?'#ffce60':'#bf6531',2);
+    path('#ffe481',2,-54,-18,-27,-21,0,-22,27,-21,53,-18);
+    box(-7,-54,15,6,2,ink);rect(-4,-53,9,3,red);
+  });
+  both(side=>{
+    const pointer=side<0&&explain;
+    const ax=pointer?-49:-20,ay=pointer?23:side>0?48-sip:39+lift*2;
+    const ex=pointer?-55:-47;
+    oval(-47,45,16,16,ink);oval(-47,45,13,13,'#164a5a');
+    path(ink,22,ex-11,33,ax-17,ay-11);
+    path('#277977',17,ex-9,36,ax-15,ay-8);
+    path('#51af91',2,ex-6,38,ax-15,ay-6);
+    box(ax-11,ay-4,15,17,4,ink);rect(ax-8,ay-2,10,12,gold);
+    if(pointer){box(ax-3,ay-23,10,24,4,ink);box(ax-1,ay-21,6,22,3,skin);}
+    box(ax-6,ay-8,19,19,6,ink);box(ax-4,ay-6,15,15,4,rose);
+    for(let k=0;k<3;k++)box(ax-4,ay-6+k*4,12-k,3,1,skin);
+  });
+  at(20,44-sip,()=>{
+    box(-13,-5,27,17,7,ink);box(-11,-3,23,12,5,paper);rect(-9,2,19,3,'#21868b');
+    oval(0,-4,12,3,ink);oval(0,-4,10,1,'#cc7a32');vapor(2,-8,t);
+  });
+}
+
+let lesson,studyJob,studyTime=0;
+const lessonTitles=['Знакомство','Закрепление','Репетиция','Итоги'];
+function studyLayout(){
+  const drill=mode==='lesson'&&['drill','mock'].includes(lesson.step);
+  const base=H-(touchKeys&&drill?Math.min(175,H-347):0);
+  const height=mode==='school'?147:lesson.step==='done'?149:drill?125:132;
+  const top=base-height-7;
+  const scale=Math.min(W/195,1.75,(top-36)/125);
+  return {top,height,scale,cy:round((top+32)/2)};
+}
+let masterSprite;
+if(typeof module!=='undefined')module.exports={answerRows};
+function studyArt(t){
+  const {scale,cy}=studyLayout();
+  at(W/2,cy,()=>{
+    ctx.imageSmoothingEnabled=false;
+    teaPot(t);
+    if(!masterSprite){
+      masterSprite=document.createElement('canvas');
+      masterSprite.width=166;masterSprite.height=136;
+    }
+    const previous=ctx;
+    ctx=masterSprite.getContext('2d');ctx.clearRect(0,0,166,136);
+    const teaching=mode==='lesson';
+    const nod=teaching&&lesson.phase==='correct'&&(reduced.matches||clock-studyTime<420);
+    at(83,66,()=>masterLi(t,teaching&&lesson.mask,teaching&&lesson.step==='explain',nod,teaching&&lesson.streak>=12));
+    ctx=previous;
+    ctx.drawImage(masterSprite,round(-83*scale),round(-66*scale),round(166*scale),round(136*scale));
+  });
+}
+function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
+  let s=maxSize,rows=wrap(text,w,s,weight);
+  while(s>1&&rows.length*(s*8+3)>h){s-=.5;rows=wrap(text,w,s,weight);}
+  const dy=s*8+3;
+  rows.forEach((row,i)=>label(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
+}
+// Reflow whole words, reserving a maximum of two rows even for EBITDA.
+function answerRows(words,w){
+  const gap=5,length=words.reduce((a,b)=>a+b);
+  const single=Math.min(17,Math.floor((w-gap*(words.length-1))/length));
+  if(single>=8)return {rows:[words],cell:single,dense:false,gap};
+  let best={cell:0};
+  for(let i=1;i<words.length;i++){
+    const rows=[words.slice(0,i),words.slice(i)];
+    const cell=Math.min(10,...rows.map(row=>Math.floor((w-gap*(row.length-1))/row.reduce((a,b)=>a+b))));
+    if(cell>best.cell)best={rows,cell,dense:true,gap};
+  }
+  return best;
+}
+function slots(g,cx,y,w,miss=false){
+  const {cell,dense,rows,gap}=answerRows(g.question.words,w);
+  const size=dense?1:cell>=14?2:cell>=10?1.5:1;
+  let k=0;
+  rows.forEach((row,i)=>{
+    let x=cx-(row.reduce((a,b)=>a+b)*cell+gap*(row.length-1))/2;
+    row.forEach((n,j)=>{
+      const baseline=round(y+(dense?4:5)+(i-(rows.length-1)/2)*12+(dense?0:(row.length-1)*1.5-j*3));
+      for(let a=0;a<n;a++,k++,x+=cell){
+        const filled=k<g.pos,now=k===g.pos;
+        if(now)box(x,baseline-size*7-3,cell-1,size*7+6,1,miss?'#74273c':'#654839');
+        rect(x+1,baseline,cell-3,2,filled?'#47b783':now?(miss?red:gold):'#9cadd2');
+        const ch=filled?g.revealed[k]:now?(g.hint||(miss?'!':'')):'';
+        if(ch)label(ch,x+cell/2,baseline-7*size-2,filled?mint:miss?red:gold,size,'center');
+      }
+      x+=gap;
+    });
+  });
+}
+function studyUI(){
+  const {top:y,height:h}=studyLayout(),cx=round(W/2),w=Math.min(448,W-14),x=round((W-w)/2);
+  const book=mode==='school',l=lesson;
+  if(book||l.step!=='done')action('menu','Карта',7,7,58);
+  soundControl(W-34,6,audio.muted);
+  const header=book?'МАСТЕР ЛИ':('УРОК '+(l.number+1)+' · '+lessonTitles[['explain','drill','mock','done'].indexOf(l.step)].toUpperCase());
+  const hw=Math.min(W-142,measure(header,1.5,.5)+24);
+  panel(cx-round(hw/2),5,hw,26);centerText(header,cx,6,hw-12,23,gold);
+  if(y>430){
+    const saying=book?'Ученик, который исправил ошибку, уже знает больше, чем тот, кто угадал.':
+      l.step==='done'?'Знаниям тоже нужно настояться.':
+      ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
+       'Чай заваривают по листочку, а слова собирают по буквам.',
+       'Не спеши. Хорошему ответу нужно время.',
+       'Если забыл слово, вспомни пример.',
+       'Сделаем глоток чая и попробуем сами.'][l.index%5];
+    bubbleFrame(cx-126,56,252,62,true);centerText(saying,cx,61,228,47,ink);
+  }
+  panel(x,y,w,h,true);
+  if(book){
+    const name=studyJob.company+' · '+studyJob.role;
+    centerText(name,cx,y+5,w-78,21,gold,measure(name,1.5,.5)>w-78?1:1.5);
+    centerText('Не спеши. Буквы никуда не убегут.',cx,y+25,w-20,14,paper,1);
+    studyJob.lessons.forEach((codes,i)=>{
+      const id='study'+i,done=save.lessons[studyJob.id][i],on=hover===id;
+      const lineY=y+43+i*30;
+      box(x+10,lineY,w-20,27,4,on?'#66583f':'#394366');
+      rect(x+11,lineY+4,3,19,done?mint:gold);
+      label((done?'+ ':'')+'Урок '+(i+1),x+20,lineY+9,done?mint:gold,1,'left',.5);
+      const row=codes.join(' · ');
+      label(row,x+w-18,lineY+9,paper,1,'right',measure(row,1,.5)<w-98?.5:0);
+      target(id,'Урок '+(i+1)+' '+row,x+10,lineY,w-20,28);
+    });
+    const next=Progress.status(save,studyJob.id);
+    if(['interview','passed'].includes(next)){
+      if(W>=407)action('office','В офис',x+w-104,y-34,97,true);
+      else action('office','На собеседование',cx-75,y-31,150,true);
+    }
+    const available=companies.filter(c=>Progress.status(save,c.id)!=='locked');
+    if(available.length>1){
+      action('previousJob','<',x+8,y+4,25);action('nextJob','>',x+w-33,y+4,25);
+      target('previousJob','Предыдущая компания',x+8,y+4,25,25);
+      target('nextJob','Следующая компания',x+w-33,y+4,25,25);
+    }
+  }else if(l.step==='done'){
+    centerText('УРОК ПРОЙДЕН!',cx,y+5,w-20,21,mint,2);
+    l.codes.forEach((code,i)=>{
+      const lineY=y+29+16*i;
+      label(code,x+16,lineY,gold,1,'left',.5);
+      const full=l.job.terms[code].full;
+      const rows=wrap(full,w-68,1,0);
+      rows.forEach((row,r)=>label(row,cx+16,lineY+8*r-(rows.length>1?4:0),paper,1,'center'));
+    });
+    action('menu','На карту',cx-64,y+115,128,true);
+  }else if(l.step==='explain'){
+    const t=l.term;
+    label('МАСТЕР ЛИ',x+13,y+10,gold,1,'left',.5);
+    label('ТЕРМИН '+(l.index+1)+'/5',x+w-13,y+10,ice,1,'right',.5);
+    label(l.code,cx,y+8,mint,2,'center',1);
+    if(!l.card){
+      let s=2,rows=wrap(t.full,w-36,s,.5);
+      if(rows.length>2){s=1.5;rows=wrap(t.full,w-36,s,.5);}
+      rows.forEach((r,i)=>{
+        let left=cx-measure(r,s,.5)/2;
+        for(const word of r.split(' ')){
+          label(word,left,y+52+(i-(rows.length-1)/2)*19,paper,s,'left',.5);
+          label(word[0],left,y+52+(i-(rows.length-1)/2)*19,gold,s,'left',.5);
+          left+=measure(word+' ',s,.5)+s;
+        }
+      });
+    }else{
+      label(['','ЧТО ЭТО','КАК РАБОТАЕТ','ПРИМЕР'][l.card],cx,y+30,gold,1,'center',.5);
+      centerText([null,t.what,t.tracks,t.example][l.card],cx,y+41,w-30,45);
+    }
+    for(let i=0;i<4;i++)box(x+15+12*i,y+104,9,6,1,i<=l.card?gold:'#545d86');
+    if(w>335)label('ПРОБЕЛ / ENTER',cx-22,y+104,ice,1,'center');
+    action('forward',l.card===3&&l.index===4?'К практике':'Дальше',x+w-120,y+96,106,true);
+  }else{
+    const q=l.question,correct=l.phase==='correct';
+    label((l.index+1)+' / '+l.queue.length,x+13,y+10,ice,1,'left',.5);
+    label('СЕРИЯ '+l.streak,x+w-13,y+10,l.streak?mint:ice,1,'right',.5);
+    label(q.kind==='calc'?'ВВЕДИ ЧИСЛО':q.kind==='name'?'СОКРАЩЕНИЕ':q.code,cx,y+8,gold,1.5,'center',.5);
+    const rolePlay=l.step==='mock'&&W>=407;
+    if(rolePlay){
+      const bw=Math.min(146,round(W/2)-88),bx=cx-bw-78,by=round(y/2)-30;
+      bubbleFrame(bx,by,bw,88,false);
+      centerText(q.clue,bx+bw/2,by+5,bw-18,77,ink);
+      label(l.mask?'BIG SCARY BOSS':'МАСТЕР ЛИ',cx,y+30,l.mask?paper:mint,1.5,'center',.5);
+      for(let j=0;j<6;j++)box(cx-42+j*14,y+48,12,4,1,j<l.streak%6||l.streak>0&&l.streak%6===0?mint:'#545d86');
+    }else centerText(q.clue,cx,y+23,w-22,34);
+    slots(l,cx,y+76,w-26);
+    const caption=correct?'Верно! Идём дальше.':l.hint?'Здесь нужна '+l.hint+'. Попробуй ещё раз.':l.misses?'Почти. Попробуй ещё раз.':l.mask?'Кхм! Я очень грозный босс.':q.kind==='full'?'Напечатай расшифровку по-английски.':'Не спеши. Я подожду.';
+    centerText(caption,cx,y+98,w-20,19,correct?mint:l.hint?gold:ice,1);
+    if(touchKeys)keypad(W,H,y+h-68,l,clock<keyUntil?pressedKey:'',false);
+    else target('type','Ввести ответ',x,y+54,w,43);
+  }
+}
+function openSchool(job){
+  studyJob=job;audio.stopVoice();changeMode('school');
+}
+function startLesson(n){
+  lesson=new Lesson(studyJob,n);changeMode('lesson');audio.tone(440,660,.21,.16);
+}
+function studyNext(){
+  if(lesson.step==='done'){choose('menu');return;}
+  if(lesson.step!=='explain'&&lesson.phase!=='correct')return;
+  lesson.advance();
+  if(lesson.step==='done'){
+    audio.flourish();
+  }else audio.tone(445,540,.12,.11);
+  makeRoom();dirty=true;announce();
+}
+function studyKey(key){
+  const result=lesson.type(key);
+  if(!result)return;
+  audio.start();pressedKey=letterFor(key);keyUntil=clock+104;
+  if(result!=='hint')audio.key(result==='correct');
+  if(result==='correct'||result==='bonus')audio.tone(660,880,.27,.18);
+  if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1)
+    Progress.recordLesson(save,studyJob.id,lesson.number);
+  studyTime=clock;dirty=true;
+  live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
+}
+function studyAnnouncement(){
+  if(mode==='school')return 'Мастер Ли. '+studyJob.company+'. Выбери урок от 1 до 3.';
+  if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ');
+  const t=lesson.term;
+  if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,t.example][lesson.card];
+  const q=lesson.question;
+  return (q.kind==='full'?q.code:q.kind==='name'?'Сокращение':'Число')+'. '+q.clue;
+}
+
+</script>
+<script>
+'use strict';
 
 const stage=document.querySelector('#game');
 const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
 const room=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
+const save=Progress.read();
 const controls=new Map();
 const used=new Set();
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let mode='lobby', slide=0, slideTime=0, selection=0, portraitTime=0;
-let records=[0,0,0,0];
-const bestScores=[0,0,0,0], runs=[null,null,null,null];
+const bestScores=Array(7).fill(0);
 try{
-  const saved=JSON.parse(localStorage.getItem('big-scary-boss-v1'));
-  if(Array.isArray(saved))records=records.map((_,i)=>Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=15?saved[i]:0);
-  const scores=JSON.parse(localStorage.getItem('boss-scores-v2'));
-  for(let i=0;i<4;i++){
-    const run=scores?.runs?.[i],best=scores?.bestScores?.[i];
-    if(Number.isInteger(best)&&best>=0)bestScores[i]=best;
-    if(run&&['index','score','bestChain','cleanCount','chain'].every(k=>Number.isInteger(run[k])&&run[k]>=0)
-       &&run.index<interviews[i].questions.length)runs[i]=run;
-  }
+  const stored=JSON.parse(localStorage.getItem('boss-scores-v2'))?.bestScores;
+  bestScores.forEach((_,i)=>{if(Number.isSafeInteger(stored?.[i]))bestScores[i]=stored[i];});
 }catch{}
 function saveScore(){
-  const {id,score,chain,bestChain,cleanCount,progress,phase}=game;
-  bestScores[id]=Math.max(bestScores[id],score);
-  runs[id]=phase==='hired'?null:{index:progress,score,chain,bestChain,cleanCount};
-  try{
-    localStorage.setItem('big-scary-boss-v1',JSON.stringify(records));
-    localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores,runs}));
-  }catch{}
+  bestScores[game.id]=Math.max(bestScores[game.id],game.score);
+  try{localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores}));}catch{}
 }
 let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;
 let cheerUntil=0, keyUntil=0, pressedKey='', touchKeys=false;
 let eventName='', W,H,topY,answerY, pointer=0, prevTime=performance.now();
 let gesture='',gestureTime=0,timerStart=0;
-const dialogue=interviews.map((_,id)=>new Dialogue(id));
+const dialogue=lines.map((_,id)=>new Dialogue(id));
 let reply='',replyUntil=0,replyKind='';
 let dirty=true, prevArt=-100, prevUI='';
 
@@ -2932,9 +4228,14 @@ function target(id,caption,x,y,w,h) {
   if(!controls.has(id)){
     const el=document.createElement('button');
     el.type='button';
-    el.addEventListener('click',()=>choose(id));
+    el.addEventListener('click',event=>{
+      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.at(-1))){
+        tapped=selection=Number(id.at(-1));dirty=true;return;
+      }
+      choose(id);
+    });
     const focus=()=>{
-      if(id.startsWith('floor')){
+      if(id.startsWith('place')){
         if(hover!==id)portraitTime=clock;
         selection=Number(id.at(-1));
       }
@@ -2952,7 +4253,6 @@ function target(id,caption,x,y,w,h) {
   if(btn.dataset.pos!==style){btn.style.cssText=style;btn.dataset.pos=style;}
   if(btn.getAttribute('aria-label')!==caption){
     btn.setAttribute('aria-label',caption);
-    if(!id.startsWith('floor')&&!id.startsWith('key-'))btn.title=caption;
   }
   btn.hidden=false;
 }
@@ -2961,10 +4261,12 @@ function storyTop(){return round((H-270)*.53);}
 function makeRoom(){
   ctx=room.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.clearRect(0,0,W,H);
-  if(mode==='lobby')lobbyBackground(W,H);
+  rect(0,0,W,H,ink);
+  if(mode==='lobby')cityBackground();
+  else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
-    if(mode==='intro')introBackdrop(slide,game.id);
+    if(mode==='intro'&&storyboard!==arrivalStory)careerRoom(storyboard[slide][0],game.job);
+    else if(mode==='intro')introBackdrop(slide,game.id);
     else floorArt(game.id);
   });
 }
@@ -2989,34 +4291,50 @@ function resize(){
 }
 function announce(){
   keys.lang='en';
-  if(mode==='lobby')live.textContent='Выберите этаж от 1 до 4. Расшифруйте сокращения по-английски.';
+  if(mode==='school'||mode==='lesson')live.textContent=studyAnnouncement();
+  else if(mode==='lobby')live.textContent='Карта города. Выберите чайную или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
-  else if(paused)live.textContent='Пауза. Продолжить или выбрать этаж.';
+  else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(game.phase==='fired'||game.phase==='hired')
-    live.textContent=(game.phase==='fired'?'Убирайся отсюда!':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+game.solution:'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
   else {
     const {code,clue,words}=game.question;
     live.textContent=game.phase==='correct'?reply+' Плюс '+game.award.points+' очков.':code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски. Время '+game.seconds+' секунд.';
   }
 }
 function changeMode(next){
-  mode=next;paused=false;dirty=true;keys.blur();
+  mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
   makeRoom();announce();
 }
 function showSlide(i){
   if(i>=storyboard.length){
+    if(storyboard!==arrivalStory){
+      selection=revealDistrict>0?revealDistrict:game.job.index+1;
+      cityArrival=clock;choose('menu');return;
+    }
     timerStart=performance.now();
     changeMode('playing');audio.play('next',game.id);
     return;
   }
   slide=i;slideTime=clock;
-  changeMode('intro');audio.play(storyboard[i][0],game.id);
+  changeMode('intro');
+  if(storyboard===arrivalStory)audio.play(storyboard[i][0],game.id);
+  else{
+    audio.stopVoice();
+    if(i===3)audio.flourish();
+    else audio.tone(392+i*55,520+i*55,.3,.14,0,'triangle');
+  }
 }
-function startLevel(id,index=0,resume=false) {
-  const run=resume?runs[id]:null;
-  game=new Interview(id,run?.index??index,matchMedia('(pointer: coarse)').matches);
-  if(run)Object.assign(game,run);
-  selection=id;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
+function promotion(){
+  storyboard=careerStory(game.job,companies);
+  showSlide(0);
+}
+function startLevel(job,retry=false) {
+  storyboard=arrivalStory;
+  if(retry){
+    game.phase='typing';game.mood=game.streak=0;game.beginQuestion();
+  }else game=companyInterview(job,matchMedia('(pointer: coarse)').matches);
+  selection=job.index+1;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
   reply='';replyUntil=0;
   showSlide(0);
 }
@@ -3031,9 +4349,19 @@ function choose(id) {
   audio.start();
   if(id==='sound')audio.toggle();
   else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
-  else if(mode==='lobby'&&id.startsWith('floor')){
-    const floor=Number(id.at(-1));
-    startLevel(floor,records[floor]<15?records[floor]:0,true);
+  else if(mode==='school'){
+    if(id.startsWith('study'))startLesson(Number(id.at(-1)));
+    if(id==='office')enterCompany(studyJob);
+    if(id==='previousJob'||id==='nextJob'){
+      const jobs=companies.filter(c=>Progress.status(save,c.id)!=='locked');
+      openSchool(jobs[(jobs.indexOf(studyJob)+(id==='previousJob'?-1:1)+jobs.length)%jobs.length]);
+    }
+  }else if(mode==='lesson'){
+    if(id==='forward')studyNext();
+    if(id.startsWith('key-'))studyKey(id.slice(4));
+    if(id==='type')keys.focus({preventScroll:true});
+  }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
+    visit(id==='visit'?selection:Number(id.at(-1)));
   }else if(mode==='intro'){
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
@@ -3041,10 +4369,11 @@ function choose(id) {
     if(id==='music')audio.music=!audio.music;
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
-    if(id==='retry'){startLevel(game.id);saveScore();}
+    if(id==='retry')startLevel(game.job);
+    if(id==='review'){studyJob=companies[game.job.index];audio.stopVoice();startLesson(game.reviewLesson);}
     if(id==='again'){
-      if(game.phase==='hired')startLevel((game.id+1)%4);
-      else startLevel(game.id,game.index,true);
+      if(game.phase==='hired')promotion();
+      else if(game.phase==='fired')startLevel(game.job,true);
     }
     if(id==='type')keys.focus({preventScroll:true});
   }
@@ -3064,6 +4393,7 @@ function updateTimer(now){
   else if(game.seconds<=4&&before!==game.seconds)audio.play('tick',game.id);
 }
 function type(key) {
+  if(mode==='lesson'){studyKey(key);return;}
   if(mode!=='playing'||paused||key.length!==1||key===' '||key==='-')return;
   if(game.phase!=='typing')return;
   updateTimer(performance.now());
@@ -3087,7 +4417,11 @@ function react(result){
   if(result==='bonus')cheerUntil=clock+490;
   if(result==='miss'||result==='fired'){cheerUntil=0;saveScore();}
   if(result==='correct'||result==='hired'){
-    records[game.id]=Math.max(records[game.id],game.progress);
+    if(result==='hired'){
+      const before=save.current;
+      Progress.recordWin(save,game.job.id,game.accuracy);
+      revealDistrict=save.current!==before?Progress.ids.indexOf(save.current)+1:-1;
+    }
     saveScore();
   }
   if(result==='hired'||result==='fired')keys.blur();
@@ -3099,13 +4433,31 @@ document.addEventListener('keydown',e=>{
   const key=e.key;
   if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter'))return;
   if(e.repeat){if(key===' ')e.preventDefault();return;}
+  if(mode==='school'||mode==='lesson'){
+    if(key==='Escape')choose('menu');
+    else if(mode==='school'){
+      if(key===' '||key==='Enter'){
+        e.preventDefault();
+        const first=save.lessons[studyJob.id].indexOf(false);
+        choose(first<0?'office':'study'+first);
+      }
+      if(/^[1-3]$/.test(key))choose('study'+(Number(key)-1));
+      if(key==='ArrowLeft'||key==='ArrowRight')choose(key==='ArrowLeft'?'previousJob':'nextJob');
+    }else if(key==='Enter'||key===' '){e.preventDefault();choose('forward');}
+    else if(key.length===1){e.preventDefault();studyKey(key);}
+    return;
+  }
   if(mode==='lobby'){
-    if(/^[1-4]$/.test(key))choose('floor'+(Number(key)-1));
-    if(key==='Enter'||key===' ')choose('floor'+selection);
+    if(/^[1-7]$/.test(key)){
+      controls.get('place'+key)?.focus({preventScroll:true});
+      choose('place'+key);
+    }
+    if(key==='Enter'||key===' ')choose('place'+selection);
     if(key.startsWith('Arrow')){
-      const jump=key==='ArrowLeft'?-1:key==='ArrowRight'?1:2;
-      selection=(selection+jump+4)%4;
-      controls.get('floor'+selection)?.focus({preventScroll:true});dirty=true;
+      e.preventDefault();
+      const jump=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
+      selection=(selection+jump+8)%8;
+      controls.get('place'+selection)?.focus({preventScroll:true});dirty=true;
     }
     return;
   }
@@ -3114,8 +4466,9 @@ document.addEventListener('keydown',e=>{
     if(key===' '||key==='Enter'){e.preventDefault();choose('forward');}
     return;
   }
+  if(key==='Escape'&&!paused&&game.phase==='hired'){promotion();choose('skip');return;}
   if(key==='Escape'){
-    e.preventDefault();choose('pause');return;
+    e.preventDefault();choose(!paused&&['fired','hired'].includes(game.phase)?'menu':'pause');return;
   }
   if(key==='Enter'){
     if(paused)choose('resume');
@@ -3163,16 +4516,24 @@ function finishUI(){
 function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&clock-prevArt<(intro||hover.startsWith('floor')?40:90))return;
+    if(!dirty&&clock-prevArt<(intro||hover.startsWith('place')?40:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,W,H);
     ctx.drawImage(room,0,0);
-    if(intro)at(W/2-240,storyTop(),()=>introScene(slide,game.id,reduced.matches?900:age));
+    const study=mode==='school'||mode==='lesson';
+    if(mode==='lobby')cityArt(reduced.matches?0:clock);
+    if(study)studyArt(reduced.matches?600:clock);
+    if(intro)at(W/2-240,storyTop(),()=>{
+      const t=reduced.matches?900:age;
+      if(storyboard===arrivalStory)introScene(slide,game.id,t);
+      else careerArt(storyboard[slide][0],game.job,t);
+    });
     ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
-    if(intro){
+    if(study)studyUI();
+    else if(intro){
       if(!reduced.matches&&age<180)rect(0,0,W,H,'rgba(10,8,26,'+(.68*(1-age/180))+')');
       storyCaption(W,H,slide,age);soundControl(10,9,audio.muted);
-    }else lobby(W,H,selection,reduced.matches?0:clock,records,reduced.matches?600:clock-portraitTime);
+    }else cityUI();
     finishUI();return;
   }
   const age=clock-eventTime, fired=game.phase==='fired',hired=game.phase==='hired';
@@ -3191,7 +4552,7 @@ function draw() {
     // Flying paperwork passes behind the boss so the pointing hand stays visible.
     if(fired)ending(age-175,false);
     at(round(W/2)-240,topY,()=>{
-      floorDetail(game.id,artTime);
+      floorDetail(game.id,artTime,miss||fired?-3:game.mood);
       at(shake,0,()=>character(artTime,{id:game.id,mood:game.mood,fired,hired,miss,bonus,correct,age,gesture,gestureAge,still:reduced.matches,talking:!paused&&audio.speaking()}));
     });
     if(fx)reactionArt(W,H,topY,fx,gestureAge,game.chain,true,reduced.matches);
@@ -3227,6 +4588,8 @@ function frame(now) {
   if(!paused&&!document.hidden) {
     clock+=dt;
     updateTimer(now);
+    if(mode==='playing'&&game.phase==='hired'&&clock-eventTime>=3800)promotion();
+    if(mode==='lesson'&&lesson.phase==='correct'&&clock-studyTime>1100)studyNext();
     if(mode==='intro'&&clock-slideTime>=storyboard[slide][1])showSlide(slide+1);
     const diff=game.mood-pointer;
     pointer=(reduced.matches||Math.abs(diff)<.01)?game.mood:pointer+diff*(1-Math.exp(-dt/69));

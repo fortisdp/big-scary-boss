@@ -127,7 +127,7 @@ const alternateForms={
   TAM:['Total Available Market'],SAM:['Serviceable Addressable Market'],HADI:['Hypothesis Action Data Insights'],
   PEST:['Political Economic Sociocultural Technological'],RFM:['Recency Frequency Monetary Value'],
   EBITDA:['Earnings Before Interest Taxes Depreciation And Amortisation','Earnings Before Interest And Taxes Depreciation And Amortization'],
-  SMB:['Small And Medium Sized Business','Small And Midsize Business'],OKR:['Objective And Key Results','Objectives And Key Results'],
+  SMB:['Small And Medium Sized Business','Small And Midsize Business','Small And Midsized Business'],OKR:['Objective And Key Results','Objectives And Key Results'],
   YoY:['Year On Year'],MoM:['Month On Month'],eCPM:['Effective Cost Per Thousand']
 };
 // Code, meaning, measurement, example, reverse prompt, optional expansion and boss clue.

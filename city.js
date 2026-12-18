@@ -147,19 +147,34 @@ function cityArt(t){
     const w=round(s*84),h=round(s*80);
     oval(x,y-2,round(w*.46),5,'#2d3354');
     ctx.drawImage(building(n,active&&!locked?2:locked||state==='lessons'?0:1),x-w/2,y-h+3,w,h);
+    if(state==='interview'||state==='passed'){
+      const pos=(t/2000+n*.314)%1;
+      spark(x+round(28*s),y-round((5+pos*36)*s),paper,2+round(Math.sin(t/300+n)));
+    }
     if((t/500+n)%3<.8)rect(x+13*s,y-11*s,4*s,3*s,paper);
-    if(n===5)rect(x-24*s+(t/70%45)*s,y-33*s,4,1,gold);
+    if(n===5){
+      ctx.save();ctx.beginPath();ctx.rect(x-29*s,y-44*s,58*s,11*s);ctx.clip();
+      rect(x-30*s,y-44*s,60*s,11*s,ink);
+      const offset=round((t/87)%54);
+      for(let i=0;i<2;i++)label('RTB +12%',x+(-27+i*54-offset)*s,y-42*s,mint,1);
+      ctx.restore();
+    }
     if(!locked&&active)spark(x+22*s,y-h*.68,paper,3+round(Math.cos(t/240)));
     const age=clock-cityArrival,fade=!reduced.matches&&n===revealDistrict&&age<1800;
     if(locked||fade){
       const a=locked?1:1-age/1800;
       ctx.save();ctx.globalAlpha=a;
       box(x-dx*.45,y-dy+16,dx*.9,dy-13,10,'#41426598');
-      for(let k=0;k<11;k++){
-        const px=x+Math.sin(t/2600+k)*3+((k*17%11)/11-.45)*dx*.76+(k%2?1:-1)*(1-a)*dx*.62;
-        const py=y-dy*(.12+(k%5)*.11);
-        const r=round(dx*.14);
-        box(px-r,py-6,r*2,13,6,'#9393bbbf');box(px-r+4,py-9,r,5,2,'#b3b6d6b5');
+      const rand=rng(187+n*991);
+      for(let k=0;k<5;k++){
+        const px=x+Math.sin(t/2240+k+n)*4+(rand()-.5)*dx*.36+(k%2?1:-1)*(1-a)*dx*.75;
+        const py=y-dy*(.14+k*.11)+rand()*6;
+        const r=round(dx*(.14+rand()*.13));
+        box(px-r,py-4,r*2,10,4,'#777ba9bd');
+        box(px-r-3,py-6,r*2+5,8,4,'#a0a5c8c9');
+        box(px-r*.8,py-10,r,8,4,'#a0a5c8c9');
+        rect(px-r*.65,py-10,r*.7,2,'#cbd1e3b0');
+        rect(px+r-5,py+7,12,2,'#b8b9d4ac');
       }
       if(locked){
         box(x-9,y-h*.42-9,18,16,3,ink);box(x-6,y-h*.42-13,12,11,4,ink);

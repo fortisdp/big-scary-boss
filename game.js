@@ -45,9 +45,14 @@ function target(id,caption,x,y,w,h) {
   if(!controls.has(id)){
     const el=document.createElement('button');
     el.type='button';
-    el.addEventListener('click',()=>choose(id));
+    el.addEventListener('click',event=>{
+      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==selection){
+        tapped=selection;dirty=true;return;
+      }
+      choose(id);
+    });
     const focus=()=>{
-      if(id.startsWith('floor')){
+      if(id.startsWith('place')){
         if(hover!==id)portraitTime=clock;
         selection=Number(id.at(-1));
       }
@@ -65,7 +70,7 @@ function target(id,caption,x,y,w,h) {
   if(btn.dataset.pos!==style){btn.style.cssText=style;btn.dataset.pos=style;}
   if(btn.getAttribute('aria-label')!==caption){
     btn.setAttribute('aria-label',caption);
-    if(!id.startsWith('floor')&&!id.startsWith('key-'))btn.title=caption;
+    if(!id.startsWith('place')&&!id.startsWith('key-'))btn.title=caption;
   }
   btn.hidden=false;
 }
@@ -75,7 +80,7 @@ function makeRoom(){
   ctx=room.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);
   ctx.clearRect(0,0,W,H);
-  if(mode==='lobby')lobbyBackground(W,H);
+  if(mode==='lobby')cityBackground();
   else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
     if(mode==='intro')introBackdrop(slide,game.id);
@@ -104,7 +109,7 @@ function resize(){
 function announce(){
   keys.lang='en';
   if(mode==='school'||mode==='lesson')live.textContent=studyAnnouncement();
-  else if(mode==='lobby')live.textContent='Выберите этаж от 1 до 4. Расшифруйте сокращения по-английски.';
+  else if(mode==='lobby')live.textContent='Карта города. Выберите чайную или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или выбрать этаж.';
   else if(game.phase==='fired'||game.phase==='hired')
@@ -115,7 +120,7 @@ function announce(){
   }
 }
 function changeMode(next){
-  mode=next;paused=false;dirty=true;keys.blur();
+  mode=next;paused=false;tapped=-1;dirty=true;keys.blur();
   makeRoom();announce();
 }
 function showSlide(i){
@@ -157,9 +162,8 @@ function choose(id) {
     if(id==='forward')studyNext();
     if(id.startsWith('key-'))studyKey(id.slice(4));
     if(id==='type')keys.focus({preventScroll:true});
-  }else if(mode==='lobby'&&id.startsWith('floor')){
-    const floor=Number(id.at(-1));
-    startLevel(floor,records[floor]<15?records[floor]:0,true);
+  }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
+    visit(id==='visit'?selection:Number(id.at(-1)));
   }else if(mode==='intro'){
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
@@ -236,12 +240,13 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(mode==='lobby'){
-    if(/^[1-4]$/.test(key))choose('floor'+(Number(key)-1));
-    if(key==='Enter'||key===' ')choose('floor'+selection);
+    if(/^[1-7]$/.test(key))choose('place'+key);
+    if(key==='Enter'||key===' ')choose('place'+selection);
     if(key.startsWith('Arrow')){
-      const jump=key==='ArrowLeft'?-1:key==='ArrowRight'?1:2;
-      selection=(selection+jump+4)%4;
-      controls.get('floor'+selection)?.focus({preventScroll:true});dirty=true;
+      e.preventDefault();
+      const jump=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
+      selection=(selection+jump+8)%8;
+      controls.get('place'+selection)?.focus({preventScroll:true});dirty=true;
     }
     return;
   }
@@ -299,11 +304,12 @@ function finishUI(){
 function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&clock-prevArt<(intro||hover.startsWith('floor')?40:90))return;
+    if(!dirty&&clock-prevArt<(intro||hover.startsWith('place')?40:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,W,H);
     ctx.drawImage(room,0,0);
     const study=mode==='school'||mode==='lesson';
+    if(mode==='lobby')cityArt(reduced.matches?0:clock);
     if(study)studyArt(reduced.matches?600:clock);
     if(intro)at(W/2-240,storyTop(),()=>introScene(slide,game.id,reduced.matches?900:age));
     ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
@@ -311,7 +317,7 @@ function draw() {
     else if(intro){
       if(!reduced.matches&&age<180)rect(0,0,W,H,'rgba(10,8,26,'+(.68*(1-age/180))+')');
       storyCaption(W,H,slide,age);soundControl(10,9,audio.muted);
-    }else lobby(W,H,selection,reduced.matches?0:clock,records,reduced.matches?600:clock-portraitTime);
+    }else cityUI();
     finishUI();return;
   }
   const age=clock-eventTime, fired=game.phase==='fired',hired=game.phase==='hired';

@@ -1,18 +1,5 @@
 'use strict';
 
-function lobbyBackground(W,H){
-  rect(0,0,W,H,'#15142d');
-  at(W/2-240,H*.60-89,()=>highRises(197));
-  rect(0,0,W,H,'#17133044');
-  const rand=rng(78);
-  for(let i=0;i<96;i++){
-    const x=rand()*W,y=rand()*H*.32;
-    if(x>W/2-91&&x<W/2+91)continue;
-    if(i%16===0)spark(x,y,'#ffda88',2);
-    else rect(x,y,1,1,'#fff8d5ad');
-  }
-  for(let y=round(H*.77);y<H;y+=2)rect(0,y,W,1,'#0b152854');
-}
 const portraits=new Map();
 function portrait(id,frame){
   const key=id+'-'+frame;
@@ -62,56 +49,4 @@ function logo(cx,y,scale){
   ctx.beginPath();ctx.rect(0,y-1,cx*2,Math.ceil(scale*3.7));ctx.clip();
   label(bossName,cx,y,'#fff7b8',scale,'center',scale*.5);
   ctx.restore();
-}
-
-function lobby(W,H,selected,t,records,elapsed){
-  const mid=round(W/2),twoRows=W<407;
-  const columns=twoRows?2:4;
-  const gap=twoRows?12:9;
-  const width=twoRows?Math.min(131,Math.floor((H-176)/1.76)):Math.min(110,Math.floor((W-43)/4));
-  const artH=round(width*.88);
-  const height=artH+36;
-  const total=twoRows?height*2+gap:height;
-  const startY=round((H-total)*(twoRows?.62:.64));
-  const blockW=columns*width+(columns-1)*gap;
-  const size=W>=480?4.5:W>=415?4:W>=365?3.5:3;
-  const titleY=Math.max(8,round(startY*.42-size*5.3));
-  logo(mid,titleY,size);
-  const lineY=titleY+7*size+(twoRows&&H<385?11:16);
-  label('МАРКЕТИНГ  /  ВЫБЕРИ ЭТАЖ',mid,lineY,'#fff5da',1,'center',.5);
-  for(let i=0;i<4;i++){
-    const active=i===selected, tone=stageColors[i];
-    const x=round((W-blockW)/2)+(i%columns)*(width+gap);
-    const rowY=startY+Math.floor(i/columns)*(height+gap);
-    const y=rowY-(active?(twoRows?2:4):0);
-    const reacting=hover==='floor'+i;
-    const frame=reacting?(elapsed<190?1:2):0;
-    at(x,y,()=>{
-      if(active)box(-2,-2,width+4,height+4,6,gold);
-      box(0,3,width,height,5,'#0e1026');box(0,0,width,height,4,'#171930');
-      box(2,2,width-4,height-4,3,active?paper:'#67638c');rect(4,4,width-8,height-8,panelBlue);
-      ctx.imageSmoothingEnabled=false;
-      const inset=reacting?(frame===1?6:3):0;
-      ctx.drawImage(portrait(i,frame),inset,inset,132-inset*2,126-inset*2,4,4,width-8,artH);
-      rect(4,artH+3,width-8,2,tone);
-      box(6,6,24,14,2,ink);label('0'+(i+1),18,9,tone,1,'center',.5);
-      const word=interviews[i].topic;
-      const size=width<97?1:1.5;
-      label(word,width/2,artH+(size===1?11:9),active?gold:paper,size,'center',.5);
-      const s=Math.floor((width-12)/15);
-      for(let n=0;n<15;n++)rect((width-s*15)/2+n*s,artH+25,s-1,3,records[i]>n?mint:'#4c5272');
-      if(active&&!twoRows){
-        const cy=-10+round(1.5*Math.sin(t/260));
-        poly(ink,width/2-9,cy-3,width/2+10,cy-3,width/2,cy+6);
-        poly(gold,width/2-6,cy-2,width/2+7,cy-2,width/2,cy+4);
-      }
-    });
-    target('floor'+i,'Этаж '+(i+1)+' · '+interviews[i].topic,x,rowY-4,width,height+4);
-  }
-  const y=round((H+startY+total)/2);
-  const line=twoRows?'Нажми на портрет':'Выбери босса мышью или нажми 1 / 2 / 3 / 4';
-  const length=measure(line,1,.5);
-  box(mid-length/2-9,y-10,length+18,19,4,'#14152de8');
-  label(line,mid,y-4,paper,1,'center',.5);
-  soundControl(W-35,H-32,audio.muted);
 }

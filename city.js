@@ -221,7 +221,7 @@ function cityUI(){
     at(x+9+size/2,y+8+size/2,()=>{ctx.scale(size/124,size/124);masterLi(0);});
   }else{
     const id=companies[selection-1].art;
-    const img=portrait(id,clock-portraitTime<320&&!reduced.matches?1:2);
+    const img=portrait(id,hover==='place'+selection?(clock-portraitTime<320&&!reduced.matches?1:2):0);
     ctx.drawImage(img,x+9,y+8,size,size);
   }
   ctx.restore();

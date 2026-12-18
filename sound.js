@@ -108,6 +108,12 @@ class OfficeAudio {
     if(['nerves','lift','room','dark','hello','work','next'].includes(what))this.stopVoice();
     if(perfect)this.flourish();
     if(['hit','miss','bonus','fired','hired','correct'].includes(what))this.key(['hired','correct'].includes(what));
+    if(id>=4&&['miss','correct','hired','fired','timeout'].includes(what)){
+      const good=what==='correct'||what==='hired';
+      if(id===4)[740,988,1480].forEach((f,i)=>this.tone(f,good?f*1.1:f*.72,.3,.09,i*.07));
+      if(id===5)this.tone(good?1320:115,good?1310:46,.29,.26,0,good?'sine':'triangle');
+      if(id===6)this.tone(good?1900:520,good?2100:120,.4,.13,.02,good?'sine':'noise');
+    }
     switch(what){
       case 'tick':
         this.tone(620,510,.085,.15);break;

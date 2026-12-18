@@ -7,7 +7,7 @@ function portrait(id,frame){
     const previous=ctx;
     const art=document.createElement('canvas');art.width=132;art.height=139;
     ctx=art.getContext('2d');
-    const colors=[['#923b3f','#f4823f'],['#852252','#ef5281'],['#382362','#825acf'],['#065469','#1aa89d']][id];
+    const colors=[['#923b3f','#f4823f'],['#852252','#ef5281'],['#382362','#825acf'],['#065469','#1aa89d'],['#672e72','#cd548a'],['#2f4c70','#609583'],['#531d46','#af364b']][id];
     rect(0,0,132,139,colors[0]);
     for(let n=0;n<16;n++){
       const a=n*Math.PI/8,b=a+.21;
@@ -18,7 +18,8 @@ function portrait(id,frame){
     at(66,79,()=>{
       jacket(id===1);
       const react=frame>0;
-      if(!react)bossHead(id,0,false,false,false,false,756);
+      if(id>=4)bossHead(id,react?(id===6?-2:3):0,false,false,react,frame===1,530);
+      else if(!react)bossHead(id,0,false,false,false,false,756);
       else if(id===0)bossHead(id,-2,false,true,false,frame===1);
       else if(id===1)bossHead(id,3,false,false,true,frame===1);
       else if(id===2)directorHead(1,false,false,true);

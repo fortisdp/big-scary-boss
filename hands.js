@@ -4,13 +4,19 @@ const materials=[
   ['#ffe6af','#ffad71','#d96148','#a4423c'],
   ['#fff7d5','#ffe3a8','#f49a39','#b94d28'],
   ['#fff0c8','#ffb47c','#d87154','#9d4042'],
-  ['#c7f9ed','#81b0c9','#467292','#2c445f']
+  ['#c7f9ed','#81b0c9','#467292','#2c445f'],
+  ['#ffcf90','#e18c60','#bc5548','#7f3740'],
+  ['#ffbd77','#b8603f','#773d38','#522336'],
+  ['#fff6dd','#d3c3db','#9584ac','#654364']
 ];
 const suits=[
   ['#242641','#3c4a77','#657bae'],
   ['#32203e','#573259','#97568b'],
   ['#193852','#236079','#47979a'],
-  ['#233152','#384a68','#7188ab']
+  ['#233152','#384a68','#7188ab'],
+  ['#43204c','#6e306d','#ac5799'],
+  ['#706578','#b9c3c8','#fff2d7'],
+  ['#341e3c','#502646','#a53b51']
 ];
 function ease(x){
   x=Math.max(0,Math.min(1,x));
@@ -259,7 +265,7 @@ function armRig(t,state,pose,side){
   const wy=round(166+side-3*arc-(right?46:24)*open-bounce*3-13*windup+3*hit-
     (right?76*stand:0)+5*aim+7*prep-17*pump);
   const clench=slap&&ms<400||fired||state.mood<0||open>.07||pump>.35;
-  const human=id===0||id===2;
+  const human=id===0||id===2||id===4||id===6;
   const fist=human&&clench&&open<=.24&&aim<=.16;
   const brace=fist&&!right?stand:0;
   // With the supporting hand planted, let the shoulder carry the elbow
@@ -278,11 +284,22 @@ function armRig(t,state,pose,side){
       sleeve(id,ex,elbowY,cuffX,cuffY);
       if(fist)at(contactX,contactY,()=>plantedFist(id,brace));
       else at(wx,wy,()=>{
-        if(aim>.48)dismissHand(id);
+        if(id===5&&aim<=.48&&open<.69){
+          box(-7,-15,33,31,9,ink);box(-4,-13,27,25,7,'#964831');
+          for(let k=0;k<2;k++){
+            box(4+11*k,-6,12,20,3,ink);box(6+11*k,-4,8,13,2,'#4e3541');
+            rect(7+11*k,-3,5,3,'#976772');
+          }
+        }else if(aim>.48)dismissHand(id);
         else if(open>.69)welcomeHand(id);
         else if(open>.24||aim>.16)turningHand(id);
         else deskHand(id,clench,tap);
       });
+      if(id===6&&right&&!clench){
+        const lift=still?0:round(11*Math.max(0,Math.sin(t/175)));
+        oval(wx+15,wy-12-lift,7,7,ink);oval(wx+15,wy-12-lift,5,5,gold);
+        rect(wx+14,wy-15-lift,2,7,'#a95231');
+      }
       if(hit>.4){
         path(gold,2,wx+36,177,wx+44,174,wx+41,178,wx+47,178);
         path(paper,2,wx-6,179,wx-13,175);

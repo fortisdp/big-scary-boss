@@ -18,3 +18,7 @@ test('Each boss exhausts every deck before repeating a response',()=>{
     }
   }
 });
+test('Each company has a voice and four reaction decks',()=>{
+  for(const c of require('./content.js').companies)for(const key of ['correct','bonus','miss','warning'])
+    assert.ok(lines[c.art][key].length>=2);
+});

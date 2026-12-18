@@ -16,6 +16,11 @@ const scores=[
    lead:[[2,5,,7,,5,4,],[,2,5,,7,9,,7],[5,,3,,1,,3,4],[,6,,4,,2,1,]],
    bass:[0,12,,0,7,,12,7],chop:[1,4,6],tone:'square'}
 ];
+scores.push(
+  {...scores[2],root:39,bpm:93,tone:'sine',lead:[[7,,5,4,,2,1,],[2,,3,,6,,4,],[5,6,7,,,4,,],[6,,4,,2,,1,]]},
+  {...scores[0],root:41,bpm:137,swing:.05,lead:[[1,3,,1,4,,1,],[,4,,1,6,,5,],[5,3,1,,1,,3,],[3,5,7,,4,,2,]]},
+  {...scores[3],root:35,bpm:98,tone:'triangle',lead:[[1,,4,,6,7,,],[4,,3,2,1,,,],[2,,5,4,,3,1,],[6,,4,,2,1,,]]}
+);
 const degree=k=>[0,2,4,5,7,9,11][k%7]+12*Math.floor(k/7);
 const tuneHz=n=>440*2**((n-69)/12);
 function scoreStep(audio,id,step,delay,chain,urgent){

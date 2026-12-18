@@ -8,7 +8,7 @@ const storyboard=[
   ['hello',2300,'Рады видеть вас сегодня.'],
   ['work',2200,'Приступим сразу к делу!']
 ];
-const stageColors=['#ffb449','#fe81a3','#ba98ff','#57ecdd'];
+const stageColors=['#ffb449','#fe81a3','#ba98ff','#57ecdd','#ee86de','#8deff2','#f58e87'];
 
 function sweatDrop(x,y,s=1){
   at(x,y,()=>{

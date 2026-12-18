@@ -159,7 +159,7 @@ function choose(id) {
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
     if(id==='retry')startLevel(game.job);
-    if(id==='review'){studyJob=game.job;audio.stopVoice();startLesson(game.reviewLesson);}
+    if(id==='review'){studyJob=companies[game.job.index];audio.stopVoice();startLesson(game.reviewLesson);}
     if(id==='again'){
       if(game.phase==='hired')choose('menu');
       else if(game.phase==='fired')startLevel(game.job,true);

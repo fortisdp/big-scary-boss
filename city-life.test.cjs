@@ -21,11 +21,11 @@ test('Portrait follows the highest promotion even after replay or migration',()=
   }
   assert.equal(Career.rank(Progress.migrate([0,0,15])),4);
 });
-test('All five secret targets stay on the map, outside buildings and controls',()=>{
+test('All eight secret targets stay on the map, outside buildings and controls',()=>{
   for(let i=440;i<=2420;i+=5){
     const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
     const l=cityLayout(w,h),spots=Secrets.places(l),occupied=blocks(w,h);
-    assert.equal(new Set(spots.map(s=>s.id)).size,5);
+    assert.equal(new Set(spots.map(s=>s.id)).size,8);
     occupied.push({left:6,top:6,right:180,bottom:46},{left:w-144,top:6,right:w-7,bottom:31});
     if(w<327)occupied.push({left:w-33,top:36,right:w-7,bottom:61});
     for(const p of spots){
@@ -66,4 +66,62 @@ test('City score has a 144-second period, valid events and six distinct sections
     parts[Math.floor(i/128)].push(notes);
   }
   assert.equal(new Set(parts.map(x=>JSON.stringify(x))).size,6);
+});
+
+test('All seven workplaces grow and stay clear of neighbouring locations',()=>{
+  const {towerHeights}=require('./city.js');
+  assert.ok(towerHeights[1]<=50&&towerHeights[7]>=180);
+  for(let n=2;n<=7;n++)assert.ok(towerHeights[n]>towerHeights[n-1]);
+  for(const [w,h] of [[480,300],[310,671],[410,340],[310,390],[650,270]]){
+    const list=blocks(w,h);
+    const steps=list.slice(2).map((b,i)=>Math.sign(b.x-list[i+1].x));
+    assert.ok(steps.includes(1)&&steps.includes(-1));
+  }
+});
+
+test('Green wave keeps even the widest vehicles separated on every type of map',()=>{
+  const motor=require('./vehicles.js');
+  assert.ok(motor.scale>=.8&&motor.scale<=.85);
+  const seen=new Set();
+  // The complete 48 × 43 sprite including its shadow is conservative. The
+  // lamps and their beams are intentionally allowed to illuminate a neighbour.
+  const width=Math.ceil(48*motor.scale),height=Math.ceil(43*motor.scale);
+  let seed=231;
+  const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(const [w,h] of [[480,300],[310,671],[410,340],[310,390],[650,270]]){
+    const l=cityLayout(w,h),routes=motor.routes(l,random);
+    let count=0;
+    for(let ms=0;ms<120000;ms+=41){
+      const cars=motor.traffic(l,routes,ms);
+      count+=cars.length;
+      for(let i=0;i<cars.length;i++){
+        const a=cars[i];seen.add(a.kind);
+        for(let j=0;j<i;j++){
+          const b=cars[j];
+          if(Math.abs(a.x-b.x)<width&&Math.abs(a.y-b.y)<height)
+            assert.fail(JSON.stringify({ms,w,h,a,b}));
+        }
+      }
+    }
+    assert.ok(count>10000);
+  }
+  assert.deepEqual(seen,new Set(Object.keys(motor.fleet)));
+});
+
+test('Tea house accompaniment loops after 40 seconds with three melodic sections',()=>{
+  const {arrange,slots,step,bars}=require('./study-music.js');
+  const count=slots*bars;
+  assert.equal(count*step,40);
+  const play=i=>{
+    const row=[];
+    arrange(i,(name,n,len,amp,pan,late)=>{
+      assert.ok(Number.isFinite(n)&&len>0&&amp>0&&amp<.25&&Math.abs(pan)<=1&&late>=0&&late<step);
+      row.push([name,n,len,amp,pan,late]);
+    });
+    return row;
+  };
+  const notes=Array.from({length:count},(_,i)=>play(i));
+  notes.forEach((v,i)=>assert.deepEqual(v,play(i+count)));
+  assert.notDeepEqual(notes.slice(0,48),notes.slice(48,96));
+  assert.notDeepEqual(notes.slice(48,96),notes.slice(96));
 });

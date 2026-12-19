@@ -102,7 +102,7 @@ const MotorPool=(()=>{
   function draw(x,y,s,dir,kind,t){
     const f=s===dir?1:-1,{art,l,beacon}=model(kind,f===1);
     at(x,y,()=>{
-      ctx.scale(s,1);
+      ctx.scale(s*scale,scale);
       const u=l*f;
       poly('#ffe69533',u-4,u/2+1,u+f*15-8,u/2+f*7+4,u+f*15+7,u/2+f*7-4,u+3,u/2-2);
       CityPaint.halo(u+f*5,u/2+f*2,13,'#ffe7a9',.6,.58);
@@ -116,5 +116,46 @@ const MotorPool=(()=>{
       }
     });
   }
-  return {draw,fleet};
+  // Crossings are spaced one pitch apart on x. Give the two families of
+  // streets opposite halves of the same two-pitch cycle (a green wave).
+  // Signed time also works for oncoming streets, since -pitch ≡ pitch.
+  const scale=.83;
+  const roster=['taxi','coupe','van','sedan','hatch','bus','taxi','ambulance','coupe','fire','sedan','hatch'];
+  function routes({width,height,pitch,ox,oy,river},random){
+    const span=Math.ceil(width/2/pitch)+1;
+    const reach=span+Math.ceil(Math.max(oy,height-oy)*2/pitch),lanes=[];
+    for(let d=-2*reach+1;d<2*reach;d+=2){
+      for(const s of [-1,1]){
+        if(s===-1&&d>=river)continue;
+        const b=oy+(d*pitch-s*ox)/2;
+        lanes.push([s,b,random(),random()>.5?1:-1]);
+      }
+    }
+    return lanes;
+  }
+  function traffic(layout,lanes,t){
+    const {width,bottom,pitch,ox,oy,river,bridgeX,bridgeY}=layout;
+    const distance=.042*t,period=2*pitch;
+    const list=[];
+    for(const [i,[s,b,seed,dir]] of lanes.entries()){
+      const bridge=s===1&&Math.abs(b-bridgeY+bridgeX*.5)<2;
+      const mid=ox+dir*distance+(s===1?0:pitch);
+      const first=Math.ceil((-64-mid)/period),last=Math.floor((width+64-mid)/period);
+      for(let k=first;k<=last;k++){
+        // Leave occasional gaps. The vehicle and its offset belong to a slot,
+        // independent of screen clipping, FPS and time spent on other screens.
+        const id=(k*7+i*37+Math.floor(seed*70));
+        if((id%11+11)%11<(bridge?2:4))continue;
+        const drift=.10*pitch*Math.sin(id*21.89+seed);
+        const x=round(mid+period*k+drift),y=round(b+x*s/2+dir*2);
+        if(x< -38||x>width+38||y< -14||y>bottom+23)continue;
+        if(!bridge&&y>oy+(pitch*river+ox-x)/2-(s===1?20:6))continue;
+        const kind=bridge&&k%3===0?(k%2?'ambulance':'fire'):roster[(id%roster.length+roster.length)%roster.length];
+        list.push({x,y,s,dir,kind,lane:i});
+      }
+    }
+    return list;
+  }
+  return {draw,fleet,scale,traffic,routes};
 })();
+if(typeof module!=='undefined')module.exports=MotorPool;

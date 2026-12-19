@@ -4,25 +4,25 @@ let revealDistrict=-1,cityArrival=-5000,tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
 // Centre of each plot on the street lattice, then offset within its square.
 const citySites={
-  wide:[[-2,2,-7,-3],[-1,1,-3,2],[-3,-1,6,5],[-1,-1,-21,-10],
-        [0,0,-5,-6],[1,1,11,6],[2,0,19,-10],[1,-1,13,-4]],
-  square:[[-2,2,5,1],[0,2,-1,5],[2,2,-4,-4],[-1,1,1,-6],
-          [1,1,-3,-6],[-2,0,-2,-15],[2,0,4,-9],[0,0,0,-15]],
-  narrow:[[-1,3,-10,8],[1,3,-9,-5],[-1,1,5,7],[1,1,13,1],
-          [0,0,2,-4],[-1,-1,-10,-5],[1,-1,8,-6],[0,-2,-4,-22]]
+  wide:[[-3,1,-2,9],[-2,2,-5,1],[2,-2,2,12],[-3,-1,-5,5],
+        [1,1,6,9],[-1,1,-3,-5],[3,-1,2,14],[0,0,0,-6]],
+  square:[[-2,2,-5,5],[-2,-2,-10,-9],[2,2,4,-10],[0,2,-4,10],
+          [-2,0,-6,12],[1,1,7,12],[-1,1,-7,9],[0,0,0,-10]],
+  narrow:[[-1,3,-4,9],[1,3,4,-1],[-1,-1,2,-8],[0,2,0,8],
+          [-1,1,2,9],[1,1,-2,14],[1,-1,-2,-18],[0,0,0,-13]]
 };
-const towerHeights=[78,83,91,101,98,87,111,133];
+// Roof and entry bounds, in the same units as the painted street grid.
+const towerHeights=[78,49,73,94,111,130,151,196];
 function cityLayout(w,h){
-  const tall=h>=410, dock=h-(tall?112:68);
+  const tall=h>=410,dock=h-(tall?112:68);
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
-  const [mw,mh]=plan==='wide'?[792,388]:plan==='square'?[596,420]:[420,574];
+  const [mw,mh]=plan==='wide'?[920,462]:plan==='square'?[690,504]:[476,734];
   const scale=Math.max(mw/w,mh/dock);
   const width=round(w*scale),height=round(h*scale),bottom=round(dock*scale);
-  const pitch=plan==='narrow'&&bottom>660?132:112;
-  const ox=round(width/2),oy=round(plan==='narrow'?bottom*.51+16:plan==='square'?bottom*.55:bottom*.5+52);
+  const pitch=plan==='narrow'?Math.min(118,2*round(bottom/12)):112;
+  const ox=round(width/2),oy=round(bottom*.5)+(plan==='narrow'?12:46);
   const river=plan==='wide'?3:5;
-  // Land the bridge far enough above the card for its first tower to be usable.
-  const lane=plan==='wide'?-1:plan==='square'?1:oy+2.5*pitch<bottom-22?5:3;
+  const lane=plan==='wide'?-1:plan==='square'?1:3;
   const bridgeX=ox+(river-lane)*pitch/2,bridgeY=oy+(river+lane)*pitch/4;
   return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY};
 }
@@ -31,9 +31,9 @@ function blocks(w,h){
   return citySites[plan].map(([i,j,sx,sy],n)=>{
     const px=ox+i*pitch+sx,py=oy+j*pitch/2+sy;
     const x=round(px/scale),y=round(py/scale);
-    const half=47/scale;
-    const left=Math.max(0,x-Math.max(half,36/scale+12)),right=Math.min(w,x+half);
-    const top=Math.max(0,(py-towerHeights[n])/scale),bottom=Math.min(dock,(py+16)/scale);
+    const half=(n===1?35:n===7?52:47)/scale;
+    const left=Math.max(0,x-Math.max(half,32/scale+12)),right=Math.min(w,x+half);
+    const top=Math.max(0,(py-towerHeights[n])/scale),bottom=Math.min(dock,(py+18)/scale);
     return {i,j,x,y,px,py,left,right,top,bottom};
   });
 }
@@ -64,7 +64,7 @@ function visit(n){
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -119,7 +119,7 @@ function mapMarker(n,b,state,s){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=14,w=locked||passed?24:15;
-  const x=Math.max(2,round(b.x-36/s-w/2)),y=round(b.y-(towerHeights[n]-4)/s);
+  const x=Math.max(2,round(b.x-32/s-w/2)),y=round(b.y-(towerHeights[n]-4)/s);
   if(n){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);

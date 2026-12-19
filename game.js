@@ -80,7 +80,10 @@ function makeRoom(){
   rect(0,0,width,height,ink);
   if(mode==='title')TitleScreen.skyline();
   else if(mode==='lobby')cityBackground();
-  else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
+  else if(mode==='school'||mode==='lesson'){
+    const {sx=W/2,cy}=studyLayout();
+    at(sx,cy,teaHouse);
+  }
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
     if(mode==='intro'&&storyboard!==arrivalStory)careerRoom(storyboard[slide][0],game.job);
     else if(mode==='intro')introBackdrop(slide,game.id);
@@ -178,13 +181,20 @@ function choose(id) {
   }
   else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
   else if(mode==='school'){
+    if(id.startsWith('topic'))openSchool(companies[Number(id.at(-1))]);
     if(id.startsWith('study'))startLesson(Number(id.at(-1)));
+    if(id.startsWith('term-')){
+      const [,number,index]=id.split('-');
+      startLesson(Number(number),Number(index));
+    }
     if(id==='office')enterCompany(studyJob);
     if(id==='previousJob'||id==='nextJob'){
-      const jobs=companies.filter(c=>Progress.status(save,c.id)!=='locked');
+      const jobs=companies;
       openSchool(jobs[(jobs.indexOf(studyJob)+(id==='previousJob'?-1:1)+jobs.length)%jobs.length]);
     }
   }else if(mode==='lesson'){
+    if(id==='catalogue')openSchool(studyJob);
+    if(id==='backCard')studyBack();
     if(id==='forward')studyNext();
     if(id.startsWith('key-'))studyKey(id.slice(4));
     if(id==='type')keys.focus({preventScroll:true});
@@ -208,7 +218,10 @@ function choose(id) {
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
     if(id==='retry')startLevel(game.job);
-    if(id==='review'){studyJob=companies[game.job.index];audio.stopVoice();startLesson(game.reviewLesson);}
+    if(id==='review'){
+      studyJob=companies[game.job.index];audio.stopVoice();
+      startLesson(game.reviewLesson,studyJob.lessons[game.reviewLesson].indexOf(game.question.code));
+    }
     if(id==='again'){
       if(game.phase==='hired')promotion();
       else if(game.phase==='fired')startLevel(game.job,true);
@@ -287,8 +300,11 @@ document.addEventListener('keydown',e=>{
       }
       if(/^[1-3]$/.test(key))choose('study'+(Number(key)-1));
       if(key==='ArrowLeft'||key==='ArrowRight')choose(key==='ArrowLeft'?'previousJob':'nextJob');
-    }else if(key==='Enter'||key===' '){e.preventDefault();choose('forward');}
-    else if(key.length===1){e.preventDefault();studyKey(key);}
+    }else if((key==='ArrowLeft'||key==='Backspace')&&(lesson.step==='explain'||lesson.canReview)){
+      e.preventDefault();choose('backCard');
+    }else if(key==='Enter'||key===' '||key==='ArrowRight'){
+      e.preventDefault();choose('forward');
+    }else if(key.length===1){e.preventDefault();studyKey(key);}
     return;
   }
   if(mode==='lobby'){
@@ -371,7 +387,7 @@ function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
     if(!dirty&&(mode==='title'||mode==='lobby'&&!CitySecrets.active())&&reduced.matches)return;
-    if(!dirty&&clock-prevArt<(mode==='title'?33:intro||mode==='lobby'?50:90))return;
+    if(!dirty&&clock-prevArt<(mode==='title'?33:intro||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
     ctx.drawImage(room,0,0);
@@ -446,6 +462,14 @@ function frame(now) {
     clock+=dt;
     updateTimer(now);
     if(mode==='playing'&&game.phase==='hired'&&clock-eventTime>=3800)promotion();
+    if(mode==='lesson'&&lesson.step==='check'){
+      const age=clock-studyTime;
+      if(age>=610&&age-dt<610){
+        audio.tone(784,784,.39,.091);
+        audio.tone(1175,1175,.45,.049,.07);
+      }
+      if(age>=checkDuration)studyNext();
+    }
     if(mode==='lesson'&&lesson.phase==='correct'&&clock-studyTime>1100)studyNext();
     if(mode==='intro'&&clock-slideTime>=storyboard[slide][1])showSlide(slide+1);
     const diff=game.mood-pointer;
@@ -456,6 +480,7 @@ function frame(now) {
   }
   TitleScreen.update();
   audio.cityMusic(!document.hidden&&mode==='lobby');
+  audio.studyMusic(!document.hidden&&mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
   requestAnimationFrame(frame);

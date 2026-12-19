@@ -5,7 +5,7 @@ function example(){
   const terms=Object.fromEntries(codes.map(c=>[c,{full:'Operating Expenditure',alt:['Operating Expense'],ask:'?',name:'?',calc:c==='X'?{q:'?',a:'12'}:null}]));
   return new Lesson({lessons:[codes],terms},0,()=>.3);
 }
-function explain(l){for(let i=0;i<20;i++){assert.equal(l.step,'explain');assert.equal(l.card,i%4);l.advance();}}
+function explain(l){for(let i=0;i<20;i++){assert.equal(l.step,'explain');assert.equal(l.card,i%4);l.advance();}assert.equal(l.step,'check');l.advance();}
 test('Twenty cards, mixed drills, all five masked answers before completion',()=>{
   const l=example();explain(l);
   assert.equal(l.step,'drill');
@@ -41,4 +41,33 @@ test('Even the shortest phone width fits every spelling on at most two rows',()=
       for(const r of rows)assert.ok(r.reduce((a,b)=>a+b)*cell+gap*(r.length-1)<=266,code);
     }
   }
+});
+
+test('Term picker and Back work across all 105 terms and through the check transition',()=>{
+  const {companies}=require('./content.js');
+  for(const job of companies)for(const [number,codes] of job.lessons.entries()){
+    const l=new Lesson(job,number);
+    for(const [i,c] of codes.entries()){
+      l.seek(i);assert.equal(l.code,c);assert.equal(l.card,0);
+      assert.equal(l.back(),i>0);
+      if(i){
+        assert.equal(l.code,codes[i-1]);assert.equal(l.card,3);
+        l.advance();assert.equal(l.code,c);
+      }
+      l.advance();l.advance();assert.ok(l.back());assert.equal(l.card,1);
+    }
+    for(let k=0;k<3;k++)l.advance();
+    assert.equal(l.step,'check');assert.equal(l.type('X'),undefined);
+    assert.ok(l.back());assert.equal(l.lastCard,true);
+    l.advance();l.advance();
+    assert.ok(l.back());assert.equal(l.lastCard,true);
+    l.advance();l.advance();assert.equal(l.step,'drill');
+    assert.deepEqual(new Set(l.queue.map(q=>q.code)),new Set(codes));
+    l.type(l.question.letters[0]);assert.equal(l.back(),false);
+  }
+});
+test('Preview of a locked topic ends before the check',()=>{
+  const l=example();l.preview=true;l.seek(4);
+  for(let i=0;i<10;i++)l.advance();
+  assert.ok(l.lastCard);assert.equal(l.step,'explain');assert.equal(l.type('X'),undefined);
 });

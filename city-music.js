@@ -120,8 +120,11 @@ const CityRadio=(()=>{
     }
   }
   // A filtered stereo echo only receives pitched instruments. Drum tails stay dry.
-  function create(a,out){
-    const sounds=bank(a),bus=a.createGain(),filter=a.createBiquadFilter();
+  const instruments=new WeakMap();
+  function create(a,out,score){
+    if(!instruments.has(a))instruments.set(a,bank(a));
+    const sequence=score||{arrange,step,bars,slots:16};
+    const sounds=instruments.get(a),bus=a.createGain(),filter=a.createBiquadFilter();
     filter.type='lowpass';filter.frequency.value=6700;filter.Q.value=.35;
     bus.connect(filter);filter.connect(out);
     const echo=a.createGain();
@@ -131,7 +134,7 @@ const CityRadio=(()=>{
       echo.connect(delay);delay.connect(lp);lp.connect(gain);gain.connect(panner);panner.connect(bus);gain.connect(delay);
     }
     function schedule(index,time){
-      arrange(index,(id,note,len,vol,pan,late)=>{
+      sequence.arrange(index,(id,note,len,vol,pan,late)=>{
         const {base,buffer}=sounds[id];
         const source=a.createBufferSource(),env=a.createGain(),stereo=a.createStereoPanner();
         source.buffer=buffer;source.playbackRate.value=2**((note-base)/12);stereo.pan.value=pan;
@@ -151,10 +154,11 @@ const CityRadio=(()=>{
         playing=enabled;
         bus.gain.setTargetAtTime(enabled?1:0,now,enabled?.11:.04);
         if(enabled)next=now+.036;
+        else if(score)i=0;
       }
       if(!playing)return;
       if(next<now)next=now+.01;
-      while(next<now+.165){schedule(i,next);next+=step;i=(i+1)%(bars*16);}
+      while(next<now+.165){schedule(i,next);next+=sequence.step;i=(i+1)%(sequence.bars*sequence.slots);}
     }
     return {schedule,update};
   }

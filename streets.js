@@ -312,13 +312,7 @@ const CityWorld=(()=>{
       road(x,y,p,rand);
       plots.push({x,y,i,j});
     }
-    for(let d=-2*span+1;d<2*span;d+=2){
-      for(const s of [-1,1]){
-        if(s===-1&&d>=river)continue;
-        const b=oy+(d*p-s*ox)/2;
-        lanes.push([s,b,rand(),rand()>.5?1:-1]);
-      }
-    }
+    lanes=MotorPool.routes(layout,rand);
     const {bridgeX,bridgeY}=layout;
     boatPath={bridgeX,bridgeY};
     water(rand,bridgeX);
@@ -326,19 +320,22 @@ const CityWorld=(()=>{
     const bg=ctx;
     layer=document.createElement('canvas');layer.width=width;layer.height=height;
     ctx=layer.getContext('2d');
+    const attractions=CitySecrets.places(layout);
     for(const {x,y,i,j} of plots){
       const n=points.findIndex(b=>b.i===i&&b.j===j);
       if(n>=0){
         forecourt(points[n].px,points[n].py,p,n,rand);
         streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
       }
-      const pool=plan==='wide'?i===-2&&j===0:plan==='square'?i===1&&j===3:i===0&&j===4;
-      const diner=plan==='square'?i===-1&&j===3:i===0&&j===2;
-      if(pool)park(x,y,p,rand);
-      else if(diner)arcade(x,y);
-      else if(plan==='narrow'&&i===-1&&j===-3)billboard(x,y);
-      else if(i===-2&&j===-2){
-        tower(x-35,y-12,18,29,rand,false);crane(x-31,y+3);billboard(x+1,y+14);
+      const spot=attractions.find(q=>q.i===i&&q.j===j);
+      if(spot){
+        const a=spot.x,b=spot.base;
+        if(spot.id==='pool')park(a,b,Math.min(p,106),rand);
+        else if(spot.id==='coffee')arcade(a,b);
+        else if(spot.id==='cinema'){
+          if(plan!=='narrow')crane(a-30,b-10);
+          billboard(a,b);
+        }else CitySecrets.kiosk(spot);
       }else if(j+i===river-1&&i>2&&i%2===1)port(x,y,rand);
       else neighbourhood(x,y,p,j,rand);
     }
@@ -362,19 +359,10 @@ const CityWorld=(()=>{
   function traffic(t){
     const {width,bottom}=layout;
     const colors=['#e56159','#56bcde','#ffd36f','#e8d6cb','#ee8870'];
-    const roster=['taxi','coupe','van','sedan','hatch','bus','taxi','ambulance','coupe','fire','sedan','hatch'];
-    for(const [i,[s,b,k,dir]] of lanes.entries()){
-      const onBridge=s===1&&Math.abs(b-boatPath.bridgeY+boatPath.bridgeX*.5)<2;
-      const span=width+80,quantity=Math.max(2,round(span/268));
-      const travel=k*span+t*(onBridge?.055:.034+.004*(i%5));
-      for(let j=0;j<quantity;j++){
-        const d=travel+j*span/quantity,from=d%span-40;
-        const px=dir>0?from:width-from,py=b+px*s/2+dir*2;
-        if(py< -14||py>bottom+23||(!onBridge&&py>quayLine(px)-(s===1?20:6)))continue;
-        const carIndex=(i*5+j*3+Math.floor(d/span)*7)%roster.length;
-        const kind=onBridge&&j===0?(Math.floor(d/span)%2?'ambulance':'fire'):roster[carIndex];
-        MotorPool.draw(px,py,s,dir,kind,t+639*i);
-      }
+    for(const {x,y,s,dir,kind,lane} of MotorPool.traffic(layout,lanes,t)){
+      MotorPool.draw(x,y,s,dir,kind,t+639*lane);
+    }
+    for(const [i,[s,b,k]] of lanes.entries()){
       const x=(k*width+t/130)%(width+14)-7,y=b+x*s/2-10;
       if(y<quayLine(x)-14&&y<bottom+15)person(x,y,t,colors[i%5]);
     }

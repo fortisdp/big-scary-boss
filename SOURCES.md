@@ -18,6 +18,7 @@
 - Звук клавиш записал G.M_Isaac. Использованы [Retro Keyboard Keystroke](https://freesound.org/s/860241/) и [Retro Enter Key](https://freesound.org/s/860239/) в [обрезанной версии для DOS-клавиатуры](https://github.com/BrennenJohnston/openscad-assistive-forge/blob/main/THIRD_PARTY_NOTICES.md), файлы d1.wav и d2.wav. Лицензия [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Эффекты реакций, реплик и лифта взяты из [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds). Использованы файлы question_002, confirmation_001, bong_001, glass_002, error_007, switch_001, drop_001 и tick_001 из [копии библиотеки для Godot](https://github.com/Calinou/kenney-interface-sounds). В комплекте есть [лицензия CC0](https://github.com/Calinou/kenney-interface-sounds/blob/master/addons/kenney_interface_sounds/LICENSE.txt).
 - В `title-music.js` написана оригинальная тема меню «Вас к шефу!». После вступления на шесть долей звучит петля из 32 тактов при 112,5 BPM. Web Audio синтезирует инструменты, удары и голос босса. Движения рта и усов в заставке следуют ритму трёх вымышленных слогов.
+- Для проверки у Мастера Ли написана тема «Чай остынет» в размере 6/8. В `study-music.js` задана отдельная 40-секундная партия. Она использует синтезированные инструменты из `city-music.js`.
 - Для города в `city-music.js` написана оригинальная тема «Последний трамвай». В ней 48 тактов при темпе 80 BPM. Игра синтезирует инструменты и воспроизводит партию с помощью Web Audio. Записи из других игр не использовались.
 - Семь тем для офисов написаны в `music.js`. Синтезатор в `voices.js` создаёт вымышленные слоги из звуковых импульсов, шума и резонансов. В `sound.js` эти голоса и музыка смешиваются со звуками клавиш и эффектами. Встроенные WAV хранятся в `samples.js`. Игра не обращается к сайтам за звуком.
 
@@ -26,6 +27,9 @@
 - Ритм появления названия, персонажа и кнопок в заставке вдохновлён Broforce. Логотип, анимация и звук сделаны для BIG SCARY BOSS.
 - Визуальный ориентир города — вечерняя карта из Punch Club. Для музыки ориентировались на [описание чиптюна в обзоре Punch Club](https://www.dsogaming.com/special/reviews/dsogaming-punch-club-review/) и пожелание добавить спокойный лоу-фай бит.
 - Механика секретов с повторными нажатиями вдохновлена [интерактивными досками Hearthstone](https://esports.gg/news/hearthstone/festival-of-legends-hearthstone-board-secret-interactions/). Сюжеты, персонажи и рисунки сделаны для BIG SCARY BOSS.
+- Идею летающей тарелки над пиццерией подсказала [обложка руководства SimCity 2000](https://excalet.com/technology/game_manuals/simcity_2000.pdf#page=1). У нас пришельцы заказывают пиццу прямо с крыши.
+- Музыкальная витрина вдохновлена [ракушками на Ночном рынке в Stardew Valley](https://stardewvalleywiki.com/Night_Market). Касания собирают аккорд, затем загорается вывеска и звучит мелодия.
+- Газетный киоск с бумажными журавликами вырос из идеи [интерактивной книги на игровом поле Каражана в Hearthstone](https://www.player.one/hearthstone-karazhan-easter-eggs-secrets-new-board-revealed-550375). Все рисунки, движения и звуки секретов созданы для этой игры.
 
 ## Запуск и проверка
 

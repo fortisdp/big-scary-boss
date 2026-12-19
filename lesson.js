@@ -18,11 +18,33 @@ const Lesson=(()=>{
     get length(){return this.question.letters.length;}
     get mask(){return this.step==='mock'&&!this.misses;}
     get hint(){return this.misses>=2||this.step==='mock'&&this.misses?this.question.letters[this.pos]:'';}
+    seek(index){
+      if(this.step!=='explain'||!Number.isInteger(index)||index<0||index>=this.codes.length)return;
+      this.index=index;this.card=0;
+    }
+    get lastCard(){return this.step==='explain'&&this.index===this.codes.length-1&&this.card===3;}
+    get canReview(){
+      return this.step==='check'||(this.step==='drill'&&!this.index&&!this.pos&&this.phase==='typing');
+    }
+    back(){
+      if(this.canReview){
+        this.step='explain';this.index=this.codes.length-1;this.card=3;
+        this.queue=this.phase=this.variant=undefined;this.pos=this.misses=0;
+        return true;
+      }
+      if(this.step!=='explain'||(!this.card&&!this.index))return false;
+      if(this.card)this.card--;
+      else{this.index--;this.card=3;}
+      return true;
+    }
     advance(){
-      if(this.step==='done')return;
+      if(this.step==='done'||this.lastCard&&this.preview)return;
       if(this.step==='explain'){
         this.card=(this.card+1)%4;
-        if(this.card||++this.index<5)return;
+        if(this.card||++this.index<this.codes.length)return;
+        this.step='check';this.index=0;
+        return;
+      }else if(this.step==='check'){
         this.step='drill';this.index=0;
       }else{
         if(this.phase!=='correct')return;

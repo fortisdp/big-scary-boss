@@ -1,8 +1,8 @@
 'use strict';
 // Tea house, in local coordinates relative to the master's nose.
 function teaHouse(){
-  rect(-360,-490,720,920,'#66384a');
-  for(let x=-350;x<350;x+=32){
+  rect(-360,-490,940,920,'#66384a');
+  for(let x=-350;x<580;x+=32){
     rect(x,-440,30,500,'#b56250');rect(x,-440,27,500,'#de875a');
     for(let j=0;j<6;j++)rect(x+3+j*4,-440,1,500,'#cc7353');
   }
@@ -47,10 +47,10 @@ function teaHouse(){
     poly('#458679',x+7,-9,x+26,-39,x+45,-9);poly('#204858',x+7,4,x+31,-28,x+45,-11,x+45,13);
     rect(x+11,14,25,2,'#759984');
   }
-  rect(-340,43,680,450,'#dfab66');
-  for(let i=0;i<400;i+=4)rect(-340,i+45,680,1,'#b38559');
+  rect(-340,43,920,450,'#dfab66');
+  for(let i=0;i<400;i+=4)rect(-340,i+45,920,1,'#b38559');
   for(const x of [-333,-162,0,162,333])line(x,43,2*x,403,'#5d6548',4);
-  for(const y of [45,126,242])rect(-340,y,680,4,'#5d6548');
+  for(const y of [45,126,242])rect(-340,y,920,4,'#5d6548');
   box(-173,49,346,43,6,ink);box(-169,52,338,33,4,'#ad5540');rect(-168,53,336,9,'#f5a353');
   for(const x of [-160,142])rect(x,91,17,27,'#622f36');
   at(-98,51,()=>{
@@ -78,10 +78,10 @@ function teaPot(t){
     rect(-16,-6,32,3,gold);box(-12,-21,24,6,2,ink);rect(-9,-19,18,2,gold);oval(0,-23,4,3,ink);vapor(0,-28,t);
   });
 }
-function masterLi(t,mask=false,explain=false,nod=false,bright=false){
+function masterLi(t,mask=false,explain=false,nod=false,bright=false,studying=false,arrival=2000){
   const bob=round(1.4*Math.sin(t/580)),lift=round(2*Math.cos(t/370));
   const skin='#ffb376',rose='#dd694d',snow='#fff5d5',shade='#92a6b6';
-  const sip=!mask&&!explain?Math.max(0,Math.sin(t/770))*22:0;
+  const sip=!mask&&!explain&&!studying?Math.max(0,Math.sin(t/770))*22:0;
   both(()=>{
     box(-58,10,64,53,18,ink);box(-55,13,56,46,15,'#185061');
     poly('#28847b',-50,34,-36,16,-22,16,-7,53,-49,50);
@@ -110,6 +110,26 @@ function masterLi(t,mask=false,explain=false,nod=false,bright=false){
       poly(m,1,11,-10,7,-22,17,-27,17,-22,20,-14,19,1,13);
     });
     if(mask){rect(-37,8,74,2,'#8e4539');path(ink,3,-28,-13,-9,-6,-5,-6);path(ink,3,28,-13,9,-6,5,-6);}
+    if(studying){
+      // A pair of round reading glasses unfolds in front of the eyebrows.
+      const a=between(arrival,250,610);
+      const settle=Math.sin(Math.PI*between(arrival,610,790))*3;
+      if(a>0)at(0,round((1-a)*-52+settle),()=>{
+        ctx.globalAlpha*=a;
+        path(ink,5,-33,-3,0,-6,33,-3);
+        path(gold,2,-33,-3,0,-6,33,-3);
+        both(()=>{
+          oval(-16,-3,15,14,ink);oval(-16,-3,13,12,gold);
+          oval(-16,-3,11,10,'#24304c');
+          oval(-16,-4,9,8,'#417593');
+          rect(-16,-6,3,7,ink);rect(-16,-6,2,2,paper);
+          path('#b9ffff',2,-23,-4,-19,-8,-17,-8);
+          if(arrival>610&&arrival<1130){
+            spark(-24+round((arrival-610)/34),-7,paper,4);
+          }
+        });
+      });
+    }
     oval(0,5,10,8,ink);oval(0,4,8,6,rose);oval(-1,2,7,4,'#ff9754');rect(-4,0,5,2,paper);
     poly(ink,-60,-16,-54,-24,-5,-55,5,-55,54,-24,60,-16,57,-12,32,-15,0,-18,-32,-15,-57,-12);
     poly('#ad5438',-56,-17,-4,-52,4,-52,56,-17,0,-21);
@@ -119,15 +139,18 @@ function masterLi(t,mask=false,explain=false,nod=false,bright=false){
     box(-7,-54,15,6,2,ink);rect(-4,-53,9,3,red);
   });
   both(side=>{
-    const pointer=side<0&&explain;
-    const ax=pointer?-49:-20,ay=pointer?23:side>0?48-sip:39+lift*2;
-    const ex=pointer?-55:-47;
+    const point=side>0?0:studying?1-between(arrival,20,420):explain?1:0;
+    const ax=round(-20-29*point),ay=side>0?48-sip:round(23*point+(39+lift*2)*(1-point));
+    const ex=round(-47-8*point);
     oval(-47,45,16,16,ink);oval(-47,45,13,13,'#164a5a');
     path(ink,22,ex-11,33,ax-17,ay-11);
     path('#277977',17,ex-9,36,ax-15,ay-8);
     path('#51af91',2,ex-6,38,ax-15,ay-6);
     box(ax-11,ay-4,15,17,4,ink);rect(ax-8,ay-2,10,12,gold);
-    if(pointer){box(ax-3,ay-23,10,24,4,ink);box(ax-1,ay-21,6,22,3,skin);}
+    if(point>.2){
+      const reach=round(16*point)+7;
+      box(ax-3,ay-reach,10,reach+1,4,ink);box(ax-1,ay-reach+2,6,reach-1,3,skin);
+    }
     box(ax-6,ay-8,19,19,6,ink);box(ax-4,ay-6,15,15,4,rose);
     for(let k=0;k<3;k++)box(ax-4,ay-6+k*4,12-k,3,1,skin);
   });
@@ -138,11 +161,21 @@ function masterLi(t,mask=false,explain=false,nod=false,bright=false){
 }
 
 let lesson,studyJob,studyTime=0;
-const lessonTitles=['Знакомство','Закрепление','Репетиция','Итоги'];
+const checkDuration=2130;
+const lessonTitles={explain:'Знакомство',check:'Проверка',drill:'Закрепление',mock:'Репетиция',done:'Итоги'};
 function studyLayout(){
+  if(mode==='school'){
+    const side=W>=407;
+    const width=side?Math.min(420,Math.max(293,round(W*.707))):W-14;
+    const height=side?Math.min(H-53,241):Math.min(294,Math.max(215,H-134));
+    const top=side?round((H+29-height)/2):H-height-7;
+    const cy=side?round(H*.55):round((top+32)/2);
+    const scale=side?Math.min(1.48,(W-width-13)/140):Math.min(W/195,1.75,(top-34)/125);
+    return {top,height,width,scale,cy,side,sx:side?round((W-width-7)/2):round(W/2)};
+  }
   const drill=mode==='lesson'&&['drill','mock'].includes(lesson.step);
   const base=H-(touchKeys&&drill?Math.min(175,H-347):0);
-  const height=mode==='school'?147:lesson.step==='done'?149:drill?125:132;
+  const height=lesson.step==='done'?149:drill?125:132;
   const top=base-height-7;
   const scale=Math.min(W/195,1.75,(top-36)/125);
   return {top,height,scale,cy:round((top+32)/2)};
@@ -150,10 +183,10 @@ function studyLayout(){
 let masterSprite;
 if(typeof module!=='undefined')module.exports={answerRows};
 function studyArt(t){
-  const {scale,cy}=studyLayout();
-  at(W/2,cy,()=>{
+  const {scale,cy,sx=W/2,side}=studyLayout();
+  at(sx,cy,()=>teaPot(t));
+  at(sx,cy+(side?round(54*(1-scale)):0),()=>{
     ctx.imageSmoothingEnabled=false;
-    teaPot(t);
     if(!masterSprite){
       masterSprite=document.createElement('canvas');
       masterSprite.width=166;masterSprite.height=136;
@@ -162,7 +195,18 @@ function studyArt(t){
     ctx=masterSprite.getContext('2d');ctx.clearRect(0,0,166,136);
     const teaching=mode==='lesson';
     const nod=teaching&&lesson.phase==='correct'&&(reduced.matches||clock-studyTime<420);
-    at(83,66,()=>masterLi(t,teaching&&lesson.mask,teaching&&lesson.step==='explain',nod,teaching&&lesson.streak>=12));
+    const checking=teaching&&lesson.step==='check';
+    const age=checking&&!reduced.matches?clock-studyTime:2000;
+    const tilt=checking?round(4*Math.sin(Math.PI*between(age,140,660))):0;
+    at(83,66+tilt,()=>masterLi(t,teaching&&lesson.mask,teaching&&lesson.step==='explain',nod,
+      teaching&&lesson.streak>=12||checking,checking||teaching&&lesson.step==='drill',age));
+    if(checking&&age>590&&age<1480){
+      const u=between(age,590,1480);
+      for(let k=0;k<10;k++){
+        const a=k*.63,r=49+u*27;
+        spark(83+round(r*Math.cos(a)),62+round(.75*r*Math.sin(a)),k%2?paper:gold,round(1+5*Math.sin(Math.PI*u)));
+      }
+    }
     ctx=previous;
     ctx.drawImage(masterSprite,round(-83*scale),round(-66*scale),round(166*scale),round(136*scale));
   });
@@ -205,17 +249,68 @@ function slots(g,cx,y,w,miss=false){
     });
   });
 }
+function catalogue(){
+  const {top:y,side,height:h,width:w}=studyLayout();
+  const x=side?W-w-7:round((W-w)/2),cx=x+w/2;
+  const state=Progress.status(save,studyJob.id),locked=state==='locked';
+  const complete=save.lessons[studyJob.id],pad=10,inner=w-2*pad;
+  const roomy=h>=265;
+  const tabH=roomy?30:23,rowH=round((h-(roomy?146:120))/3);
+  panel(x,y,w,h,true);
+  function cell(id,caption,alt,a,b,c,d,style){
+    const on=hover===id,active=style==='active',dim=style==='locked';
+    const fill=active?gold:on?'#566aa1':dim?'#282f4e':style==='done'?'#204c50':style==='start'?'#654550':'#343f67';
+    const text=active?ink:dim?ice:style==='done'?mint:style==='start'?gold:paper;
+    box(a,b+2,c,d-2,3,ink);box(a,b,c,d-2,3,fill);
+    rect(a+3,b,c-6,1,active?'#fff6b5':on?'#b4e0ff':'#ffffff31');
+    if(on)rect(a+3,b+d-4,c-6,2,active?paper:gold);
+    const size=!id.startsWith('topic')&&measure(caption,1.5,.5)<c-4&&d>=26?1.5:1;
+    label(caption,a+c/2,b+round((d-3-size*7)/2),text,size,'center',.5);
+    target(id,alt,a,b,c,d);
+  }
+  for(const [i,job] of companies.entries()){
+    const row=i<4?0:1,j=i<4?i:i-4,n=row?3:4;
+    const a=round(inner*j/n),c=round(inner*(j+1)/n)-a-2;
+    const status=Progress.status(save,job.id),dim=status==='locked';
+    const s=job===studyJob?'active':dim?'locked':status==='passed'?'done':'';
+    cell('topic'+i,job.topic,job.topic+' · '+job.company+(dim?' · только просмотр':''),x+pad+a+1,y+10+row*(tabH+2),c,tabH,s);
+  }
+  const head=y+18+2*tabH;
+  const title=studyJob.company;
+  const level=locked?'Обзор':complete.filter(Boolean).length+' / 3';
+  label(title,x+pad+2,head+3,gold,measure(title,1.5,.5)<inner-60?1.5:1,'left',.5);
+  label(level,x+w-pad-2,head+5,locked?'#ffa690':mint,1,'right',.5);
+  const labelW=Math.max(62,round(inner*.21));
+  const cellW=(inner-labelW)/5;
+  studyJob.lessons.forEach((codes,i)=>{
+    const v=head+(roomy?32:24)+rowH*i,done=complete[i];
+    const caption='Урок '+(i+1);
+    cell('study'+i,caption,caption+' · '+codes.join(', '),x+pad,v,labelW-3,rowH-4,locked?'locked':done?'done':'start');
+    if(done)path(mint,1,x+pad+3,v+4,x+pad+5,v+6,x+pad+9,v+2);
+    codes.forEach((code,k)=>{
+      const id='term-'+i+'-'+k,a=round(k*cellW),b=round((k+1)*cellW);
+      cell(id,code,code+' · '+caption,x+pad+labelW+a,v,b-a-2,rowH-4,locked?'locked':'');
+    });
+  });
+  if(locked){
+    centerText('Можно читать. Для проверки пройди офис '+studyJob.index+' · '+companies[studyJob.index-1].company,cx,y+h-39,inner,32,'#ffbf97',1);
+  }else if(state==='interview'||state==='passed'){
+    action('office','На собеседование',cx-85,y+h-34,170,true);
+  }else centerText('Выбери урок или отдельный термин',cx,y+h-38,inner,30,ice,1);
+}
 function studyUI(){
   const {top:y,height:h}=studyLayout(),cx=round(W/2),w=Math.min(448,W-14),x=round((W-w)/2);
   const book=mode==='school',l=lesson;
-  if(book||l.step!=='done')action('menu','Карта',7,7,58);
+  if(book)action('menu','Карта',7,7,58);
+  else if(l.step==='drill'&&l.canReview)action('backCard','Назад',7,7,58);
+  else if(l.step!=='done')action('catalogue','Уроки',7,7,58);
   soundControl(W-34,6,audio.muted);
-  const header=book?'МАСТЕР ЛИ':('УРОК '+(l.number+1)+' · '+lessonTitles[['explain','drill','mock','done'].indexOf(l.step)].toUpperCase());
+  const header=book?'МАСТЕР ЛИ':('УРОК '+(l.number+1)+' · '+lessonTitles[l.step].toUpperCase());
   const hw=Math.min(W-142,measure(header,1.5,.5)+24);
   panel(cx-round(hw/2),5,hw,26);centerText(header,cx,6,hw-12,23,gold);
-  if(y>430){
-    const saying=book?'Ученик, который исправил ошибку, уже знает больше, чем тот, кто угадал.':
-      l.step==='done'?'Знаниям тоже нужно настояться.':
+  if(book){catalogue();return;}
+  if(y>430&&l.step!=='check'){
+    const saying=l.step==='done'?'Знаниям тоже нужно настояться.':
       ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
        'Чай заваривают по листочку, а слова собирают по буквам.',
        'Не спеши. Хорошему ответу нужно время.',
@@ -224,31 +319,18 @@ function studyUI(){
     bubbleFrame(cx-126,56,252,62,true);centerText(saying,cx,61,228,47,ink);
   }
   panel(x,y,w,h,true);
-  if(book){
-    const name=studyJob.company+' · '+studyJob.role;
-    centerText(name,cx,y+5,w-78,21,gold,measure(name,1.5,.5)>w-78?1:1.5);
-    centerText('Не спеши. Буквы никуда не убегут.',cx,y+25,w-20,14,paper,1);
-    studyJob.lessons.forEach((codes,i)=>{
-      const id='study'+i,done=save.lessons[studyJob.id][i],on=hover===id;
-      const lineY=y+43+i*30;
-      box(x+10,lineY,w-20,27,4,on?'#66583f':'#394366');
-      rect(x+11,lineY+4,3,19,done?mint:gold);
-      label((done?'+ ':'')+'Урок '+(i+1),x+20,lineY+9,done?mint:gold,1,'left',.5);
-      const row=codes.join(' · ');
-      label(row,x+w-18,lineY+9,paper,1,'right',measure(row,1,.5)<w-98?.5:0);
-      target(id,'Урок '+(i+1)+' '+row,x+10,lineY,w-20,28);
+  if(l.step==='check'){
+    const age=reduced.matches?1250:clock-studyTime;
+    const pulse=1+Math.sin(Math.PI*between(age,560,1090))*.075;
+    at(cx,y+26,()=>{
+      ctx.scale(pulse,pulse);
+      label('ВРЕМЯ ПРОВЕРКИ',0,-8,gold,2,'center',1);
+      for(const s of [-1,1])spark(s*108,0,mint,round(3+30*(pulse-1)));
     });
-    const next=Progress.status(save,studyJob.id);
-    if(['interview','passed'].includes(next)){
-      if(W>=407)action('office','В офис',x+w-104,y-34,97,true);
-      else action('office','На собеседование',cx-75,y-31,150,true);
-    }
-    const available=companies.filter(c=>Progress.status(save,c.id)!=='locked');
-    if(available.length>1){
-      action('previousJob','<',x+8,y+4,25);action('nextJob','>',x+w-33,y+4,25);
-      target('previousJob','Предыдущая компания',x+8,y+4,25,25);
-      target('nextJob','Следующая компания',x+w-33,y+4,25,25);
-    }
+    centerText('Теперь твоя очередь! Вспомни все пять терминов. Время не ограничено.',cx,y+44,w-32,40,paper,1);
+    action('backCard','Назад',x+12,y+95,81);
+    action('forward','Начать',x+w-116,y+95,104,true);
+    for(let j=0;j<5;j++)box(cx-25+10*j,y+104,7,5,1,age>j*330?mint:'#46587c');
   }else if(l.step==='done'){
     centerText('УРОК ПРОЙДЕН!',cx,y+5,w-20,21,mint,2);
     l.codes.forEach((code,i)=>{
@@ -258,10 +340,11 @@ function studyUI(){
       const rows=wrap(full,w-68,1,0);
       rows.forEach((row,r)=>label(row,cx+16,lineY+8*r-(rows.length>1?4:0),paper,1,'center'));
     });
-    action('menu','На карту',cx-64,y+115,128,true);
+    action('menu','На карту',cx-120,y+115,106);
+    action('catalogue','К урокам',cx+5,y+115,115,true);
   }else if(l.step==='explain'){
     const t=l.term;
-    label('МАСТЕР ЛИ',x+13,y+10,gold,1,'left',.5);
+    label(l.preview?'ОБЗОР':'МАСТЕР ЛИ',x+13,y+10,gold,1,'left',.5);
     label('ТЕРМИН '+(l.index+1)+'/5',x+w-13,y+10,ice,1,'right',.5);
     label(l.code,cx,y+8,mint,2,'center',1);
     if(!l.card){
@@ -279,9 +362,9 @@ function studyUI(){
       label(['','ЧТО ЭТО','КАК РАБОТАЕТ','ПРИМЕР'][l.card],cx,y+30,gold,1,'center',.5);
       centerText([null,t.what,t.tracks,t.example][l.card],cx,y+41,w-30,45);
     }
-    for(let i=0;i<4;i++)box(x+15+12*i,y+104,9,6,1,i<=l.card?gold:'#545d86');
-    if(w>335)label('ПРОБЕЛ / ENTER',cx-22,y+104,ice,1,'center');
-    action('forward',l.card===3&&l.index===4?'К практике':'Дальше',x+w-120,y+96,106,true);
+    for(let i=0;i<4;i++)box(cx-22+12*i,y+104,9,6,1,i<=l.card?gold:'#545d86');
+    action('backCard','Назад',x+12,y+96,81);
+    action('forward',l.lastCard?(l.preview?'К урокам':'К проверке'):'Далее',x+w-118,y+96,106,true);
   }else{
     const q=l.question,correct=l.phase==='correct';
     label((l.index+1)+' / '+l.queue.length,x+13,y+10,ice,1,'left',.5);
@@ -305,13 +388,25 @@ function studyUI(){
 function openSchool(job){
   studyJob=job;audio.stopVoice();changeMode('school');
 }
-function startLesson(n){
-  lesson=new Lesson(studyJob,n);changeMode('lesson');audio.tone(440,660,.21,.16);
+function startLesson(n,index=0){
+  lesson=new Lesson(studyJob,n);
+  lesson.preview=Progress.status(save,studyJob.id)==='locked';
+  lesson.seek(index);changeMode('lesson');audio.tone(440,660,.21,.16);
+}
+function studyBack(){
+  if(!lesson.back()){openSchool(studyJob);return;}
+  keys.blur();audio.tone(526,392,.12,.09);makeRoom();dirty=true;announce();
 }
 function studyNext(){
-  if(lesson.step==='done'){choose('menu');return;}
-  if(lesson.step!=='explain'&&lesson.phase!=='correct')return;
+  if(lesson.lastCard&&lesson.preview){openSchool(studyJob);return;}
+  if(lesson.step==='done'){openSchool(studyJob);return;}
+  if(!['explain','check'].includes(lesson.step)&&lesson.phase!=='correct')return;
   lesson.advance();
+  if(lesson.step==='check'){
+    studyTime=clock;
+    if(reduced.matches)lesson.advance();
+    else audio.tone(290,720,.25,.09,0,'noise');
+  }
   if(lesson.step==='done'){
     audio.flourish();
   }else audio.tone(445,540,.12,.11);
@@ -329,7 +424,8 @@ function studyKey(key){
   live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
 }
 function studyAnnouncement(){
-  if(mode==='school')return 'Мастер Ли. '+studyJob.company+'. Выбери урок от 1 до 3.';
+  if(mode==='school')return 'Мастер Ли. '+studyJob.company+'. '+(Progress.status(save,studyJob.id)==='locked'?'Доступен только просмотр.':'Выбери урок или термин.');
+  if(lesson.step==='check')return 'Время проверки. Вспомни пять терминов. Время не ограничено.';
   if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ');
   const t=lesson.term;
   if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,t.example][lesson.card];

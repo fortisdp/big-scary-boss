@@ -167,6 +167,11 @@ class OfficeAudio {
     if(ready&&!this.radio)this.radio=CityRadio.create(this.ctx,this.songs);
     this.radio?.update(!!ready);
   }
+  studyMusic(active){
+    const play=active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0;
+    if(play&&!this.tea)this.tea=CityRadio.create(this.ctx,this.songs,TeaMusic);
+    this.tea?.update(!!play);
+  }
   sequence(id,chain=0,urgent=false){
     const a=this.ctx;
     if(!a||this.muted||!this.music||id<0||a.state!=='running'){

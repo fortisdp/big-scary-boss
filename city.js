@@ -21,7 +21,10 @@ function cityLayout(w,h){
   const pitch=plan==='narrow'&&bottom>660?132:112;
   const ox=round(width/2),oy=round(plan==='narrow'?bottom*.51+16:plan==='square'?bottom*.55:bottom*.5+52);
   const river=plan==='wide'?3:5;
-  return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale};
+  // Land the bridge far enough above the card for its first tower to be usable.
+  const lane=plan==='wide'?-1:plan==='square'?1:oy+2.5*pitch<bottom-22?5:3;
+  const bridgeX=ox+(river-lane)*pitch/2,bridgeY=oy+(river+lane)*pitch/4;
+  return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY};
 }
 function blocks(w,h){
   const {ox,oy,pitch,plan,scale,dock}=cityLayout(w,h);
@@ -82,27 +85,27 @@ function cityPanel(x,y,w,h,rim='#7787b3'){
   rect(x+5,y+2,w-10,1,'#ffffff36');
   rect(x+5,y+h-4,w-10,2,'#181c35');
 }
-let mapAvatar;
+let careerOpen=false;
 function mapHeader(){
   const passed=companies.filter(c=>save.interviews[c.id].passed);
   const role=passed.at(-1)?.role||'Кандидат';
   const terms=Object.values(save.lessons).flat().filter(Boolean).length*5;
   const w=174;
   cityPanel(6,6,w,40,'#679bc2');
-  if(!mapAvatar){
-    const previous=ctx;
-    mapAvatar=document.createElement('canvas');mapAvatar.width=144;mapAvatar.height=144;
-    ctx=mapAvatar.getContext('2d');rect(0,0,144,144,'#316481');
-    at(72,80,()=>employed(350));ctx=previous;
-  }
+  const mapAvatar=Career.image(Career.rank(save));
+  target('career','Карьера · '+role,8,8,36,36);
   ctx.imageSmoothingEnabled=false;
-  box(10,10,33,33,2,ink);ctx.drawImage(mapAvatar,11,11,31,31);
+  box(10,10,33,33,2,hover==='career'?gold:ink);ctx.drawImage(mapAvatar,11,11,31,31);
   label('МАРКЕТИНГ И АНАЛИТИКА',47,11,gold,1,'left',0);
   label(role,47,22,paper,measure(role,1.5,.5)<116?1.5:1,'left',.5);
   for(let i=0;i<7;i++){
     box(47+i*18,36,17,5,1,ink);rect(48+i*18,37,15,3,i<passed.length?mint:'#4b5678');
   }
   const x=W-112;
+  const menuX=W>=327?W-144:W-33,menuY=W>=327?6:36;
+  panel(menuX,menuY,26,25);
+  for(const d of [6,11,16])rect(menuX+6,menuY+d,14,2,hover==='home'?gold:paper);
+  target('home','Главное меню',menuX,menuY,26,25);
   cityPanel(x,6,71,25);
   at(x+6,12,()=>{
     poly('#4ccccb',0,0,6,2,13,0,13,11,6,13,0,11);
@@ -194,6 +197,7 @@ function vacancyCard(info,layout){
   action(locked?'prerequisite':'visit',cta,actionX,actionY,buttonW,!locked);
 }
 function cityUI(){
+  if(careerOpen){Career.card();return;}
   const layout=cityLayout(W,H);
   for(const [n,b] of blocks(W,H).entries()){
     const info=mapInfo(save,n);
@@ -201,6 +205,7 @@ function cityUI(){
     const accessible=[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
   }
+  CitySecrets.controls(layout);
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
 }

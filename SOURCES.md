@@ -17,7 +17,13 @@
 
 - Звук клавиш записал G.M_Isaac. Использованы [Retro Keyboard Keystroke](https://freesound.org/s/860241/) и [Retro Enter Key](https://freesound.org/s/860239/) в [обрезанной версии для DOS-клавиатуры](https://github.com/BrennenJohnston/openscad-assistive-forge/blob/main/THIRD_PARTY_NOTICES.md), файлы d1.wav и d2.wav. Лицензия [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Эффекты реакций, реплик и лифта взяты из [Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds). Использованы файлы question_002, confirmation_001, bong_001, glass_002, error_007, switch_001, drop_001 и tick_001 из [копии библиотеки для Godot](https://github.com/Calinou/kenney-interface-sounds). В комплекте есть [лицензия CC0](https://github.com/Calinou/kenney-interface-sounds/blob/master/addons/kenney_interface_sounds/LICENSE.txt).
+- Для города в `city-music.js` написана оригинальная тема «Последний трамвай». В ней 48 тактов при темпе 80 BPM. Игра синтезирует инструменты и воспроизводит партию с помощью Web Audio. Записи из других игр не использовались.
 - Семь тем для офисов написаны в `music.js`. Синтезатор в `voices.js` создаёт вымышленные слоги из звуковых импульсов, шума и резонансов. В `sound.js` эти голоса и музыка смешиваются со звуками клавиш и эффектами. Встроенные WAV хранятся в `samples.js`. Игра не обращается к сайтам за звуком.
+
+## Игровые ориентиры
+
+- Визуальный ориентир города — вечерняя карта из Punch Club. Для музыки ориентировались на [описание чиптюна в обзоре Punch Club](https://www.dsogaming.com/special/reviews/dsogaming-punch-club-review/) и пожелание добавить спокойный лоу-фай бит.
+- Механика секретов с повторными нажатиями вдохновлена [интерактивными досками Hearthstone](https://esports.gg/news/hearthstone/festival-of-legends-hearthstone-board-secret-interactions/). Сюжеты, персонажи и рисунки сделаны для BIG SCARY BOSS.
 
 ## Запуск и проверка
 

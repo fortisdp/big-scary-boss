@@ -1,7 +1,7 @@
 'use strict';
 
 const CityWorld=(()=>{
-  const {edge,cream,diamond,slab,halo,light,streetLamp,tree,tower,car,person}=CityPaint;
+  const {edge,cream,diamond,slab,halo,light,streetLamp,tree,tower,person}=CityPaint;
   let layer,layout,points,lamps=[],steam=[],lanes=[],boatPath;
   function road(x,y,p,rand){
     diamond(x,y,p-12,'#15192e');
@@ -312,14 +312,14 @@ const CityWorld=(()=>{
       road(x,y,p,rand);
       plots.push({x,y,i,j});
     }
-    for(let d=-2*span+1;d<river;d+=2){
+    for(let d=-2*span+1;d<2*span;d+=2){
       for(const s of [-1,1]){
+        if(s===-1&&d>=river)continue;
         const b=oy+(d*p-s*ox)/2;
         lanes.push([s,b,rand(),rand()>.5?1:-1]);
       }
     }
-    const lane=(plan==='wide'?-1:plan==='square'?3:5);
-    const bridgeX=ox+(river-lane)*p/2,bridgeY=quayLine(bridgeX);
+    const {bridgeX,bridgeY}=layout;
     boatPath={bridgeX,bridgeY};
     water(rand,bridgeX);
     bridge(bridgeX,bridgeY,true);
@@ -332,8 +332,10 @@ const CityWorld=(()=>{
         forecourt(points[n].px,points[n].py,p,n,rand);
         streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
       }
-      if((plan==='wide'&&i===-2&&j===0)||(plan!=='wide'&&i===0&&j===-4))park(x,y,p,rand);
-      else if(i===0&&j===2)arcade(x,y);
+      const pool=plan==='wide'?i===-2&&j===0:plan==='square'?i===1&&j===3:i===0&&j===4;
+      const diner=plan==='square'?i===-1&&j===3:i===0&&j===2;
+      if(pool)park(x,y,p,rand);
+      else if(diner)arcade(x,y);
       else if(plan==='narrow'&&i===-1&&j===-3)billboard(x,y);
       else if(i===-2&&j===-2){
         tower(x-35,y-12,18,29,rand,false);crane(x-31,y+3);billboard(x+1,y+14);
@@ -346,6 +348,7 @@ const CityWorld=(()=>{
     }
     if(bridgeX+150<width+35)crane(bridgeX+158,quayLine(bridgeX+158)+153);
     bridge(bridgeX,bridgeY,false);
+    CitySecrets.fixture(layout);
     const haze=ctx.createLinearGradient(0,0,0,oy*.89);
     haze.addColorStop(0,'#4c5081a8');haze.addColorStop(.66,'#6652ac2d');haze.addColorStop(1,'#283a6800');
     rect(0,0,width,oy,haze);
@@ -359,16 +362,18 @@ const CityWorld=(()=>{
   function traffic(t){
     const {width,bottom}=layout;
     const colors=['#e56159','#56bcde','#ffd36f','#e8d6cb','#ee8870'];
+    const roster=['taxi','coupe','van','sedan','hatch','bus','taxi','ambulance','coupe','fire','sedan','hatch'];
     for(const [i,[s,b,k,dir]] of lanes.entries()){
-      for(let j=0;j<3;j++){
-        const x=(k*width+(t/(23+i%5*4)+j*(width+60)/3))%(width+60)-30;
-        const px=dir>0?x:width-x;
-        const py=b+px*s/2+dir*2;
-        if(py<-12||py>bottom+60)continue;
-        const river=quayLine(px);
-        const onBridge=s===1&&Math.abs(py-boatPath.bridgeY-(px-boatPath.bridgeX)*.5)<4;
-        if(!onBridge&&py>river-(s===1?28:7))continue;
-        car(round(px),round(py),s,dir,colors[(i+j)%5],(i+j)%7===0);
+      const onBridge=s===1&&Math.abs(b-boatPath.bridgeY+boatPath.bridgeX*.5)<2;
+      const span=width+80,quantity=Math.max(2,round(span/268));
+      const travel=k*span+t*(onBridge?.055:.034+.004*(i%5));
+      for(let j=0;j<quantity;j++){
+        const d=travel+j*span/quantity,from=d%span-40;
+        const px=dir>0?from:width-from,py=b+px*s/2+dir*2;
+        if(py< -14||py>bottom+23||(!onBridge&&py>quayLine(px)-(s===1?20:6)))continue;
+        const carIndex=(i*5+j*3+Math.floor(d/span)*7)%roster.length;
+        const kind=onBridge&&j===0?(Math.floor(d/span)%2?'ambulance':'fire'):roster[carIndex];
+        MotorPool.draw(px,py,s,dir,kind,t+639*i);
       }
       const x=(k*width+t/130)%(width+14)-7,y=b+x*s/2-10;
       if(y<quayLine(x)-14&&y<bottom+15)person(x,y,t,colors[i%5]);
@@ -434,6 +439,7 @@ const CityWorld=(()=>{
     oval(x,y,13,6,'#49e6f3');oval(x,y,11,5,'#246db0');oval(x,y,8,3,'#18395b');
     at(x,y-1,()=>{ctx.scale(1.35,1.35);miniPerson(0,0,true,0);});
     if(t%1860<735)spark(x-10,y-7,'#8dfeff',2);
+    CitySecrets.draw(layout);
   }
   return {build,draw};
 })();

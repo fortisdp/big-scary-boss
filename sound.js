@@ -7,6 +7,7 @@ class OfficeAudio {
     this.ctx=null;
     this.bank={};
     this.music=true;
+    this.musicVolume=7;this.effectVolume=8;
     this.step=0;
     this.nextBeat=0;
     this.track=-1;
@@ -17,6 +18,8 @@ class OfficeAudio {
       const a=this.ctx=new AudioContext();
       const bus=this.bus=a.createGain(), limiter=a.createDynamicsCompressor();
       bus.gain.value=.54;
+      this.effects=a.createGain();this.effects.connect(bus);
+      this.songs=a.createGain();this.songs.connect(bus);this.mix();
       bus.connect(limiter);limiter.connect(a.destination);
       for(const [name,data] of Object.entries(samples)){
         const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
@@ -27,6 +30,12 @@ class OfficeAudio {
       for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;
     }
     if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
+  }
+  mix(){
+    if(!this.ctx)return;
+    const t=this.ctx.currentTime;
+    this.effects.gain.setTargetAtTime(this.effectVolume/8,t,.012);
+    this.songs.gain.setTargetAtTime(this.music?this.musicVolume/8:0,t,.025);
   }
   toggle() {
     this.muted=!this.muted;
@@ -54,7 +63,7 @@ class OfficeAudio {
     gain.gain.exponentialRampToValueAtTime(vol,t+Math.min(.009,len*.1));
     if(len>.22&&kind!=='noise')gain.gain.exponentialRampToValueAtTime(vol*.34,t+len*.41);
     gain.gain.exponentialRampToValueAtTime(.0001,t+len);
-    gain.connect(this.bus);src.start(t);src.stop(t+len+.01);
+    gain.connect(this.scoring?this.songs:this.effects);src.start(t);src.stop(t+len+.01);
   }
   clip(name,volume=.4,rate=1,delay=0) {
     const a=this.ctx,buffer=this.bank[name];
@@ -66,7 +75,7 @@ class OfficeAudio {
       filter.type='lowpass';filter.frequency.value=3800;
       source.connect(filter);filter.connect(amp);
     } else source.connect(amp);
-    amp.connect(this.bus);source.start(a.currentTime+delay);
+    amp.connect(this.effects);source.start(a.currentTime+delay);
     return true;
   }
   key(last=false) {
@@ -89,7 +98,7 @@ class OfficeAudio {
     this.stopVoice();
     const a=this.ctx,source=a.createBufferSource(),gain=a.createGain();
     const {buffer,beats}=babble(a,id,n,feeling,1+Math.floor(Math.random()*100000));
-    source.buffer=buffer;source.connect(gain);gain.connect(this.bus);
+    source.buffer=buffer;source.connect(gain);gain.connect(this.effects);
     gain.gain.value=feeling<0?.34:.265;
     const start=a.currentTime+delay;
     this.voice={source,beats,start};
@@ -153,6 +162,11 @@ class OfficeAudio {
         this.mumble(id,8,1);break;
     }
   }
+  cityMusic(active){
+    const ready=active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0;
+    if(ready&&!this.radio)this.radio=CityRadio.create(this.ctx,this.songs);
+    this.radio?.update(!!ready);
+  }
   sequence(id,chain=0,urgent=false){
     const a=this.ctx;
     if(!a||this.muted||!this.music||id<0||a.state!=='running'){
@@ -162,7 +176,9 @@ class OfficeAudio {
     if(this.track!==id){this.step=0;this.track=id;this.nextBeat=a.currentTime+.03;}
     if(this.nextBeat<a.currentTime)this.nextBeat=a.currentTime;
     while(this.nextBeat<a.currentTime+.105){
+      this.scoring=true;
       scoreStep(this,id,this.step,this.nextBeat-a.currentTime,chain,urgent);
+      this.scoring=false;
       this.nextBeat+=30/scores[id].bpm;
       this.step++;
     }

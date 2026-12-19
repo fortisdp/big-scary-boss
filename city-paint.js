@@ -107,34 +107,10 @@ const CityPaint=(()=>{
       }
     }
   }
-  function car(x,y,s,dir,c,bus=false){
-    const len=bus?25:15;
-    at(x,y,()=>{
-      // Flip the road direction while keeping the tyres below the roof.
-      ctx.scale(s,1);
-      const front=s*dir,head=front===1?len-1:0,tail=len-head-1;
-      const h=bus?10:7;
-      for(let j=0;j<len;j++){
-        const yy=Math.floor(j/2),ends=j<2||j>len-3;
-        const top=yy-h+(ends?2:0);
-        rect(j,top,1,yy-top+3,edge);
-        rect(j,top+1,1,yy-top,c);
-        rect(j,top+1,1,2,'#fff2d899');
-        if(!ends&&j%5)rect(j,top+3,1,h-5,'#233661');
-      }
-      for(const dx of [3,len-4])oval(dx,Math.floor(dx/2)+1,2,2,edge);
-      const hy=round(head/2);
-      rect(tail-1,tail/2-3,3,2,'#ff604c');
-      rect(head-1,hy-3,3,2,cream);
-      poly('#ffe6a549',head,hy-3,head+16*front,hy+front*8-6,head+14*front,hy+front*7+2,head,hy-1);
-      halo(head,hy-2,11,'#ffcc7f',.78);
-      halo(tail,tail/2-1,7,'#ff453a',.61);
-    });
-  }
   function person(x,y,t,coat){
     const step=round(t/215)%2;
     rect(x-1,y-3,1,3-step,edge);rect(x+1,y-3,1,2+step,edge);
     rect(x-1,y-6,3,4,coat);rect(x-1,y-8,3,2,'#ffbe8a');rect(x-1,y-9,3,2,edge);
   }
-  return {edge,cream,diamond,slab,ribbon,halo,light,streetLamp,windowRow,roofVent,tree,tower,car,person};
+  return {edge,cream,diamond,slab,ribbon,halo,light,streetLamp,windowRow,roofVent,tree,tower,person};
 })();

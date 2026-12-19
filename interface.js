@@ -267,7 +267,7 @@ function keypad(W,H,answerY,game,pressed,miss) {
   });
 }
 
-function action(id,caption,x,y,w,primary=false) {
+function action(id,caption,x,y,w,primary=false,accessible=caption) {
   const on=hover===id, fill=primary?(on?'#ffe991':gold):(on?'#495482':'#333b60');
   box(x,y+2,w,24,3,'#101329');
   box(x,y,w,24,3,primary?'#c36b2b':'#596994');
@@ -275,7 +275,7 @@ function action(id,caption,x,y,w,primary=false) {
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
   const s=measure(caption,1.5,.5)<w-10?1.5:1;
   label(caption,x+w/2,y+(s===1?8:6),primary?ink:paper,s,'center',.5);
-  target(id,caption,x,y,w,25);
+  target(id,accessible,x,y,w,25);
 }
 function pauseCard(W,H,game) {
   const w=Math.min(W-20,320),x=round((W-w)/2),y=round((H-209)/2)+12;
@@ -291,7 +291,7 @@ function pauseCard(W,H,game) {
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);
   action('menu','Карта',x+23+half,y+143,half);
-  action('music',audio.music?'Музыка вкл.':'Музыка выкл.',x+14,y+173,w-28);
+  action('music',audio.music&&audio.musicVolume?'Музыка вкл.':'Музыка выкл.',x+14,y+173,w-28);
 }
 function resultCard(W,y,game) {
   const w=Math.min(W-18,404),x=round((W-w)/2),mid=round(W/2);

@@ -32,6 +32,7 @@ function target(id,caption,x,y,w,h) {
   if(!controls.has(id)){
     const el=document.createElement('button');
     el.type='button';
+    if(id.startsWith('place'))el.className='city-target';
     el.addEventListener('click',event=>{
       if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.at(-1))){
         tapped=selection=Number(id.at(-1));dirty=true;return;
@@ -42,6 +43,7 @@ function target(id,caption,x,y,w,h) {
       if(id.startsWith('place')){
         if(hover!==id)portraitTime=clock;
         selection=Number(id.at(-1));
+        if(mode==='lobby')live.textContent=el.getAttribute('aria-label');
       }
       hover=id;
       dirty=true;
@@ -63,9 +65,14 @@ function target(id,caption,x,y,w,h) {
 
 function storyTop(){return round((H-270)*.53);}
 function makeRoom(){
+  // The city uses a denser pixel grid than the close-up interview scenes.
+  const {width,height}=mode==='lobby'?cityLayout(W,H):{width:W,height:H};
+  if(room.width!==width||room.height!==height){
+    room.width=scene.width=width;room.height=scene.height=height;
+  }
   ctx=room.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);
-  rect(0,0,W,H,ink);
+  rect(0,0,width,height,ink);
   if(mode==='lobby')cityBackground();
   else if(mode==='school'||mode==='lesson')at(W/2,studyLayout().cy,teaHouse);
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
@@ -90,13 +97,13 @@ function resize(){
     topY=80+round((H-480)*.39);
     answerY=topY+192+round((H-480)*.13);
   }
-  scene.width=room.width=W;scene.height=room.height=H;ui.width=W*2;ui.height=H*2;
+  ui.width=W*2;ui.height=H*2;
   makeRoom();dirty=true;
 }
 function announce(){
   keys.lang='en';
   if(mode==='school'||mode==='lesson')live.textContent=studyAnnouncement();
-  else if(mode==='lobby')live.textContent='Карта города. Выберите чайную или компанию от 1 до 7.';
+  else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Выберите чайную или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(game.phase==='fired'||game.phase==='hired')
@@ -164,6 +171,12 @@ function choose(id) {
     if(id==='forward')studyNext();
     if(id.startsWith('key-'))studyKey(id.slice(4));
     if(id==='type')keys.focus({preventScroll:true});
+  }else if(mode==='lobby'&&id==='prerequisite'){
+    if(districtStatus(save,selection)==='locked'){
+      selection--;
+      tapped=selection;portraitTime=clock;
+      live.textContent=controls.get('place'+selection).getAttribute('aria-label');
+    }
   }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
     visit(id==='visit'?selection:Number(id.at(-1)));
   }else if(mode==='intro'){
@@ -235,7 +248,8 @@ function react(result){
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   const key=e.key;
-  if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter'))return;
+  if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter')&&
+     !(mode==='lobby'&&e.target.classList.contains('city-target')))return;
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='school'||mode==='lesson'){
     if(key==='Escape')choose('menu');
@@ -256,7 +270,7 @@ document.addEventListener('keydown',e=>{
       controls.get('place'+key)?.focus({preventScroll:true});
       choose('place'+key);
     }
-    if(key==='Enter'||key===' ')choose('place'+selection);
+    if(key==='Enter'||key===' '){e.preventDefault();choose('place'+selection);}
     if(key.startsWith('Arrow')){
       e.preventDefault();
       const jump=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
@@ -320,9 +334,10 @@ function finishUI(){
 function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&clock-prevArt<(intro||hover.startsWith('place')?40:90))return;
+    if(!dirty&&mode==='lobby'&&reduced.matches)return;
+    if(!dirty&&clock-prevArt<(intro||mode==='lobby'?50:90))return;
     prevArt=clock;used.clear();
-    ctx=scene.getContext('2d');ctx.clearRect(0,0,W,H);
+    ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
     ctx.drawImage(room,0,0);
     const study=mode==='school'||mode==='lesson';
     if(mode==='lobby')cityArt(reduced.matches?0:clock);

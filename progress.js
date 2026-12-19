@@ -2,13 +2,19 @@
 const Progress=(()=>{
   const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
   const key='big-scary-boss-v2';
+  // Every completed lesson proves one of the three parts of a skill.
+  function skill(save,id){
+    const lessons=save.lessons[id];
+    return {level:lessons.filter(Boolean).length,required:lessons.length};
+  }
   function status(save,id){
     const n=ids.indexOf(id);
     if(n<0)return 'locked';
     if(save.interviews[id].passed)return 'passed';
     // A migrated later pass also opens the skipped districts.
     if(n&&!ids.slice(n-1).some(k=>save.interviews[k].passed))return 'locked';
-    return save.lessons[id].every(Boolean)?'interview':'lessons';
+    const {level,required}=skill(save,id);
+    return level===required?'interview':'lessons';
   }
   function restore(data){
     const save={lessons:{},interviews:{},current:ids[0]};
@@ -47,6 +53,6 @@ const Progress=(()=>{
     row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
     save.current=restore(save).current;write(save,storage);
   }
-  return {ids,status,migrate,read,recordWin,recordLesson};
+  return {ids,skill,status,migrate,read,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

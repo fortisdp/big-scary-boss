@@ -4,8 +4,59 @@
 const TitleScreen=(()=>{
   const settingsKey='big-scary-boss-settings',startedKey='big-scary-boss-started';
   const options=['begin','settings','about'];
-  let menu='main',focusIndex=0,opened=1000,stars=[],windows=[];
+  let menu='main',focusIndex=0,opened=0,stars=[],windows=[];
   let started=false;
+  // Only the cold start is staged. Back from the city or a submenu goes
+  // straight to live controls. A blocked Web Audio context gets a tap prompt.
+  let phase='checking',age=0,peek=false,score=null;
+  function startScore(withSting){
+    score?.stop();score=null;
+    if(!audio.ctx||audio.muted)return;
+    score=OpeningScore.create(audio.ctx,audio.songs,audio.effects);
+    score.start(withSting);
+  }
+  function playIntro(fromPeek=false){
+    peek=fromPeek;opened=clock;age=0;phase='opening';hover='';dirty=true;
+    live.textContent='BIG SCARY BOSS. Заставка. Нажмите, чтобы пропустить.';
+    startScore(true);
+  }
+  function showMenu(skip=false){
+    if(skip)startScore(false);
+    phase='ready';age=OpeningScore.leadIn;dirty=true;hover='';
+    announce();
+  }
+  function update(){
+    if(mode!=='title'||document.hidden)return;
+    const running=audio.ctx?.state==='running';
+    if(phase==='checking'){
+      if(reduced.matches)showMenu(true);
+      else if(running||!audio.ctx||audio.muted)playIntro();
+      else if(clock-opened>135){
+        phase='waiting';dirty=true;
+        live.textContent='BIG SCARY BOSS. Нажмите на экран или Enter для старта.';
+      }
+    }else if(phase==='waiting'){
+      if(reduced.matches)showMenu(true);
+      else if(running||audio.muted)playIntro(true);
+    }
+    if(phase==='opening'){
+      // Keep the syllables on the sample clock even when rendering slows down.
+      age=score&&running?score.elapsed:(clock-opened)/1000;
+      if(reduced.matches)showMenu(true);
+      else if(age>=OpeningScore.leadIn)showMenu();
+    }
+    if(phase==='ready'&&!score&&running&&!audio.muted)startScore(false);
+    score?.update();
+  }
+  function boot(){
+    opened=clock;
+    if(!audio.muted&&(audio.effectVolume||audio.music&&audio.musicVolume))audio.start(false);
+    update();
+  }
+  function advance(){
+    if(phase==='opening')showMenu(true);
+    else if(phase!=='ready')playIntro(true);
+  }
   function restore(){
     try{
       started=localStorage.getItem(startedKey)==='1';
@@ -99,9 +150,16 @@ const TitleScreen=(()=>{
     ctx=scene;ctx.imageSmoothingEnabled=false;
     ctx.drawImage(art,round(x-100*size),round(y-136*size),round(200*size),round(156*size));
   }
-  function titan(t,rise){
+  function titan(t){
     const {rail,size,x,stack}=layout();
-    const lift=round((1-rise)*145);
+    const ready=phase==='ready',waiting=phase==='waiting';
+    const open=OpeningScore.jaw(age);
+    const rise=between(age,1.05,1.34);
+    const snap=pulse(age,1.20,1.34,1.34,1.47);
+    const breath=pulse(age,1.15,1.31,1.32,1.41);
+    const snarl=pulse(age,1.34,1.48,2.22,2.43);
+    const duck=waiting?1:peek?1-between(age,.57,.86):0;
+    const lift=round((1-rise)*(144-duck*78)-snap*5+snarl*2);
     ctx.save();ctx.beginPath();ctx.rect(0,0,W,rail+3);ctx.clip();
     sharp(x,rail,size,()=>{
       at(0,-69+lift,()=>{
@@ -112,16 +170,25 @@ const TitleScreen=(()=>{
           poly('#313862',-77,49,-68,36,-54,41,-38,68,-85,68);
           path('#626fa6',3,-79,50,-70,40,-61,40);
         });
-        at(0,bob,()=>{
-          bossHead(0,-1,t%3910<105,false,false,false,t);
+        const tilt=round(-3*snarl+open*1.65*Math.sin(age*73));
+        const nod=round(bob-2*breath+snarl*3-3*open+open*Math.cos(age*64));
+        at(tilt,nod,()=>{
+          faceBase(true);
+          eyes(false,-1,breath>.76||(!snarl&&t%3910<105),snarl>.15,false);
+          mouth(false,-1,open>.06,open);
           const shine=(t%5200-3350)/6;
-          if(shine>-35&&shine< -11)both(()=>poly('#ffffffce',shine,-10,shine+3,-10,shine+8,2,shine+5,2));
-          at(40,-42+round(2*Math.sin(t/235)),()=>{
+          if(ready&&shine>-35&&shine< -11)both(()=>poly('#ffffffce',shine,-10,shine+3,-10,shine+8,2,shine+5,2));
+          at(40+open*3,-42+round(2*Math.sin(t/235)-open*3),()=>{
             for(let i=0;i<4;i++){
               ctx.rotate(Math.PI/2);
               path(ink,5,0,-10,1,-5,5,-1,9,0);
               path('#ff5044',2,1,-9,2,-4,6,0,10,1);
             }
+          });
+          if(open>.35)both(()=>{
+            const d=round(3*open);
+            poly('#fff4ba',-58,-8,-68-d,-16,-66-d,-10);
+            poly('#fff4ba',-59,-3,-75-d,-3,-73-d,1);
           });
         });
       });
@@ -140,8 +207,14 @@ const TitleScreen=(()=>{
     }
     sharp(x,rail,size,()=>{
       both(side=>{
-        at(-58,round(lift*.14),()=>{
-          if(rise<.45)return;
+        const hit=side===-1?.930:1.038;
+        const grip=waiting||peek?1:between(age,hit-.10,hit);
+        if(grip===0)return;
+        const slap=pulse(age,hit-.02,hit+.04,hit+.04,hit+.15);
+        at(-58+round(1.5*snarl),round((1-grip)*9+2*slap-2*open),()=>{
+          ctx.save();
+          // The fingers curl over the far edge before the knuckles settle.
+          ctx.beginPath();ctx.rect(-24,-16,48,round(32*grip));ctx.clip();
           box(-21,-13,42,18,8,ink);box(-18,-11,37,12,6,'#e06b4b');
           for(let i=0;i<4;i++){
             const tap=i===3&&side===1?round(pulse(t%3600,500,620,665,745)*4):0;
@@ -149,6 +222,11 @@ const TitleScreen=(()=>{
             box(a,b-2,13,20,5,ink);box(a+2,b,9,16,3,'#d85842');
             box(a+2,b,9,13,3,'#ffa46b');box(a+4,b+2,6,4,2,'#ffda90');
             rect(a+4,b+9,5,1,'#ec8156');
+          }
+          ctx.restore();
+          if(slap>.2){
+            poly('#fff8bf',-22,0,-28,-9,-26,-11);
+            poly('#fff8bf',-24,2,-32,-2,-33,1);
           }
         });
       });
@@ -164,7 +242,7 @@ const TitleScreen=(()=>{
     }
   }
   function draw(t){
-    const age=reduced.matches?2350:t-opened,{rail,x,size}=layout();
+    const {rail,x,size}=layout();
     for(const [u,v,d] of stars){
       if(Math.hypot(u-x,v-(rail-size*65))<size*90)continue;
       const glow=Math.sin(d+t/590);
@@ -175,14 +253,14 @@ const TitleScreen=(()=>{
     const px=W-((t/100+50)%(W+35));
     line(px,round(rail*.16),px+23,round(rail*.16)-5,'#fcaabb7a');
     rect(px,rail*.16,3,1,paper);
-    titan(t,between(age,40,620));
+    titan(t);
   }
   const letters={
     B:[126,127,99,126,99,127,126],I:[63,63,12,12,12,63,63],G:[62,127,96,111,99,127,62],
     S:[63,127,96,62,3,127,126],C:[63,127,96,96,96,127,63],A:[62,127,99,99,127,99,99],
     R:[126,127,99,126,124,110,103],Y:[99,99,119,62,28,28,28],O:[62,127,99,99,99,127,62]
   };
-  function lettering(text,x,y,width,age,large){
+  function lettering(text,x,y,width,large){
     const spacing=large?1:1.65;
     const units=large?31:65+7*(spacing-1),s=width/units;
     const cells=[];
@@ -190,8 +268,9 @@ const TitleScreen=(()=>{
     for(const [i,ch] of [...text].entries()){
       if(ch===' '){u+=4;continue;}
       const n=ch==='I'?6:7;
-      const dt=age-i*(large?48:28);
-      const drop=-H*(1-between(dt,0,360))+4*pulse(dt,310,360,360,444);
+      const hit=OpeningScore.logo[large?2:i<3?0:1],dt=age-hit;
+      const fall=peek?-10*pulse(dt,-.145,-.084,-.084,0):-H*(1-between(dt,-.142,0));
+      const drop=phase==='waiting'?0:fall+4*pulse(dt,-.037,0,0,.105);
       const left=x-width/2+u*s,top=y+drop;
       letters[ch].forEach((mask,k)=>{
         for(let j=0;j<n;j++)if(mask&(1<<(n-1-j))){
@@ -226,30 +305,114 @@ const TitleScreen=(()=>{
     }
     const fontSize=primary&&measure(caption,2,.5)<w-13?2:1.5;
     label(caption,x+w/2,y+(primary?fontSize===2?6:8:5),primary?ink:on?gold:paper,fontSize,'center',.5);
-    target(id,caption,x,y,w,h+2);
+    if(age>=OpeningScore.buttons[options.indexOf(id)])target(id,caption,x,y,w,h+2);
+  }
+  // Original comic lettering on a small, hard-edged speech balloon.
+  const balloon=document.createElement('canvas');
+  balloon.width=230;balloon.height=118;
+  function grawlix(mid,cy,w,stack,rail,size){
+    const p=between(age,1.36,1.485)*(1-between(age,2.29,2.46));
+    if(!p)return;
+    const level=OpeningScore.jaw(age);
+    const display=ctx;
+    ctx=balloon.getContext('2d');ctx.clearRect(0,0,230,118);
+    at(97,71,()=>{
+      for(const [d,c] of [[4,'#301e3d'],[0,ink],[3,'#ef9967'],[0,paper]]){
+        const inner=c===paper||c==='#ef9967';
+        const r=inner?0:3;
+        at(0,d,()=>{
+          const tail=stack?
+            (inner?[27,-20,9,-53,54,-20]:[23,-20,4,-60,60,-20]):
+            (inner?[63,-22,113,-36,69,-3]:[61,-25,122,-42,72,0]);
+          poly(c,...tail);
+          box(-77-r,-28-r,155+2*r,56+2*r,13+r,c);
+        });
+      }
+      // Bolt, hash, at sign, percent and exclamation.
+      const marks=[
+        ()=>poly('#f66731',-8,-14,8,-14,0,-3,10,-3,-7,17,-3,4,-13,4),
+        ()=>{
+          for(const d of [-4,4]){
+            line(d+1,-12,d-3,9,ink,4);rect(-12,d-2,24,4,ink);
+          }
+        },
+        ()=>{
+          oval(0,0,14,14,ink);oval(0,0,10,10,paper);
+          rect(5,5,12,9,paper);oval(0,0,7,7,ink);oval(0,0,3,3,paper);
+          path(ink,4,4,-7,4,4,8,5,11,3,11,-2);
+        },
+        ()=>{
+          line(-10,9,6,-12,ink,4);
+          for(const s of [-1,1]){oval(7*s,7*s,5,5,ink);oval(7*s,7*s,2,2,paper);}
+        },
+        ()=>{poly('#e44439',-5,-15,6,-15,3,4,-3,4);box(-4,7,9,8,2,'#e44439');}
+      ];
+      const times=[1.38,1.48,1.59,1.70,1.77];
+      marks.forEach((draw,i)=>{
+        if(age>=times[i])at(-57+29*i,round((1-between(age,times[i],times[i]+.075))*-5),draw);
+      });
+    });
+    ctx=display;ctx.imageSmoothingEnabled=false;
+    const zoom=Math.min(w/179,stack?(cy-rail+size*15)/64:Infinity)*(.76+.24*p+.035*level);
+    const dx=mid+round(Math.sin(age*48)*level),dy=cy-round(2*level);
+    ctx.globalAlpha=p;
+    ctx.drawImage(balloon,round(dx-97*zoom),round(dy-71*zoom),round(230*zoom),round(118*zoom));
+    ctx.globalAlpha=1;
   }
   function home(t){
-    const {stack,mid,w,buttons,lw,gap}=layout(),age=reduced.matches?2400:t-opened;
+    const {stack,mid,w,buttons,lw,gap,rail,x:bossX,size}=layout();
+    const ready=phase==='ready',waiting=phase==='waiting';
+    if(phase==='checking')return;
     const titleH=round(lw*(7/65+7/31))+10;
     const y=round(stack?Math.max(27,H*.065):(buttons-titleH)*.45);
     const y2=y+round(lw*7/65)+9;
-    lettering('BIG SCARY',mid,y,lw,age,false);
-    lettering('BOSS',mid,y2,lw,age-249,true);
-    if(age>850){
+    lettering('BIG SCARY',mid,y,lw,false);
+    lettering('BOSS',mid,y2,lw,true);
+    if(!ready&&!waiting){
+      for(const [i,hit] of OpeningScore.logo.entries()){
+        const flash=pulse(age,hit-.02,hit+.03,hit+.03,hit+.18);
+        if(!flash)continue;
+        spark(mid+lw*[-.46,.46,.37][i],(i===2?y2:y)-2,paper,round(flash*5));
+      }
+    }
+    if(ready||waiting){
       for(const [i,[u,v]] of [[-.48,.08],[.47,.51],[-.22,.82],[.27,.14]].entries()){
         const f=Math.sin(t/370+i*1.6);
         if(f>.35)spark(mid+u*lw,y+v*titleH,'#ffffdd',round(2+f*3));
       }
     }
+    if(!ready){
+      const cy=buttons+gap;
+      if(waiting){
+        const s=measure('Нажми для старта',1.5,.5)<w-22?1.5:1;
+        box(mid-w/2-2,cy-18,w+4,39,6,ink);
+        box(mid-w/2,cy-16,w,35,4,'#a34539');
+        box(mid-w/2,cy-16,w,31,4,gold);
+        rect(mid-w/2+5,cy-15,w-10,2,'#fff2a8');
+        label('Нажми для старта',mid+5,cy-(s===1?4:6),ink,s,'center',.5);
+        const a=round(mid-measure('Нажми для старта',s,.5)/2-8+Math.sin(t/170));
+        poly(ink,a-2,cy-6,a+5,cy,a-2,cy+6);
+      }else grawlix(mid,cy+(stack?9:0),w,stack,rail,size);
+      const bottom=age>=OpeningScore.buttons[0]?buttons-3:H;
+      target('opening',waiting?'Нажми для старта':'Пропустить заставку',0,34,W,bottom-34);
+      if(waiting)return;
+    }
     const captions=[continuing()?'Продолжить':'Начать игру','Настройки','Об игре'];
     const index=options.includes(hover)?options.indexOf(hover):focusIndex;
     options.forEach((id,i)=>{
       const x=mid-w/2,y=buttons+i*gap+(i?3:0);
-      const p=between(age,470+i*65,765+i*65);
-      ctx.save();ctx.globalAlpha=p;ctx.translate(round((p-1)*42),0);
+      const dt=age-OpeningScore.buttons[i];
+      if(dt<-.131)return;
+      const p=between(dt,-.13,0);
+      ctx.save();ctx.globalAlpha=p;
+      ctx.translate(round((p-1)*(stack?0:44)+3*pulse(dt,-.04,0,0,.09)),round((1-p)*(stack?12:0)));
       button(id,captions[i],x,y,w,index===i);
       ctx.restore();
     });
+    if(!ready)return;
+    if(!reduced.matches){
+      target('replayOpening','Повторить заставку',bossX-54*size,rail-127*size,108*size,96*size);
+    }
     if(H>405&&stack){
       const c=continuing()?('Изучено терминов  '+Object.values(save.lessons).flat().filter(Boolean).length+' / 105'):'Маркетинг и аналитика';
       label(c,mid,buttons+gap*3+2,ice,1,'center',.5);
@@ -295,10 +458,13 @@ const TitleScreen=(()=>{
     }else screen();
   }
   function enter(){
-    menu='main';opened=clock;focusIndex=0;changeMode('title');
+    menu='main';focusIndex=0;changeMode('title');showMenu(true);
   }
   function chooseItem(id){
+    if(id==='opening'){advance();return;}
+    if(id==='replayOpening'){playIntro();return;}
     if(id==='begin'){
+      score?.stop();score=null;
       const resume=continuing();
       if(!started){
         started=true;try{localStorage.setItem(startedKey,'1');}catch{}
@@ -308,7 +474,8 @@ const TitleScreen=(()=>{
       changeMode('lobby');return;
     }
     if(id==='settings'||id==='about'||id==='backTitle'){
-      menu=id==='backTitle'?'main':id;hover='';opened=clock-2500;announce();
+      if(phase==='opening')showMenu(true);
+      menu=id==='backTitle'?'main':id;hover='';announce();
     }else if(id==='master'){audio.toggle();}
     else if(id==='calm'){reduced.manual=!reduced.matches;}
     else for(const k of ['musicVolume','effectVolume'])if(id.startsWith(k)){
@@ -319,6 +486,13 @@ const TitleScreen=(()=>{
     audio.mix();persist();audio.tone(590,716,.13,.14,0,'triangle');
   }
   function keypress(key){
+    if(phase!=='ready'){
+      if(key==='Escape'||key.startsWith('Arrow')){
+        audio.start();showMenu(true);return true;
+      }
+      if(key==='Enter'||key===' '){choose('opening');return true;}
+      return false;
+    }
     if(key==='Escape'&&menu!=='main'){choose('backTitle');return true;}
     if(menu!=='main'){
       if(key.startsWith('Arrow')){
@@ -340,5 +514,6 @@ const TitleScreen=(()=>{
     if(key==='Enter'||key===' '){choose(options.includes(hover)?hover:options[focusIndex]);return true;}
     return false;
   }
-  return {restore,persist,skyline,draw,ui,enter,chooseItem,keypress,continuing,get menu(){return menu;}};
+  return {restore,persist,boot,update,skyline,draw,ui,enter,chooseItem,keypress,continuing,
+    get menu(){return menu;},get phase(){return phase;},get age(){return age;}};
 })();

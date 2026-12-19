@@ -12,7 +12,7 @@ class OfficeAudio {
     this.nextBeat=0;
     this.track=-1;
   }
-  start() {
+  start(resume=true) {
     if(this.muted || !window.AudioContext) return;
     if(!this.ctx) {
       const a=this.ctx=new AudioContext();
@@ -29,7 +29,7 @@ class OfficeAudio {
       const noiseData=this.noise.getChannelData(0);
       for(let i=0;i<noiseData.length;i++)noiseData[i]=Math.random()*2-1;
     }
-    if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
+    if(resume&&this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
   }
   mix(){
     if(!this.ctx)return;

@@ -165,7 +165,10 @@ function pause(){
 }
 function choose(id) {
   audio.start();
-  if(id==='sound'){audio.toggle();TitleScreen.persist();}
+  if(id==='sound'){
+    audio.toggle();TitleScreen.persist();
+    if(mode==='title'&&TitleScreen.phase==='opening'&&!audio.muted)TitleScreen.chooseItem('replayOpening');
+  }
   else if(mode==='title')TitleScreen.chooseItem(id);
   else if(mode==='lobby'&&id.startsWith('secret-'))CitySecrets.activate(id);
   else if(mode==='lobby'&&id==='home')TitleScreen.enter();
@@ -451,10 +454,11 @@ function frame(now) {
       nextQuestion();
     }
   }
-  audio.cityMusic(!document.hidden&&(mode==='lobby'||mode==='title'&&TitleScreen.menu==='settings'));
+  TitleScreen.update();
+  audio.cityMusic(!document.hidden&&mode==='lobby');
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
   requestAnimationFrame(frame);
 }
-resize();announce();draw();
+resize();announce();TitleScreen.boot();draw();
 requestAnimationFrame(frame);

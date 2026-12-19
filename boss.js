@@ -154,7 +154,7 @@ function eyes(cat,mood,blink,shock,cheer) {
     }
   });
 }
-function mouth(cat,mood,open) {
+function mouth(cat,mood,open,bark=0) {
   const happy=mood>0;
   if(happy){
     const low=open?33:28;
@@ -163,6 +163,14 @@ function mouth(cat,mood,open) {
     poly(paper,-18,16,-8,18,9,18,18,16,13,21,6,22,-8,22,-14,20);
     if(open){box(-8,26,17,5,2,'#ff6061');rect(-5,27,7,1,'#ffb070');}
     if(cat)both(()=>poly(paper,-16,17,-10,19,-12,24));
+  } else if(bark>.06) {
+    const w=round(10+10*bark),h=round(11+14*bark);
+    box(-w,13,w*2+1,h,round(h*.4),ink);
+    box(-w+3,16,w*2-5,h-6,round(h*.27),'#681632');
+    box(-w+6,13+h-10,w*2-11,7,3,'#ff585c');
+    rect(-w+9,13+h-9,w-7,2,'#ffab80');
+    box(-w+5,15,w*2-9,6,2,'#fff6cf');
+    rect(3,16,1,3,'#de9c82');
   } else if(open) {
     const v=cat?-4:0;
     box(-16,14+v,33,19,8,ink);
@@ -184,7 +192,7 @@ function mouth(cat,mood,open) {
     poly('#fb8171',-6,6,-4,5,6,5,1,10,-1,10);
     rect(-4,5,4,2,'#ffbc99');
   } else {
-    at(0,happy?-3:open?-1:0,()=>both(()=>{
+    at(0,happy?-3:open?-1-round(bark*3):0,()=>both(()=>{
       poly(ink,0,7,-12,5,-19,8,-27,15,-32,13,-29,20,-23,22,-11,21,0,15);
       poly('#5a2d37',0,10,-12,7,-19,10,-25,16,-29,17,-25,20,-13,19,-4,16);
       poly('#8d4437',-8,10,-16,10,-24,17,-16,14,-9,14);

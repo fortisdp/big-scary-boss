@@ -86,7 +86,11 @@ const CityWorld=(()=>{
       for(let j=0;j<3;j++)rect(a-3,b-42+j*10,6,4,'#e7ac89');
       steam.push([a,b-47,rand()*2400]);
     }
-    streetLamp(x-23,y+18);
+    tree(x-45,y+4,8);tree(x-57,y-3,6);
+    for(const s of [-1,1]){
+      for(let j=0;j<3;j++)slab(x+s*(25+j*10),y-s*(14-j*5),8,6,['#c07f69','#a95350','#704863']);
+      streetLamp(x+s*23,y+18);
+    }
   }
   function billboard(x,y){
     // The local cinema advertises the game above a row of late-night shops.
@@ -149,6 +153,10 @@ const CityWorld=(()=>{
       const a=x+sign*55,b=y-14;
       tree(a,b,8,n===0);tree(a+sign*13,b+5,7,n===0);
     }
+    if(n===0)for(const s of [-1,1]){
+      tree(x+s*51,y+5,8,true);
+      light(x+s*26,y+18,'#ffd180',10);
+    }
     if(n===4||n===7||n===6){
       const a=x+sign*53,b=y-11;
       tower(a,b,13,n===7?36:22,rand,false);
@@ -176,7 +184,8 @@ const CityWorld=(()=>{
   function forecourt(x,y,p,n,rand){
     const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab'][n];
     if(n===0){
-      diamond(x,y,p-24,'#225456');diamond(x,y,p-31,'#193955');
+      diamond(x,y,p-24,'#34635d');diamond(x,y,p-31,'#193955');
+      diamond(x,y,65,'#dac086');diamond(x,y,63,'#524463');
     }
     diamond(x,y,60,edge);diamond(x,y-1,59,c);diamond(x,y-1,56,'#49577a');
     for(const s of [-1,1]){
@@ -226,26 +235,42 @@ const CityWorld=(()=>{
       streetLamp(x-28,y+29,false);
       light(x+13,y-24,'#ff7649');
     }
-    for(let d=203;bridgeX+d<width+12;d+=13){
-      for(const side of [-1,1]){
-        const x=bridgeX+d,y=quayLine(x)+d+side*21;
-        if(y>bottom+26)continue;
-        if((d-203)%65===0)streetLamp(x,y,side===1);
-        else if(d>248||side===1)tree(x,y,5+round(rand()*4));
+    // A second street lattice starts on the far side of the quay. The bridge
+    // continues between the first two columns, never through a building.
+    const lots=[];
+    const span=Math.ceil((width+bottom*2)/112)+2;
+    for(let row=0;row<span;row++){
+      const u=213+112*row;
+      for(let col=-span;col<=span;col++){
+        const v=56+112*col,x=bridgeX+u-v,y=quayLine(x)+u;
+        if(x< -100||x>width+100||y< -60||y>bottom+104)continue;
+        road(x,y,112,rand);
+        lots.push({x,y,row,col});
       }
     }
-    for(let x=bridgeX+15;x<width+24;x+=79){
-      const y=quayLine(x)+204;
-      if(y>bottom+58||Math.abs(x-bridgeX-204)<48)continue;
-      slab(x,y,33,23,['#796585','#76475e','#453450']);
-      CityPaint.ribbon(x,y-22,33,'#fb9075',2);
-      CityPaint.windowRow(x,y-17,33,6,5,['#febf77','#84617a','#342c56'],rand,true);
-      for(const side of [-1,1])for(let d=7;d<24;d++){
-        rect(x+side*d,y+6-d/2,1,10,edge);
-        rect(x+side*d,y+7-d/2,1,6,'#58607c');
+    lots.sort((a,b)=>a.y-b.y);
+    for(const {x,y,row,col} of lots){
+      const a=(col+2*row+1000)%8;
+      const kind=row===0?['market','row','garden','depot','row','depot','court','orchard'][a]:
+        ['court','depot','towers','glass','towers','row','depot','towers'][a];
+      if(kind==='towers')neighbourhood(x,y,112,0,rand);
+      else Districts.draw(kind,x,y,lamps);
+    }
+    // A lit pedestrian promenade and moorings continue past the freight depot.
+    for(let x=bridgeX-111;x> -48;x-=53){
+      const y=quayLine(x);
+      if(y>bottom-88)continue;
+      streetLamp(x,y+132,true);tree(x-14,y+140,8);tree(x+12,y+126,7,true);
+      if((bridgeX-x-111)%159!==0)continue;
+      for(let i=0;i<28;i++)rect(x-i,y+108-i*.5,7,3,i%4?'#976364':'#664754');
+      for(const s of [-1,1]){
+        const a=x-11+s*13,b=y+98-7*s;
+        poly(edge,a-13,b-6,a-3,b-6,a+13,b+3,a+10,b+7,a-5,b+3);
+        poly('#e5b697',a-11,b-5,a-3,b-4,a+11,b+3,a+8,b+5,a-4,b+1);
+        line(a-2,b,a-2,b-17,cream);
+        poly(s<0?'#58bed5':'#fa7366',a,b-16,a+9,b-2,a,b-5);
+        light(a,b-16,cream,7);
       }
-      CityPaint.roofVent(x-9,y-23,7);CityPaint.roofVent(x+4,y-28,6);
-      streetLamp(x+34,y+3);tree(x+14,y+16,6);
     }
   }
   function water(rand,bridgeX){
@@ -330,14 +355,29 @@ const CityWorld=(()=>{
       const spot=attractions.find(q=>q.i===i&&q.j===j);
       if(spot){
         const a=spot.x,b=spot.base;
+        if(spot.id!=='pool'){
+          diamond(x,y,78,'#414867');diamond(x,y,74,'#253352');
+          for(const s of [-1,1]){
+            line(x+s*58,y+3,x+s*12,y+26,'#737693',2);
+            for(let k=0;k<4;k++)tree(x+s*(62-10*k),y-4-5*k,6+k%3,spot.id==='coffee'&&k===2);
+            if(spot.id==='cinema'||spot.id==='light'){
+              slab(x+s*41,y+7,12,9,['#65749a','#7e5876','#333b5f']);
+              CityPaint.ribbon(x+s*41,y,12,s>0?'#ea9267':'#a574d0');
+            }
+          }
+        }
         if(spot.id==='pool')park(a,b,Math.min(p,106),rand);
         else if(spot.id==='coffee')arcade(a,b);
         else if(spot.id==='cinema'){
-          if(plan!=='narrow')crane(a-30,b-10);
+          if(plan==='wide')crane(a-33,b-10);
           billboard(a,b);
         }else CitySecrets.kiosk(spot);
       }else if(j+i===river-1&&i>2&&i%2===1)port(x,y,rand);
-      else neighbourhood(x,y,p,j,rand);
+      else{
+        const district=Districts.site(plan,i,j);
+        if(district)Districts.draw(district,x,y,lamps);
+        else neighbourhood(x,y,p,j,rand);
+      }
     }
     for(let x=14;x<width;x+=62){
       if(Math.abs(x-bridgeX)<36)continue;

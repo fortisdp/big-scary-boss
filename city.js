@@ -128,7 +128,7 @@ function mapMarker(n,b,state,s){
     }else if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
   }
   if(on){
-    const cy=round(b.y-towerHeights[n]/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
+    const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
     poly(gold,b.x-5,cy-6,b.x+6,cy-6,b.x,cy);
   }

@@ -289,11 +289,42 @@ const Landmarks=(()=>{
     }
     cache.set(n,shapes);ctx=previous;return shapes;
   }
+  function studyLight(t){
+    // A small open book and a red silk bookmark above the pagoda.
+    const lift=round(1.5*Math.sin(t/950));
+    at(0,-67+lift,()=>{
+      halo(0,0,31,'#ffbf50',.92);
+      both(()=>{
+        poly(edge,1,-5,-9,-9,-16,-8,-16,5,0,10);
+        poly('#e09a3e',0,-3,-13,-6,-14,4,0,8);
+        poly('#fffce7',0,-3,-7,-6,-12,-6,-12,2,-5,3,0,6);
+        path('#ddae73',1,-10,-3,-6,-2,-3,-1);
+        path('#ddae73',1,-10,0,-6,1,-3,2);
+      });
+      rect(0,-3,1,10,'#af693f');
+      poly('#de5742',6,0,9,-1,9,8,7,6,6,8);
+    });
+    for(let k=0;k<6;k++){
+      const u=((t+k*563)%3380)/3380;
+      const a=(k%2?1:-1)*(45+9*Math.sin(k+u*4)),b=12-71*u;
+      const intensity=Math.sin(Math.PI*u);
+      if(intensity<.15)continue;
+      halo(a,b,10,'#ffbf56',intensity*.68);
+      spark(round(a),round(b),k%3?cream:gold,round(intensity*(k%2?2:3)));
+    }
+  }
   function paint(n,x,y,state,active,time,fog){
     const b=spriteFor(n),color=palettes[n][3];
     const locked=state==='locked';
+    if(!n){
+      const pulse=.72+.09*Math.sin(time/1050);
+      halo(x,y-24,94,'#ffb549',pulse);
+      halo(x,y+9,87,'#ffce78',.6,.46);
+      ctx.save();ctx.globalAlpha=active?1:pulse;
+      ctx.drawImage(b.selected,x-68,y-202);ctx.restore();
+    }
     const glow=active?'selected':state==='interview'||state==='passed'?'ready':null;
-    if(glow){
+    if(n&&glow){
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-202);
     }
@@ -302,6 +333,13 @@ const Landmarks=(()=>{
       ctx.save();ctx.globalAlpha=.22*fog;ctx.drawImage(b.mist,x-68,y-202);ctx.restore();
     }
     at(x,y,()=>{
+      if(!n){
+        studyLight(time);
+        for(const s of [-1,1]){
+          halo(s*32,-53,17,'#fff2bc',.53);
+          halo(s*49,-32,15,'#ffe28c',.61);
+        }
+      }
       if(n===5){
         ctx.save();ctx.beginPath();ctx.rect(-29,-39,59,10);ctx.clip();
         const offset=round(time/85)%65;
@@ -326,7 +364,7 @@ const Landmarks=(()=>{
         if(n===1)halo(5,-33,24,'#ff7b3a',.35);
         if(n===7)halo(14,-128,31,'#4ffbee',.67);
       }
-      if((time/800+n*.46)%2<1){
+      if(n&&(time/800+n*.46)%2<1){
         const y=[-70,-38,-59,-89,-98,-123,-145,-187][n];
         light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);
       }

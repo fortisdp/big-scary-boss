@@ -25,6 +25,8 @@
 
 ## Игровые ориентиры
 
+- Для вечерней чайной ориентиром по освещению послужила пиксельная работа Kirokaze [Coffee in Rain](https://www.behance.net/gallery/36569841/Coffee-in-rain-gif-animation). Интерьер, город и Мастер Ли нарисованы средствами Canvas.
+
 - Ритм появления названия, персонажа и кнопок в заставке вдохновлён Broforce. Логотип, анимация и звук сделаны для BIG SCARY BOSS.
 - Визуальный ориентир города — вечерняя карта из Punch Club. Для музыки ориентировались на [описание чиптюна в обзоре Punch Club](https://www.dsogaming.com/special/reviews/dsogaming-punch-club-review/) и пожелание добавить спокойный лоу-фай бит.
 - Механика секретов с повторными нажатиями вдохновлена [интерактивными досками Hearthstone](https://esports.gg/news/hearthstone/festival-of-legends-hearthstone-board-secret-interactions/). Сюжеты, персонажи и рисунки сделаны для BIG SCARY BOSS.

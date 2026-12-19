@@ -95,7 +95,7 @@ function makeRoom(){
   else if(mode==='lobby')cityBackground();
   else if(mode==='school'||mode==='lesson'){
     const {sx=W/2,cy}=studyLayout();
-    at(sx,cy,teaHouse);
+    at(sx,cy,TeaRoom.backdrop);
   }
   else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
     if(mode==='intro'&&storyboard!==arrivalStory)careerRoom(storyboard[slide][0],game.job);

@@ -331,7 +331,7 @@ function employed(t){
 }
 function careerRoom(kind,job){
   if(kind==='call'){
-    at(240,103,teaHouse);
+    at(240,103,TeaRoom.backdrop);
   }else if(['vacancy','teacher','credits'].includes(kind)){
     rect(-200,-300,900,800,'#201938');
     at(0,10,()=>highRises(123));
@@ -414,8 +414,8 @@ function careerArt(kind,job,t){
     });return;
   }
   if(kind==='call'){
-    at(226,102,()=>masterLi(t,false,false,true));
-    at(266,122,()=>{ctx.scale(.85,.85);teaPot(t);});
+    at(226,102,()=>masterLi(t,{nod:true}));
+    TeaRoom.pot(345,159,t);
     phone(124,166);return;
   }
   if(kind==='credits'){
@@ -432,7 +432,7 @@ function careerArt(kind,job,t){
   if(final)at(314,100,()=>masterLi(t+740));
   rect(-160,165,840,66,'#743f4b');rect(-160,165,840,4,'#e7985e');
   if(final){
-    at(248,172,()=>{ctx.scale(.6,.6);teaPot(t);});
+    at(308,201,()=>{ctx.scale(.6,.6);TeaRoom.pot(0,0,t);});
     box(117,174,172,25,3,ink);label(job.role,203,181,gold,1.5,'center',.5);
   }else{
     const x=evening?212:164,y=evening?128:140;
@@ -440,7 +440,7 @@ function careerArt(kind,job,t){
     if(evening){
       label('ВАКАНСИЯ',x+79,y+11,mint,1,'center',.5);
       centerText(companies[job.index+1].company,x+79,y+22,141,26,paper,1);
-      mug(140,180,false);vapor(141,151,t);
+      mug(140,180,false);TeaRoom.vapor(141,151,t);
     }else{
       label(job.topic.toUpperCase(),x+80,y+18,paper,1.5,'center',.5);
       for(let i=0;i<14;i++)rect(x+13+i*10,y+38,7,5,mint);

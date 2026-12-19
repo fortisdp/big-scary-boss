@@ -102,10 +102,8 @@ function mapHeader(){
     box(47+i*18,36,17,5,1,ink);rect(48+i*18,37,15,3,i<passed.length?mint:'#4b5678');
   }
   const x=W-112;
-  const menuX=W>=327?W-144:W-33,menuY=W>=327?6:36;
-  panel(menuX,menuY,26,25);
-  for(const d of [6,11,16])rect(menuX+6,menuY+d,14,2,hover==='home'?gold:paper);
-  target('home','Главное меню',menuX,menuY,26,25);
+  const menuX=W>=353?W-171:W-60,menuY=W>=353?6:36;
+  action('home','В меню',menuX,menuY,53);
   cityPanel(x,6,71,25);
   at(x+6,12,()=>{
     poly('#4ccccb',0,0,6,2,13,0,13,11,6,13,0,11);

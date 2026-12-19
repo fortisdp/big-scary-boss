@@ -2,7 +2,7 @@
 
 const stage=document.querySelector('#game');
 const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
-const room=document.createElement('canvas');
+const room=document.createElement('canvas'),cityFrame=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
 const save=Progress.read();
@@ -34,7 +34,8 @@ function target(id,caption,x,y,w,h) {
   if(!controls.has(id)){
     const el=document.createElement('button');
     el.type='button';
-    if(id.startsWith('place'))el.className='city-target';
+    el.dataset.action=id;
+    if(id.startsWith('place')||id.startsWith('secret-'))el.className='city-target';
     el.addEventListener('click',event=>{
       if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.at(-1))){
         tapped=selection=Number(id.at(-1));dirty=true;return;
@@ -42,6 +43,7 @@ function target(id,caption,x,y,w,h) {
       choose(id);
     });
     const focus=()=>{
+      if(mode==='lobby'&&CityCamera.moving)return;
       if(id.startsWith('place')){
         if(hover!==id)portraitTime=clock;
         selection=Number(id.at(-1));
@@ -52,7 +54,9 @@ function target(id,caption,x,y,w,h) {
     };
     // A new screen can appear under a stationary cursor. Preserve the saved
     // destination until the player actually moves over a different office.
-    if(id.startsWith('place'))el.addEventListener('pointermove',()=>{if(hover!==id)focus();});
+    if(id.startsWith('place'))el.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='touch'&&hover!==id)focus();
+    });
     else el.addEventListener('pointerenter',focus);
     el.addEventListener('pointerleave',()=>{if(hover===id){hover='';dirty=true;}});
     el.addEventListener('focus',focus);
@@ -71,9 +75,18 @@ function target(id,caption,x,y,w,h) {
 function storyTop(){return round((H-270)*.53);}
 function makeRoom(){
   // The city uses a denser pixel grid than the close-up interview scenes.
-  const {width,height}=mode==='lobby'?cityLayout(W,H):{width:W,height:H};
+  const city=mode==='lobby';
+  stage.classList.toggle('map',city);
+  const viewport=city?cityLayout(W,H):{width:W,height:H};
+  const {width,height}=city?CityCamera.prepare(viewport):viewport;
   if(room.width!==width||room.height!==height){
-    room.width=scene.width=width;room.height=scene.height=height;
+    room.width=width;room.height=height;
+  }
+  if(city&&(cityFrame.width!==width||cityFrame.height!==height)){
+    cityFrame.width=width;cityFrame.height=height;
+  }
+  if(scene.width!==viewport.width||scene.height!==viewport.height){
+    scene.width=viewport.width;scene.height=viewport.height;
   }
   ctx=room.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);
@@ -124,6 +137,7 @@ function announce(){
   }
 }
 function changeMode(next){
+  CityCamera.cancel();
   mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
   makeRoom();announce();
 }
@@ -168,11 +182,9 @@ function pause(){
 }
 function choose(id) {
   audio.start();
-  if(id==='sound'){
-    audio.toggle();TitleScreen.persist();
-    if(mode==='title'&&TitleScreen.phase==='opening'&&!audio.muted)TitleScreen.chooseItem('replayOpening');
-  }
-  else if(mode==='title')TitleScreen.chooseItem(id);
+  if(Volume.handle(id))return;
+  if(mode==='title')TitleScreen.chooseItem(id);
+  else if(mode==='lobby'&&['zoomIn','zoomOut','centerMap'].includes(id))CityCamera.command(id);
   else if(mode==='lobby'&&id.startsWith('secret-'))CitySecrets.activate(id);
   else if(mode==='lobby'&&id==='home')TitleScreen.enter();
   else if(mode==='lobby'&&(id==='career'||id==='closeCareer')){
@@ -202,7 +214,8 @@ function choose(id) {
     if(districtStatus(save,selection)==='locked'){
       selection--;
       tapped=selection;portraitTime=clock;
-      live.textContent=controls.get('place'+selection).getAttribute('aria-label');
+      CityCamera.reveal(selection);
+      live.textContent=mapInfo(save,selection).title;
     }
   }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
     visit(id==='visit'?selection:Number(id.at(-1)));
@@ -210,11 +223,6 @@ function choose(id) {
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
   }else if(mode==='playing'){
-    if(id==='music'){
-      audio.music=!audio.music||audio.musicVolume===0;
-      if(audio.music&&!audio.musicVolume)audio.musicVolume=7;
-      audio.mix();TitleScreen.persist();
-    }
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
     if(id==='retry')startLevel(game.job);
@@ -237,7 +245,7 @@ function nextQuestion(){
   timerStart=performance.now();announce();dirty=true;
 }
 function updateTimer(now){
-  if(mode!=='playing'||paused||game.phase!=='typing')return;
+  if(Volume.open||mode!=='playing'||paused||game.phase!=='typing')return;
   const before=game.seconds;
   const result=game.tick(Math.max(0,now-timerStart));
   timerStart=Math.max(now,timerStart);
@@ -245,6 +253,7 @@ function updateTimer(now){
   else if(game.seconds<=4&&before!==game.seconds)audio.play('tick',game.id);
 }
 function type(key) {
+  if(Volume.open)return;
   if(mode==='lesson'){studyKey(key);return;}
   if(mode!=='playing'||paused||key.length!==1||key===' '||key==='-')return;
   if(game.phase!=='typing')return;
@@ -283,8 +292,14 @@ function react(result){
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   const key=e.key;
+  if(Volume.open){
+    if(key==='Escape'){e.preventDefault();choose('closeVolume');}
+    return;
+  }
+  if(e.target.type==='range'&&key!=='Escape')return;
   if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter')&&
-     !(mode==='lobby'&&e.target.classList.contains('city-target')))return;
+     !(mode==='lobby'&&e.target.dataset.action.startsWith('place')))return;
+  if(mode==='lobby'&&!careerOpen&&CityCamera.key(key)){e.preventDefault();return;}
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='title'){
     if(TitleScreen.keypress(key))e.preventDefault();
@@ -314,6 +329,7 @@ document.addEventListener('keydown',e=>{
     }
     if(key==='Escape'){choose('home');return;}
     if(/^[1-7]$/.test(key)){
+      CityCamera.reveal(Number(key));draw();
       controls.get('place'+key)?.focus({preventScroll:true});
       choose('place'+key);
     }
@@ -322,6 +338,7 @@ document.addEventListener('keydown',e=>{
       e.preventDefault();
       const jump=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
       selection=(selection+jump+8)%8;
+      CityCamera.reveal(selection);dirty=true;draw();
       controls.get('place'+selection)?.focus({preventScroll:true});dirty=true;
     }
     return;
@@ -380,20 +397,27 @@ function ending(age,won) {
   }
 }
 function finishUI(){
+  Volume.finish();
   for(const [id,el] of controls)if(!used.has(id))el.hidden=true;
   dirty=false;
 }
 function draw() {
+  if(Volume.open&&!dirty)return;
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
     if(!dirty&&(mode==='title'||mode==='lobby'&&!CitySecrets.active())&&reduced.matches)return;
     if(!dirty&&clock-prevArt<(mode==='title'?33:intro||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
-    ctx.drawImage(room,0,0);
+    if(mode==='lobby'){
+      const viewport=ctx,{zoom,left,top}=CityCamera.view;
+      ctx=cityFrame.getContext('2d');ctx.drawImage(room,0,0);
+      cityArt(reduced.matches?0:clock);
+      ctx=viewport;ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(cityFrame,round(-left*zoom),round(-top*zoom),cityFrame.width*zoom,cityFrame.height*zoom);
+    }else ctx.drawImage(room,0,0);
     const study=mode==='school'||mode==='lesson';
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);
-    if(mode==='lobby')cityArt(reduced.matches?0:clock);
     if(study)studyArt(reduced.matches?600:clock);
     if(intro)at(W/2-240,storyTop(),()=>{
       const t=reduced.matches?900:age;
@@ -458,7 +482,7 @@ function draw() {
 function frame(now) {
   const dt=Math.max(0,Math.min(now-prevTime,100));
   prevTime=now;
-  if(!paused&&!document.hidden) {
+  if(!paused&&!document.hidden&&!Volume.open) {
     clock+=dt;
     updateTimer(now);
     if(mode==='playing'&&game.phase==='hired'&&clock-eventTime>=3800)promotion();
@@ -480,10 +504,11 @@ function frame(now) {
   }
   TitleScreen.update();
   audio.cityMusic(!document.hidden&&mode==='lobby');
-  audio.studyMusic(!document.hidden&&mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
+  audio.studyMusic(!document.hidden&&(mode==='school'||mode==='lesson'),
+    mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
   requestAnimationFrame(frame);
 }
-resize();announce();TitleScreen.boot();draw();
+CityCamera.bind();resize();announce();TitleScreen.boot();draw();
 requestAnimationFrame(frame);

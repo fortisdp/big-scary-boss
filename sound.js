@@ -167,10 +167,15 @@ class OfficeAudio {
     if(ready&&!this.radio)this.radio=CityRadio.create(this.ctx,this.songs);
     this.radio?.update(!!ready);
   }
-  studyMusic(active){
-    const play=active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0;
-    if(play&&!this.tea)this.tea=CityRadio.create(this.ctx,this.songs,TeaMusic);
-    this.tea?.update(!!play);
+  mentor(count=3,pleased=false){
+    this.mumble(7,count,pleased?1:0,.06);
+  }
+  studyMusic(active,checking){
+    const play=!!(active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0);
+    if(play&&!checking&&!this.reading)this.reading=CityRadio.create(this.ctx,this.songs,TeaRoomMusic);
+    if(play&&checking&&!this.tea)this.tea=CityRadio.create(this.ctx,this.songs,TeaMusic);
+    this.reading?.update(play&&!checking);
+    this.tea?.update(play&&checking);
   }
   sequence(id,chain=0,urgent=false){
     const a=this.ctx;

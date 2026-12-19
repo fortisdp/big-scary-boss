@@ -89,6 +89,7 @@ function meter(cx,w,mood,flash,stacked){
   });
 }
 function soundControl(x,y,muted){
+  muted=muted||(!audio.effectVolume&&(!audio.musicVolume||!audio.music));
   panel(x,y,26,25);
   at(x+13,y+12,()=>{
     poly(paper,-7,-3,-4,-3,1,-7,1,7,-4,3,-7,3);
@@ -98,7 +99,7 @@ function soundControl(x,y,muted){
     }else{line(3,-3,7,2,red,2);line(7,-3,3,2,red,2);}
     if(hover==='sound')rect(-9,-9,18,18,'#ffffff29');
   });
-  target('sound',muted?'Включить звук':'Выключить звук',x,y,26,25);
+  target('sound','Громкость',x,y,26,25);
 }
 function toolbar(W,game,muted,paused,pointer,flash,age){
   const stacked=W<407;
@@ -291,7 +292,7 @@ function pauseCard(W,H,game) {
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);
   action('menu','Карта',x+23+half,y+143,half);
-  action('music',audio.music&&audio.musicVolume?'Музыка вкл.':'Музыка выкл.',x+14,y+173,w-28);
+  action('music','Настроить звук',x+14,y+173,w-28);
 }
 function resultCard(W,y,game) {
   const w=Math.min(W-18,404),x=round((W-w)/2),mid=round(W/2);

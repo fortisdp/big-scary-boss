@@ -101,6 +101,7 @@ const Career=(()=>{
     const x=round(W/2)-144,y=round(H/2)-112;
     const learned=Object.values(save.lessons).flat().filter(Boolean).length*5;
     rect(0,0,W,H,'#0b0d27bf');cityPanel(x,y,288,224,'#a1b3ce');
+    soundControl(x+253,y+6,audio.muted);
     label('КАРЬЕРА',x+144,y+13,gold,2,'center',1);
     box(x+14,y+37,85,85,4,ink);ctx.imageSmoothingEnabled=false;
     ctx.drawImage(image(r),x+17,y+40,79,79);

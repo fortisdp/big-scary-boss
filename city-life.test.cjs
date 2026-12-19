@@ -21,7 +21,7 @@ test('Portrait follows the highest promotion even after replay or migration',()=
   }
   assert.equal(Career.rank(Progress.migrate([0,0,15])),4);
 });
-test('All eight secret targets stay on the map, outside buildings and controls',()=>{
+test('The eight central secrets fit the initial map, outside buildings and controls',()=>{
   for(let i=440;i<=2420;i+=5){
     const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
     const l=cityLayout(w,h),spots=Secrets.places(l),occupied=blocks(w,h);

@@ -299,7 +299,7 @@ const CityWorld=(()=>{
     }
   }
   function build(){
-    layout=cityLayout(W,H);points=blocks(W,H);
+    layout=CityCamera.world;points=blocks(W,H,layout);
     const {width,height,pitch:p,ox,oy,river,plan}=layout;
     const rand=rng(3541),plots=[];
     lamps=[];steam=[];lanes=[];

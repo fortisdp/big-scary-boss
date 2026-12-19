@@ -26,14 +26,15 @@ function cityLayout(w,h){
   const bridgeX=ox+(river-lane)*pitch/2,bridgeY=oy+(river+lane)*pitch/4;
   return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY};
 }
-function blocks(w,h){
-  const {ox,oy,pitch,plan,scale,dock}=cityLayout(w,h);
+function blocks(w,h,l=cityLayout(w,h),view={}){
+  const {ox,oy,pitch,plan,dock}=l;
+  const {scale=l.scale,left:x0=0,top:y0=0}=view;
   return citySites[plan].map(([i,j,sx,sy],n)=>{
     const px=ox+i*pitch+sx,py=oy+j*pitch/2+sy;
-    const x=round(px/scale),y=round(py/scale);
+    const x=round((px-x0)/scale),y=round((py-y0)/scale);
     const half=(n===1?35:n===7?52:47)/scale;
-    const left=Math.max(0,x-Math.max(half,32/scale+12)),right=Math.min(w,x+half);
-    const top=Math.max(0,(py-towerHeights[n])/scale),bottom=Math.min(dock,(py+18)/scale);
+    const left=Math.max(0,x-Math.max(half,Math.min(61/scale,32/scale+12))),right=Math.min(w,x+half);
+    const top=Math.max(0,(py-y0-towerHeights[n])/scale),bottom=Math.min(dock,(py-y0+18)/scale);
     return {i,j,x,y,px,py,left,right,top,bottom};
   });
 }
@@ -117,7 +118,7 @@ function mapMarker(n,b,state,s){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=14,w=locked||passed?24:15;
-  const x=Math.max(2,round(b.x-32/s-w/2)),y=round(b.y-(towerHeights[n]-4)/s);
+  const x=round(b.x-32/s-w/2),y=round(b.y-(towerHeights[n]-4)/s);
   if(n){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
@@ -127,7 +128,7 @@ function mapMarker(n,b,state,s){
     }else if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
   }
   if(on){
-    const cy=Math.max(b.x<188?56:11,round(b.y-towerHeights[n]/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260))));
+    const cy=round(b.y-towerHeights[n]/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
     poly(gold,b.x-5,cy-6,b.x+6,cy-6,b.x,cy);
   }
@@ -196,14 +197,18 @@ function vacancyCard(info,layout){
 }
 function cityUI(){
   if(careerOpen){Career.card();return;}
-  const layout=cityLayout(W,H);
-  for(const [n,b] of blocks(W,H).entries()){
+  const {world:layout,view}=CityCamera;
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
+  for(const [n,b] of blocks(W,H,layout,view).entries()){
+    if(b.left>=b.right||b.top>=b.bottom)continue;
     const info=mapInfo(save,n);
-    mapMarker(n,b,info.state,layout.scale);
+    mapMarker(n,b,info.state,view.scale);
     const accessible=[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
   }
-  CitySecrets.controls(layout);
+  ctx.restore();
+  CitySecrets.controls(layout,view);
+  CityCamera.controls();
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
 }

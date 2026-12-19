@@ -78,7 +78,7 @@ function teaPot(t){
     rect(-16,-6,32,3,gold);box(-12,-21,24,6,2,ink);rect(-9,-19,18,2,gold);oval(0,-23,4,3,ink);vapor(0,-28,t);
   });
 }
-function masterLi(t,mask=false,explain=false,nod=false,bright=false,studying=false,arrival=2000){
+function masterLi(t,mask=false,explain=false,nod=false,bright=false,studying=false,arrival=2000,talking=false){
   const bob=round(1.4*Math.sin(t/580)),lift=round(2*Math.cos(t/370));
   const skin='#ffb376',rose='#dd694d',snow='#fff5d5',shade='#92a6b6';
   const sip=!mask&&!explain&&!studying?Math.max(0,Math.sin(t/770))*22:0;
@@ -103,7 +103,9 @@ function masterLi(t,mask=false,explain=false,nod=false,bright=false,studying=fal
           poly(c,-38+d,-19,-26,-16,-18,-18,-5,-14-(mask?1:0),-2-d,-2,-14,-1-d,-19,3-d,-31,-1-d);
       });
     });
-    oval(0,17,10,7,ink);oval(0,20,6,2,red);
+    if(talking){
+      oval(0,18,8,10,ink);oval(0,24,5,2,red);
+    }else{oval(0,17,10,6,ink);oval(0,20,6,2,red);}
     both(()=>{
       const m=mask?'#57293c':snow;
       poly(ink,1,9,-9,4,-17,8,-24,15,-32,14,-25,23,-13,22,0,16);
@@ -199,7 +201,7 @@ function studyArt(t){
     const age=checking&&!reduced.matches?clock-studyTime:2000;
     const tilt=checking?round(4*Math.sin(Math.PI*between(age,140,660))):0;
     at(83,66+tilt,()=>masterLi(t,teaching&&lesson.mask,teaching&&lesson.step==='explain',nod,
-      teaching&&lesson.streak>=12||checking,checking||teaching&&lesson.step==='drill',age));
+      teaching&&lesson.streak>=12||checking,checking||teaching&&lesson.step==='drill',age,!reduced.matches&&audio.effectVolume>0&&audio.speaking()));
     if(checking&&age>590&&age<1480){
       const u=between(age,590,1480);
       for(let k=0;k<10;k++){
@@ -386,16 +388,21 @@ function studyUI(){
   }
 }
 function openSchool(job){
+  const entering=mode!=='school'&&mode!=='lesson';
   studyJob=job;audio.stopVoice();changeMode('school');
+  if(entering){
+    audio.tone(880,878,.36,.075);audio.tone(1319,1314,.49,.041,.09);
+    audio.mentor(5,true);
+  }
 }
 function startLesson(n,index=0){
   lesson=new Lesson(studyJob,n);
   lesson.preview=Progress.status(save,studyJob.id)==='locked';
-  lesson.seek(index);changeMode('lesson');audio.tone(440,660,.21,.16);
+  lesson.seek(index);changeMode('lesson');audio.tone(440,660,.21,.16);audio.mentor(4);
 }
 function studyBack(){
   if(!lesson.back()){openSchool(studyJob);return;}
-  keys.blur();audio.tone(526,392,.12,.09);makeRoom();dirty=true;announce();
+  keys.blur();audio.stopVoice();audio.tone(526,392,.12,.09);makeRoom();dirty=true;announce();
 }
 function studyNext(){
   if(lesson.lastCard&&lesson.preview){openSchool(studyJob);return;}
@@ -408,8 +415,12 @@ function studyNext(){
     else audio.tone(290,720,.25,.09,0,'noise');
   }
   if(lesson.step==='done'){
-    audio.flourish();
-  }else audio.tone(445,540,.12,.11);
+    audio.flourish();audio.mentor(4,true);
+  }else{
+    audio.tone(445,540,.12,.11);
+    if(lesson.step==='explain'&&!lesson.card)audio.mentor(3);
+    else if(lesson.step==='check'||(lesson.step==='mock'&&!lesson.index))audio.mentor(4,true);
+  }
   makeRoom();dirty=true;announce();
 }
 function studyKey(key){
@@ -418,6 +429,8 @@ function studyKey(key){
   audio.start();pressedKey=letterFor(key);keyUntil=clock+104;
   if(result!=='hint')audio.key(result==='correct');
   if(result==='correct'||result==='bonus')audio.tone(660,880,.27,.18);
+  if(result==='correct')audio.mentor(2,true);
+  if(result==='hint'&&lesson.misses===2)audio.mentor(2);
   if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1)
     Progress.recordLesson(save,studyJob.id,lesson.number);
   studyTime=clock;dirty=true;

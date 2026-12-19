@@ -41,4 +41,37 @@ const TeaMusic=(()=>{
   }
   return {step,bars,slots,arrange};
 })();
-if(typeof module!=='undefined')module.exports=TeaMusic;
+
+// «Первый настой» — 16 bars of unhurried electric piano and answering bells.
+// Leave the downbeat clear of the high melody for Li's greeting.
+const TeaRoomMusic=(()=>{
+  const step=60/64/2,slots=8,bars=16;
+  const chords=[
+    [38,53,57,60,64],[43,53,57,59,62],[36,52,55,59,62],[33,52,55,60,64],
+    [41,53,57,60,64],[40,52,55,59,62],[34,50,53,57,60],[33,52,55,58,61]
+  ];
+  const order=[0,1,2,3,4,5,0,7,0,1,5,3,6,4,2,7];
+  const melody=[
+    [0,0,0,0,69,67,64],[62,0,0,67,0,0,62],[64,0,67,0,0,0,72],[0,69,0,67,64],
+    [0,0,72,0,76,0,72],[71,0,67,0,0,0,64],[65,0,0,64,62],[61],
+    [0,0,65,69,0,72,74],[0,71,0,69,0,67],[64,0,0,67,71],[72,0,69,0,0,0,64],
+    [65,0,0,69,0,0,72],[0,69,0,67,65],[64,0,0,62,60,0,64],[61,0,0,0,0,0,57]
+  ];
+  function arrange(index,play){
+    const bar=Math.floor(index/slots)%bars,i=index%slots;
+    const [root,...keys]=chords[order[bar]];
+    if(!i){
+      play('bass',root,step*6.5,.14,0,0);
+      keys.forEach((n,k)=>play('keys',n,step*6,.091,-.31+k*.14,k*.045));
+      play('cloud',keys[1],step*8,.057,.24,.07);
+    }
+    if(i===3||i===6)play('keys',keys[i===3?2:1],step*3,.075,-.33,.038);
+    const n=melody[bar][i];
+    if(n){
+      play('plink',n,step*3.6,.086,.19,.034);
+      if(bar>7)play('keys',n-12,step*2,.061,-.19,.071);
+    }
+  }
+  return {step,bars,slots,arrange};
+})();
+if(typeof module!=='undefined')module.exports={...TeaMusic,TeaRoomMusic};

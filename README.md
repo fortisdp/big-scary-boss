@@ -4,6 +4,8 @@
 
 Пиксельный тренажёр по маркетингу и аналитике. Изучите 105 терминов у Мастера Ли, пройдите 21 урок и семь собеседований. Ваша цель — вырасти от стажёра до руководителя маркетинга.
 
+[Сохранённая версия с обновлённой чайной Мастера Ли](https://github.com/fortisdp/big-scary-boss/releases/tag/milestone-tea-house) · [Скачать её для игры без интернета](https://github.com/fortisdp/big-scary-boss/releases/download/milestone-tea-house/play.html)
+
 ## Как запустить
 
 Откройте игру в браузере или скачайте [play.html](./play.html) и откройте его двойным щелчком. Графика, музыка и звуки уже внутри. Если загрузка не началась, на странице файла в GitHub нажмите **Download raw file**.
@@ -84,6 +86,6 @@ node --test
 node build.cjs
 ```
 
-Скрипт сборки обновляет автономный файл `play.html`. Словарь находится в `content.js`, правила в `round.js`, `lesson.js` и `progress.js`, главное меню в `title.js`, его музыка и голос босса в `title-music.js`, портреты игрока в `career.js`, камера в `camera.js`, карта в `city.js`, `streets.js`, `districts.js`, `city-paint.js` и `landmarks.js`, транспорт и секреты в `vehicles.js` и `city-secrets.js`, наставник в `mentor.js`, интерьер чайной в `tea-room.js`, регуляторы звука в `mixer.js`, обе темы чайной в `study-music.js`, реплики в `dialogue.js`, жесты персонажей в `hands.js`, а реакции окружения в `effects.js`.
+Скрипт сборки обновляет автономный файл `play.html`. Словарь находится в `content.js`, правила в `round.js`, `lesson.js` и `progress.js`, главное меню в `title.js`, его музыка и голос босса в `title-music.js`, портреты игрока в `career.js`, камера в `camera.js`, карта в `city.js`, `streets.js`, `districts.js`, `city-paint.js` и `landmarks.js`, транспорт и секреты в `vehicles.js` и `city-secrets.js`, наставник в `mentor.js`, интерьер чайной в `tea-room.js`, кабинеты в `interiors.js`, образы боссов в `boss.js`, регуляторы звука в `mixer.js`, обе темы чайной в `study-music.js`, реплики в `dialogue.js`, жесты персонажей в `hands.js`, а реакции окружения в `effects.js`.
 
 [Источники терминов и лицензии звуков](./SOURCES.md)

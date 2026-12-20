@@ -25,24 +25,50 @@ function ease(x){
 function between(t,a,b){return ease((t-a)/(b-a));}
 function pulse(t,a,b,c,d){return between(t,a,b)*(1-between(t,c,d));}
 
+// The timing and wrist targets belong to the art ID, not the order of
+// vacancies. Each arm uses the same local frame, with negative x outwards.
+const officeHabits=[
+  {action:'glasses',period:7400,start:2100,duration:1650,side:-1,x:-53,y:131,tempo:610},
+  {action:'paw',period:6020,start:1550,duration:1940,side:1,x:-79,y:132,tempo:430},
+  {action:'pen',period:8300,start:2700,duration:2280,side:1,x:-65,y:139,tempo:720},
+  {action:'scan',period:5800,start:1670,duration:1910,side:1,x:-70,y:129,tempo:530},
+  {action:'star',period:8140,start:1960,duration:2740,side:1,x:-80,y:117,tempo:820},
+  {action:'headset',period:5700,start:1320,duration:1770,side:1,x:-71,y:126,tempo:460},
+  {action:'coin',period:6420,start:2170,duration:1720,side:1,x:-65,y:151,tempo:730}
+];
+
 // All the joints use the same animation clock, including the desk contact frames.
 function acting(t,state){
   const {gesture,still,fired,hired,correct,miss,id}=state;
-  const ms=still?720:state.gestureAge??0;
+  const habit=officeHabits[id],ms=still?720:state.gestureAge??0;
   const wind=fired?pulse(ms,0,145,175,310):0;
   const stand=fired?between(ms,165,418):0;
   const thrust=fired?between(ms,366,568):0;
   const celebrate=correct||hired;
   const joy=celebrate?between(ms,70,355)*(hired?1:1-between(ms,1120,1530)):0;
-  const bounce=still?0:joy*Math.sin((ms-260)/83);
+  const bounce=still?0:joy*Math.sin((ms-260)/(habit.tempo/8));
   const beat=gesture==='bonus'?pulse(ms,0,105,120,378):0;
-  const breath=still?0:Math.sin(t*.0038+id);
-  const lean=round(-5*stand+4*thrust+1.5*breath);
-  const lift=round(41*stand+5*pulse(ms,225,395,395,540)-9*wind+
+  const breath=still?0:Math.sin(t/habit.tempo+id);
+  const phase=still?0:(t%habit.period-habit.start)/habit.duration;
+  // Release the prop during anticipation, before the big arm movement.
+  const interrupt=fired||celebrate||miss||gesture==='miss'&&ms<500;
+  const free=still?0:interrupt?1-between(ms,0,112):
+    gesture==='miss'?between(ms,500,820):1;
+  const reach=free*pulse(phase,0,.28,.73,1)*(1-beat);
+  const focus=free*pulse(phase,-.12,.13,.77,1.04);
+  const accent=reach*Math.sin(phase*Math.PI*6);
+  const look=round(habit.side*(id===0?1:3)*focus);
+  const lean=round(-5*stand+4*thrust+1.4*breath+habit.side*3*reach);
+  const lift=round(41*stand+(fired?5*pulse(ms,225,395,395,540):0)-9*wind+
     joy*5+bounce*2+beat*3+(miss?3*pulse(ms,5,85,90,220):0));
   const y=104-lift+round(breath);
-  const nod=round(2*breath+6*wind+3*thrust+2*bounce+3*beat);
-  return {ms,stand,thrust,wind,joy,beat,bounce,lean,y,nod};
+  const nod=round(1.4*breath+6*wind+3*thrust+2*bounce+3*beat+
+    (id===1?-3:id===5?4:2)*focus+accent+(state.talking&&!still?Math.sin(t/89):0));
+  const cycle=habit.period/2+550,eyeTime=(t+id*477)%cycle;
+  const blink=!still&&((eyeTime>1340&&eyeTime<1480)||
+    (id===1||id===2)&&eyeTime>1640&&eyeTime<1750||
+    id===0&&reach>.97&&phase<.43);
+  return {ms,stand,thrust,wind,joy,beat,bounce,lean,y,nod,reach,focus,accent,phase,look,blink};
 }
 
 // Pixel cross-sections follow the direction of the arm, including the cuff.
@@ -244,6 +270,94 @@ function turningHand(id){
   else path(shade,1,-11,-8,-6,-6,-3,-8);
 }
 
+// Hand silhouettes are keyed to the wrist at the end of the sleeve.
+function adjustFrames(id){
+  const [hi,skin,shade,deep]=materials[id];
+  poly(ink,-9,1,-10,-12,-4,-17,6,-17,11,-32,18,-33,21,-30,17,-9,22,-7,22,-2,13,7,1,9);
+  poly(shade,-6,0,-7,-11,-3,-15,7,-14,13,-30,17,-31,18,-29,14,-8,20,-6,13,4,1,6);
+  poly(skin,-6,-3,-4,-12,9,-13,13,-29,17,-30,13,-9,6,1,0,3);
+  path(hi,2,9,-14,13,-28,16,-29);
+  for(let j=0;j<3;j++){
+    const x=-10+j*6,y=-13-j*3;
+    box(x,y,9,13,3,deep);box(x+1,y+1,7,10,2,skin);rect(x+2,y+2,4,2,hi);
+  }
+  path(deep,2,7,-2,11,-8,18,-8);path(skin,3,8,0,12,-6,18,-6);
+}
+function raisedHoof(point){
+  if(point){
+    poly(ink,6,10,-9,14,-26,12,-41,-4,-43,-15,-34,-19,-6,-15,5,-10);
+    poly('#93492f',3,8,-8,11,-23,9,-31,-5,-21,-13,-8,-12,3,-8);
+    for(let i=0;i<2;i++){
+      const x=-43+i*10,y=-18+i*14;
+      box(x,y,27,16,5,ink);box(x+3,y+2,22,11,4,'#56394a');
+      rect(x+5,y+3,15,3,'#92616b');rect(x+4,y+4,4,2,'#ffc386');
+    }
+  }else{
+    // The outside edge of the split hoof rests against the earpiece.
+    box(-10,-25,28,33,8,ink);box(-7,-22,22,26,6,'#9d4a34');
+    for(let j=0;j<2;j++){
+      const x=j*12-7,y=j*4-33;
+      box(x,y,15,21,4,ink);box(x+2,y+2,10,16,2,'#57384a');
+      rect(x+4,y+3,5,11,'#946071');rect(x+5,y+3,3,6,'#f3a578');
+    }
+  }
+}
+
+function propHand(id,phase,accent){
+  const {action}=officeHabits[id];
+  if(action==='glasses')return adjustFrames(id);
+  if(action==='paw')return welcomeHand(id);
+  if(action==='headset')return raisedHoof(false);
+  const [hi,skin,shade,deep]=materials[id];
+  if(action==='pen'){
+    // A gold-nibbed pen pivots between her fingers.
+    const a=.48+.23*accent,dx=round(25*Math.sin(a)),dy=round(25*Math.cos(a));
+    line(-9-dx,-8+dy,5+dx,-17-dy,ink,5);
+    line(-8-dx,-7+dy,6+dx,-16-dy,'#3b6979',2);
+    rect(5+dx,-17-dy,5,4,gold);
+    line(1+dx,-8-dy,6+dx,-15-dy,paper,2);
+    box(-12,-17,27,23,7,ink);box(-10,-15,23,18,5,shade);
+    for(let i=0;i<3;i++){
+      const x=-9+i*6,y=-16-i*3;
+      box(x,y,9,16,3,ink);box(x+1,y+2,7,12,2,skin);rect(x+2,y+3,4,3,hi);
+    }
+    poly(ink,2,-6,11,-16,19,-14,18,-9,8,3,-1,4);
+    poly(skin,1,-3,12,-13,17,-12,9,-2,4,1);
+    rect(11,-13,6,4,'#c63556');rect(-4,-9,6,3,gold);rect(-2,-9,2,1,paper);
+    return;
+  }
+  // An open palm, seen in profile.
+  poly(ink,9,3,0,7,-16,4,-28,-4,-34,-13,-32,-18,-26,-18,-16,-11,-6,-11,1,-21,7,-20,10,-16,7,-10,11,-5);
+  poly(shade,6,2,-1,4,-15,1,-26,-6,-31,-14,-28,-16,-16,-8,-4,-8,2,-18,6,-17,4,-9,8,-4);
+  poly(skin,3,0,-12,-3,-25,-7,-30,-14,-28,-15,-16,-8,-4,-9,2,-18,5,-17,2,-8,6,-5);
+  path(hi,2,-29,-15,-17,-9,-5,-9,2,-18);path(deep,1,-20,-7,-14,-4,-6,-4);
+  if(id===3){rect(-10,-5,12,5,deep);rect(-9,-4,9,2,mint);}
+  if(action==='star'){line(1,-4,5,3,gold,3);rect(1,-4,2,2,paper);}
+  const flourish=pulse(phase,.2,.34,.67,.78);
+  if(action==='coin'){
+    const u=Math.max(0,Math.min(1,(phase-.3)/.39)),h=round(4*u*(1-u)*43);
+    const w=round(Math.abs(Math.cos(u*Math.PI*4))*6);
+    const x=-13+round(h*.23),y=-16-h;
+    oval(x,y,w+2,8,ink);oval(x,y,w+1,7,'#d08345');oval(x,y-1,w,6,gold);
+    if(w>3)rect(x-1,y-4,2,7,'#b75a32');
+    if(h>38)spark(x-4,y-6,paper,3);
+    return;
+  }
+  if(flourish<=0)return;
+  at(-14,-26-7*flourish+accent*2,()=>{
+    const size=round(8*flourish);
+    const c=id===4?'#ffd66f':'#7affee';
+    CityPaint.halo(0,0,24,c,.5*flourish);
+    if(id===4){
+      poly(c,0,-size*1.5,3,-3,size,0,3,3,0,size*1.5,-3,3,-size,0,-3,-3);
+      spark(0,0,paper,3);spark(-11,-6,c,2);spark(8,9,c,1);
+    }else{
+      for(let i=0;i<3;i++)rect(i*6-8,8,4,-round((10+7*Math.sin(i*2+phase*23))*flourish),c);
+      rect(-10,10,20,1,paper);
+    }
+  });
+}
+
 function armRig(t,state,pose,side){
   const {ms,stand,wind,thrust,joy,bounce,beat,lean,y}=pose;
   const {id,fired,gesture,still}=state;
@@ -258,15 +372,26 @@ function armRig(t,state,pose,side){
   const arc=Math.sin(Math.PI*open);
   const prep=right&&fired?pulse(ms,165,362,370,564):0;
   const pump=right?beat:0;
+  const habit=officeHabits[id];
+  const reach=side===habit.side?pose.reach:0;
+  const wave=id===1?5*pose.accent:id===5?pose.accent:0;
+  const arcLift=Math.sin(reach*Math.PI),height=[0,8,3,5,2,-5,4][id];
   const sx=-47+lean*side,sy=y+32;
-  const ex=round(-66-19*open-8*arc-17*aim-4*elbow+side*lean);
-  const ey=round(164-21*open-7*arc-51*elbow-20*aim-3*windup+2*wind-6*pump);
-  const wx=round(-48+side*3-54*open-12*arc-7*stand-45*aim+10*prep-9*pump);
-  const wy=round(166+side-3*arc-(right?46:24)*open-bounce*3-13*windup+3*hit-
-    (right?76*stand:0)+5*aim+7*prep-17*pump);
+  const ex=round(-66-19*open-8*arc-17*aim-4*elbow+side*lean-9*reach);
+  const ey=round(164-21*open-7*arc-51*elbow-20*aim-3*windup+2*wind-6*pump-6*reach);
+  const homeX=-48+side*3,homeY=166+side;
+  // The tabby bats its paws, the broker pumps his arms, the CRT locks
+  // into its final position in two short mechanical steps.
+  const flourish=still?0:open*[1,6,2,0,3,6,2][id]*Math.sin(ms/(habit.tempo*.19)+side);
+  const hitch=id===3&&!still?3*pulse(ms,120,180,230,315)*open:0;
+  const wx=round(homeX-54*open+flourish-12*arc-7*stand-45*aim+10*prep-9*pump+
+    reach*(habit.x-homeX+wave+side*lean)-6*arcLift);
+  const wy=round(homeY-3*arc-((right?46:24)+height)*open-bounce*3+flourish+hitch-13*windup+3*hit-
+    (right?76*stand:0)+5*aim+7*prep-17*pump+
+    reach*(habit.y-homeY+y+pose.nod-104+(id===1?wave:0))-4*arcLift);
   const clench=slap&&ms<400||fired||state.mood<0||open>.07||pump>.35;
   const human=id===0||id===2||id===4||id===6;
-  const fist=human&&clench&&open<=.24&&aim<=.16;
+  const fist=reach<=.19&&human&&clench&&open<=.24&&aim<=.16;
   const brace=fist&&!right?stand:0;
   // With the supporting hand planted, let the shoulder carry the elbow
   // up and rotate the cuff around the stationary knuckle line.
@@ -276,7 +401,7 @@ function armRig(t,state,pose,side){
   const tap=still?0:round(4*pulse((t+id*240+side*571)%2600,160,250,262,379));
   return {
     back(){
-      oval(-50,178,round(36-14*open-13*aim),round(6-3*open-3*aim),'#140d2870');
+      oval(-50,178,round(36-14*open-13*aim-18*reach),round(6-3*open-3*aim-3*reach),'#140d2870');
       if(fist&&contactY>=177)oval(contactX,179,21,3,'#240e2899');
       shoulder(id,sx,sy,ex,elbowY);
     },
@@ -284,7 +409,10 @@ function armRig(t,state,pose,side){
       sleeve(id,ex,elbowY,cuffX,cuffY);
       if(fist)at(contactX,contactY,()=>plantedFist(id,brace));
       else at(wx,wy,()=>{
-        if(id===5&&aim<=.48&&open<.69){
+        if(reach>.53)propHand(id,pose.phase,pose.accent);
+        else if(reach>.19&&id!==5)turningHand(id);
+        else if(id===5&&(aim>.3||open>.3))raisedHoof(aim>.48);
+        else if(id===5){
           box(-7,-15,33,31,9,ink);box(-4,-13,27,25,7,'#964831');
           for(let k=0;k<2;k++){
             box(4+11*k,-6,12,20,3,ink);box(6+11*k,-4,8,13,2,'#4e3541');
@@ -295,11 +423,6 @@ function armRig(t,state,pose,side){
         else if(open>.24||aim>.16)turningHand(id);
         else deskHand(id,clench,tap);
       });
-      if(id===6&&right&&!clench){
-        const lift=still?0:round(11*Math.max(0,Math.sin(t/175)));
-        oval(wx+15,wy-12-lift,7,7,ink);oval(wx+15,wy-12-lift,5,5,gold);
-        rect(wx+14,wy-15-lift,2,7,'#a95231');
-      }
       if(hit>.4){
         path(gold,2,wx+36,177,wx+44,174,wx+41,178,wx+47,178);
         path(paper,2,wx-6,179,wx-13,175);

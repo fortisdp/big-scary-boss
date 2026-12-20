@@ -57,3 +57,60 @@ test('Li only sips at rest, raises a hand for the glasses, blinks and nods for a
   assert.equal(pose(0,'check',2000,220).nod,1);
   assert.equal(pose(0,'check',2000,610).nod,0);
 });
+
+const {companies}=require('./content.js');
+const {acting,officeHabits}=vm.runInNewContext(src('hands')+'\n({acting,officeHabits})',{round:Math.round});
+
+test('Each company has a distinct recurring idle gesture and a short blink',()=>{
+  const actions=new Set();
+  for(const {art:id} of companies){
+    const {start,duration,period,action}=officeHabits[id];
+    actions.add(action);
+    const peak=start+duration/2;
+    assert.equal(acting(start,{id}).reach,0);
+    assert.equal(acting(peak,{id}).reach,1);
+    assert.equal(acting(period+peak,{id}).reach,1);
+    assert.equal(acting(start+duration,{id}).reach,0);
+    let closed=0;
+    for(let t=0;t<period;t+=35){
+      const pose=acting(t,{id});
+      assert.ok(pose.reach>=0&&pose.reach<=1);
+      if(pose.blink)closed+=35;
+    }
+    assert.ok(closed>=70&&closed<period*.15);
+  }
+  assert.equal(actions.size,companies.length);
+});
+
+test('A response releases the idle hand before the desk strike, point or welcome',()=>{
+  for(const {art:id} of companies){
+    const {start,duration}=officeHabits[id],t=start+duration/2;
+    const pose=(gesture,gestureAge)=>acting(t,{id,gesture,gestureAge,[gesture]:true});
+    assert.equal(pose('miss',180).reach,0);
+    assert.equal(pose('miss',180).stand,0);
+    assert.equal(pose('fired',700).reach,0);
+    assert.equal(pose('fired',700).stand,1);
+    assert.equal(pose('fired',700).thrust,1);
+    for(const gesture of ['correct','hired']){
+      assert.equal(pose(gesture,400).reach,0);
+      assert.equal(pose(gesture,400).joy,1);
+      assert.equal(pose(gesture,400).stand,0);
+    }
+    assert.equal(pose('correct',1550).joy,0);
+    assert.equal(pose('hired',1550).joy,1);
+  }
+});
+
+test('Reduced motion keeps a fixed pose and still communicates the interview result',()=>{
+  for(const {art:id} of companies){
+    for(const state of [{},{fired:true},{hired:true},{correct:true},{miss:true}]){
+      const options={id,still:true,talking:true,...state};
+      const pose=acting(0,options);
+      assert.deepEqual(acting(3112,options),pose);
+      assert.equal(pose.reach,0);
+      assert.equal(pose.blink,false);
+      assert.equal(pose.thrust,state.fired?1:0);
+      assert.equal(pose.joy,state.correct||state.hired?1:0);
+    }
+  }
+});

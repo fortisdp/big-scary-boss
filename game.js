@@ -5,7 +5,8 @@ const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
 const room=document.createElement('canvas'),cityFrame=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
-const save=Progress.read();
+const save=new URLSearchParams(window.location.search).get('test')==='1'?Progress.playtest():Progress.read();
+if(save.playtest)document.title='Тест 100% · '+document.title;
 const controls=new Map();
 const used=new Set();
 const systemMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,12 +14,13 @@ const reduced={get matches(){return this.manual??systemMotion.matches;}};
 TitleScreen.restore();
 let mode='title', slide=0, slideTime=0, selection=0, portraitTime=0;
 const bestScores=Array(7).fill(0);
-try{
+if(!save.playtest)try{
   const stored=JSON.parse(localStorage.getItem('boss-scores-v2'))?.bestScores;
   bestScores.forEach((_,i)=>{if(Number.isSafeInteger(stored?.[i]))bestScores[i]=stored[i];});
 }catch{}
 function saveScore(){
   bestScores[game.id]=Math.max(bestScores[game.id],game.score);
+  if(save.playtest)return;
   try{localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores}));}catch{}
 }
 let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;

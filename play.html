@@ -322,12 +322,18 @@ const Progress=(()=>{
     save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
     return save;
   }
+  // Use the same lesson and rank rules as a completed campaign, without reading a real save.
+  function playtest(){
+    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+    return {...restore({interviews}),playtest:true};
+  }
   function migrate(v1){
     const interviews={};
     if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
     return restore({interviews});
   }
   function write(save,storage){
+    if(save.playtest)return;
     try{(storage??localStorage).setItem(key,JSON.stringify(save));}catch{}
   }
   function read(storage){
@@ -348,7 +354,7 @@ const Progress=(()=>{
     row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
     save.current=restore(save).current;write(save,storage);
   }
-  return {ids,skill,status,migrate,read,recordWin,recordLesson};
+  return {ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;
 
@@ -8402,7 +8408,7 @@ const TitleScreen=(()=>{
   }
   function restore(){
     try{
-      started=localStorage.getItem(startedKey)==='1';
+      started=save.playtest||localStorage.getItem(startedKey)==='1';
       const data=JSON.parse(localStorage.getItem(settingsKey));
       if(!data)return;
       audio.muted=data.muted===true;
@@ -8412,6 +8418,7 @@ const TitleScreen=(()=>{
     }catch{}
   }
   function persist(){
+    if(save.playtest)return;
     const {musicVolume,effectVolume,music,muted}=audio;
     try{localStorage.setItem(settingsKey,JSON.stringify({musicVolume,effectVolume,music,muted,calm:reduced.manual}));}catch{}
   }
@@ -8962,7 +8969,8 @@ const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
 const room=document.createElement('canvas'),cityFrame=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
-const save=Progress.read();
+const save=new URLSearchParams(window.location.search).get('test')==='1'?Progress.playtest():Progress.read();
+if(save.playtest)document.title='Тест 100% · '+document.title;
 const controls=new Map();
 const used=new Set();
 const systemMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -8970,12 +8978,13 @@ const reduced={get matches(){return this.manual??systemMotion.matches;}};
 TitleScreen.restore();
 let mode='title', slide=0, slideTime=0, selection=0, portraitTime=0;
 const bestScores=Array(7).fill(0);
-try{
+if(!save.playtest)try{
   const stored=JSON.parse(localStorage.getItem('boss-scores-v2'))?.bestScores;
   bestScores.forEach((_,i)=>{if(Number.isSafeInteger(stored?.[i]))bestScores[i]=stored[i];});
 }catch{}
 function saveScore(){
   bestScores[game.id]=Math.max(bestScores[game.id],game.score);
+  if(save.playtest)return;
   try{localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores}));}catch{}
 }
 let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;

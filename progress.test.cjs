@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {status,migrate,read,recordLesson,recordWin,ids}=require('./progress.js');
+const {status,migrate,read,playtest,recordLesson,recordWin,ids}=require('./progress.js');
 const states=s=>ids.map(id=>status(s,id));
 test('Only lessons open first. Replays keep the best accuracy',()=>{
   const s=migrate();
@@ -13,6 +13,23 @@ test('Only lessons open first. Replays keep the best accuracy',()=>{
   assert.equal(s.interviews.ads.bestAccuracy,99);
   assert.equal(s.current,'social');
   assert.deepEqual(states(s).slice(0,3),['passed','lessons','locked']);
+});
+test('Playtest opens all offices and lessons without replacing the player save',()=>{
+  const db=new Map();
+  const storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+  const player=read(storage);
+  recordLesson(player,'ads',0,storage);
+  const preview=playtest();
+  assert.equal(preview.current,ids.at(-1));
+  assert.deepEqual(states(preview),ids.map(()=>'passed'));
+  for(const id of ids){
+    assert.deepEqual(preview.lessons[id],[true,true,true]);
+    assert.equal(preview.interviews[id].bestAccuracy,100);
+    recordLesson(preview,id,1,storage);
+    recordWin(preview,id,87,storage);
+  }
+  assert.deepEqual(read(storage),player);
+  assert.deepEqual(read(storage).lessons.ads,[true,false,false]);
 });
 test('v1 migration maps only complete matching courses and opens gaps',()=>{
   const s=migrate([15,14,15,15]);

@@ -27,12 +27,18 @@ const Progress=(()=>{
     save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
     return save;
   }
+  // Use the same lesson and rank rules as a completed campaign, without reading a real save.
+  function playtest(){
+    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+    return {...restore({interviews}),playtest:true};
+  }
   function migrate(v1){
     const interviews={};
     if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
     return restore({interviews});
   }
   function write(save,storage){
+    if(save.playtest)return;
     try{(storage??localStorage).setItem(key,JSON.stringify(save));}catch{}
   }
   function read(storage){
@@ -53,6 +59,6 @@ const Progress=(()=>{
     row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
     save.current=restore(save).current;write(save,storage);
   }
-  return {ids,skill,status,migrate,read,recordWin,recordLesson};
+  return {ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

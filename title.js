@@ -59,7 +59,7 @@ const TitleScreen=(()=>{
   }
   function restore(){
     try{
-      started=localStorage.getItem(startedKey)==='1';
+      started=save.playtest||localStorage.getItem(startedKey)==='1';
       const data=JSON.parse(localStorage.getItem(settingsKey));
       if(!data)return;
       audio.muted=data.muted===true;
@@ -69,6 +69,7 @@ const TitleScreen=(()=>{
     }catch{}
   }
   function persist(){
+    if(save.playtest)return;
     const {musicVolume,effectVolume,music,muted}=audio;
     try{localStorage.setItem(settingsKey,JSON.stringify({musicVolume,effectVolume,music,muted,calm:reduced.manual}));}catch{}
   }

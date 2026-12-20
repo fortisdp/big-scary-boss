@@ -1,6 +1,6 @@
 'use strict';
 
-let revealDistrict=-1,tapped=-1;
+let tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
 // Centre of each plot on the street lattice, then offset within its square.
 const citySites={
@@ -70,9 +70,13 @@ function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
     rect(-3,-5,2,5-stride,ink);rect(1,-5,2,4+stride,ink);
-    box(-4,-10,9,7,2,ink);rect(-3,-9,7,5,player?'#338ed1':'#b74858');rect(0,-9,1,3,paper);
+    box(-4,-10,9,7,2,ink);rect(-3,-9,7,5,player?'#36817b':'#b74858');rect(0,-9,1,3,paper);
     box(-4,-17,9,9,2,ink);rect(-3,-14,7,5,'#f8ac69');rect(-2,-13,1,2,ink);rect(2,-13,1,2,ink);
-    if(player){poly(ink,-5,-19,0,-17,2,-20,5,-15,-3,-14);rect(-4,-17,6,2,'#a64937');rect(2,-7,5,4,gold);}
+    if(player){
+      box(-5,-19,11,6,2,ink);rect(-4,-17,5,1,'#645786');
+      for(const x of [-4,1]){rect(x,-14,4,4,ink);rect(x+1,-13,2,2,paper);rect(x+1,-12,1,1,ink);}
+      rect(0,-9,1,3,'#ff8756');rect(2,-7,5,4,gold);
+    }
   });
 }
 

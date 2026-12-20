@@ -12,7 +12,9 @@ const voices=[
   {pitch:89,size:.81,pace:.79,syllables:[0,2,0,1,1,2,1],rise:1.25},
   {pitch:125,size:.93,pace:1.36,syllables:[4,3,5,1,0,3,1],rise:1.07},
   // Master Li draws out the closed, humming sounds between vowels.
-  {pitch:146,size:.94,pace:1.29,syllables:[0,1,5,0,3,1,0],rise:1.16}
+  {pitch:146,size:.94,pace:1.29,syllables:[0,1,5,0,3,1,0],rise:1.16},
+  // The applicant rehearses under his breath in the lift.
+  {pitch:171,size:1.07,pace:.94,syllables:[0,4,3,0,1,5,0],rise:1.26}
 ];
 
 // A short voiced pulse drives three damped resonators. Nasal onsets,

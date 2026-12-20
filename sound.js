@@ -114,7 +114,7 @@ class OfficeAudio {
   }
   play(what,id,perfect=false){
     if(!this.ctx||this.muted)return;
-    if(['nerves','lift','room','dark','hello','work','next'].includes(what))this.stopVoice();
+    if(['nerves','dark','hello','work','next'].includes(what))this.stopVoice();
     if(perfect)this.flourish();
     if(['hit','miss','bonus','fired','hired','correct'].includes(what))this.key(['hired','correct'].includes(what));
     if(id>=4&&['miss','correct','hired','fired','timeout'].includes(what)){
@@ -148,14 +148,9 @@ class OfficeAudio {
       case 'nerves':
         for(let i=0;i<3;i++)for(let j=0;j<2;j++)this.tone(105,52,.21,j?.25:.47,i*.49+j*.13,'triangle');
         break;
-      case 'lift':
-        this.clip('switch',.25,1.2);
-        this.tone(784,784,.56,.18,.86);this.tone(659,659,.74,.99*.16,1.1);break;
-      case 'room':
-        this.clip('drop',.65,.76);this.clip('bong',.55,.85,.19);break;
       case 'dark':
-        this.tone(97,34,1.6,.19,0,'sawtooth',121);
-        this.tone(90,67,1.5,.37,0,'triangle');this.clip('error',.14,.55,.42);break;
+        this.tone(97,34,1.2,.19,0,'sawtooth',121);
+        this.tone(90,67,1.2,.37,0,'triangle');this.clip('error',.14,.55,.42);break;
       case 'hello':
         this.clip('switch',.34,1.3);this.mumble(id,9,0,.11);break;
       case 'work':

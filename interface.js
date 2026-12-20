@@ -301,7 +301,7 @@ function resultCard(W,y,game) {
   if(hired){
     label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
     label('Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id],mid,y+26,ice,1,'center',.5);
-    action('again','Получить бейдж',mid-80,y+43,160,true);
+    action('menu','На карту',mid-80,y+43,160,true);
   }else{
     label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
     centerText(game.solution,mid,y+15,w-25,26);

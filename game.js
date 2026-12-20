@@ -142,27 +142,17 @@ function changeMode(next){
 }
 function showSlide(i){
   if(i>=storyboard.length){
-    if(afterInterview){
-      selection=revealDistrict>0?revealDistrict:game.job.index+1;
-      audio.stopVoice();choose('menu');return;
-    }
     timerStart=performance.now();
     changeMode('playing');audio.play('next',game.id);
     return;
   }
-  lastCue=-1;
-  StoryFilm.cut(i>0&&!reduced.matches);
+  const kind=storyboard[i][0];
+  StoryFilm.cut(i>0&&!reduced.matches&&kind!=='dark'&&kind!=='work');
   slide=i;slideTime=clock;
   changeMode('intro');
-  storySound(storyboard[i][0],game.id);
-}
-function promotion(){
-  afterInterview=true;
-  storyboard=careerStory(game.job,companies);
-  showSlide(0);
+  storySound(kind,game.id);
 }
 function startLevel(job,retry=false) {
-  afterInterview=false;
   storyboard=arrivalStory(job);
   if(retry){
     game.phase='typing';game.mood=game.streak=0;game.beginQuestion();
@@ -193,7 +183,11 @@ function choose(id) {
     careerOpen=false;
     visit(0);
   }
-  else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
+  else if(id==='menu'){
+    const hired=mode==='playing'&&game.phase==='hired';
+    audio.stopVoice();changeMode('lobby');
+    if(hired)CityCamera.reveal(selection);
+  }
   else if(mode==='school'){
     if(id.startsWith('topic'))openSchool(companies[Number(id.at(-1))]);
     if(id.startsWith('study'))startLesson(Number(id.at(-1)));
@@ -232,10 +226,7 @@ function choose(id) {
       studyJob=companies[game.job.index];audio.stopVoice();
       startLesson(game.reviewLesson,studyJob.lessons[game.reviewLesson].indexOf(game.question.code));
     }
-    if(id==='again'){
-      if(game.phase==='hired')promotion();
-      else if(game.phase==='fired')startLevel(game.job,true);
-    }
+    if(id==='again'&&game.phase==='fired')startLevel(game.job,true);
     if(id==='type')keys.focus({preventScroll:true});
   }
   if(document.activeElement instanceof HTMLButtonElement&&
@@ -283,7 +274,7 @@ function react(result){
     if(result==='hired'){
       const before=save.current;
       Progress.recordWin(save,game.job.id,game.accuracy);
-      revealDistrict=save.current!==before?Progress.ids.indexOf(save.current)+1:-1;
+      if(save.current!==before)selection=Progress.ids.indexOf(save.current)+1;
     }
     saveScore();
   }
@@ -350,14 +341,14 @@ document.addEventListener('keydown',e=>{
     if(key===' '||key==='Enter'){e.preventDefault();choose('forward');}
     return;
   }
-  if(key==='Escape'&&!paused&&game.phase==='hired'){promotion();choose('skip');return;}
   if(key==='Escape'){
     e.preventDefault();choose(!paused&&['fired','hired'].includes(game.phase)?'menu':'pause');return;
   }
   if(key==='Enter'){
     if(paused)choose('resume');
     else if(game.phase==='correct'&&clock-eventTime>450)nextQuestion();
-    else if(game.phase==='fired'||game.phase==='hired')choose('again');
+    else if(game.phase==='hired')choose('menu');
+    else if(game.phase==='fired')choose('again');
     return;
   }
   if(key.length!==1||paused)return;
@@ -431,7 +422,8 @@ function draw() {
     if(mode==='title')TitleScreen.ui(clock);
     else if(study)studyUI();
     else if(intro){
-      storyCaption(W,H,slide,age);soundControl(10,9,audio.muted);
+      storyCaption(W,H,slide,age);
+      if(storyboard[slide][0]!=='dark')soundControl(10,9,audio.muted);
     }else cityUI();
     finishUI();return;
   }
@@ -487,7 +479,7 @@ function frame(now) {
   if(!paused&&!document.hidden&&!Volume.open) {
     clock+=dt;
     updateTimer(now);
-    if(mode==='playing'&&game.phase==='hired'&&clock-eventTime>=3800)promotion();
+    if(mode==='intro'&&storyboard[slide][0]==='lift')liftVoice(clock-slideTime);
     if(mode==='lesson'&&lesson.step==='check'){
       const age=clock-studyTime;
       if(age>=610&&age-dt<610){

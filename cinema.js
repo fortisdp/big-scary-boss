@@ -13,30 +13,26 @@ const StoryFilm=(()=>{
     last.getContext('2d').drawImage(scene,0,0);
   }
   function transition(age,kind){
-    const memory=kind==='memory'||kind==='dark';
-    const p=between(age,0,memory?420:230);
+    // The blackout is a hard cut. Keep the boss on screen between his lines.
+    if(kind==='dark'||kind==='work')return;
+    const p=between(age,0,kind==='hello'?128:210);
     if(p>=1)return;
-    ctx.save();
-    ctx.globalAlpha=1-p;
+    ctx.save();ctx.globalAlpha=1-p;
     if(blend&&last.width===W&&last.height===H)ctx.drawImage(last,0,0);
     else rect(0,0,W,H,ink);
-    if(memory){
-      ctx.globalAlpha=.31*Math.sin(p*Math.PI);
-      rect(0,0,W,H,'#ffda91');
-    }
     ctx.restore();
   }
   // Rasterize at native resolution before scaling the pixel outlines.
   function actor(x,y,scale,draw){
     if(!portrait){
       portrait=document.createElement('canvas');
-      portrait.width=228;portrait.height=264;
+      portrait.width=228;portrait.height=334;
     }
     const prev=ctx;
-    ctx=portrait.getContext('2d');ctx.clearRect(0,0,228,264);
+    ctx=portrait.getContext('2d');ctx.clearRect(0,0,228,334);
     at(114,90,draw);
     ctx=prev;ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(portrait,round(x-114*scale),round(y-90*scale),round(228*scale),round(264*scale));
+    ctx.drawImage(portrait,round(x-114*scale),round(y-90*scale),round(228*scale),round(334*scale));
   }
   return {cut,transition,actor};
 })();
@@ -44,139 +40,143 @@ const StoryFilm=(()=>{
 function storyBackdrop(kind,job){
   switch(kind){
     case 'nerves':busInterior();break;
-    case 'walk':case 'firstDay':Commute.facade(job,kind==='firstDay');break;
-    case 'lift':break; // Doors move in front of the passenger.
-    case 'memory':case 'teacher':case 'call':at(240,103,TeaRoom.backdrop);break;
-    case 'vacancy':case 'credits':eveningOffice();break;
+    case 'building':Commute.facade(job);break;
+    case 'lift':liftInterior();break;
+    case 'dark':rect(-180,-400,880,910,'#000');break;
     default:floorArt(job.art);
   }
 }
+
 function stillFrame(kind){
-  return ({nerves:520,lift:1690,walk:1220,memory:1160,dark:1520,firstDay:1260,desk:1820,work:740})[kind]??1090;
+  return ({nerves:555,building:845,lift:1470,dark:808,work:740})[kind]??1050;
 }
 function storySound(kind,id){
   audio.stopVoice();
-  switch(kind){
-    case 'memory':
-      [523,659,784].forEach((f,i)=>audio.tone(f,f,.68,.073,i*.08));
-      audio.mentor(12,true);break;
-    case 'call':audio.tone(730,730,.18,.08);audio.tone(918,918,.18,.08,.09);audio.mentor(8,true);break;
-    case 'teacher':audio.mentor(10,true);break;
-    case 'shake':audio.mumble(id,6,1,.07);break;
-    case 'badge':audio.clip('switch',.34,1.46);audio.tone(880,880,.27,.12,.13);break;
-    case 'walk':case 'firstDay':case 'desk':break;
-    case 'salary':case 'credits':audio.flourish();break;
-    case 'vacancy':audio.tone(660,660,.25,.12);audio.tone(988,988,.48,.13,.13);break;
-    default:audio.play(kind,id);
-  }
+  if(kind==='building'){
+    audio.tone(523,523,.36,.09);
+    audio.tone(784,784,.55,.075,.14);
+  }else if(kind==='lift'){
+    lastLiftCue=0;
+    audio.clip('switch',.23,1.1);
+    audio.mumble(8,5,0,.29);
+  }else if(kind==='room')audio.mumble(8,4,0,.26);
+  else audio.play(kind,id);
 }
-// Short cues follow the action even when the volume panel pauses the film.
-let lastCue=-1;
-function storyCue(kind,t){
-  if(reduced.matches)return;
-  if(kind==='walk'||kind==='firstDay'){
-    const step=Math.floor(t/(kind==='walk'?270:310));
-    if(step!==lastCue){
-      audio.tone(step%2?133:162,54,.084,.13,0,'triangle');
-      audio.tone(900,415,.061,.044,0,'noise');
-      if(lastCue<6&&step===6)audio.tone(1047,1047,.25,.09);
-      lastCue=step;
-    }
-  }else if(kind==='desk'){
-    const key=Math.floor(t/195);
-    if(key!==lastCue&&key<10){audio.clip('key',.19,1.05+.09*(key%3));lastCue=key;}
-  }
+
+let lastLiftCue=-1;
+function liftVoice(t){
+  // Cue the two repetitions against the picture, so skipping cancels them.
+  const cue=liftCue(t);
+  if(cue===lastLiftCue)return;
+  lastLiftCue=cue;
+  if(cue===1||cue===2)audio.mumble(8,5,0);
+  if(cue===3)audio.tone(988,988,.45,.11);
 }
+
 function storyFrame(kind,job,t){
   const id=job.art;
-  const talking=!reduced.matches&&(audio.muted||!audio.effectVolume?t<1410&&t%224<122:audio.speaking());
-  storyCue(kind,t);
+  const talking=!reduced.matches&&(audio.muted||!audio.effectVolume?t%187<98&&t<(kind==='lift'?3180:1560):audio.speaking());
   switch(kind){
-    case 'nerves':
+    case 'nerves':{
       busMotion(t);
-      at(240+3*Math.sin(t/260),96+2*Math.cos(t/207),()=>candidate(t,job.index));
-      CityPaint.halo(143,95,106,'#ffb562',.21);
+      const bump=pulse(t,1510,1620,1640,1820);
+      at(240+3*Math.sin(t/247),97+2*Math.cos(t/185)-5*bump,()=>Applicant.draw(job.index,t));
+      CityPaint.halo(147,96,106,'#ffb562',.21);
       break;
-    case 'walk':case 'firstDay':Commute.cross(t,job,kind==='firstDay');break;
-    case 'lift':elevator(t,job);break;
-    case 'memory':case 'call':case 'teacher':teaScene(kind,job,t,talking);break;
-    case 'dark':lightsOut(id,t);break;
+    }
+    case 'building':Commute.doors(t);break;
+    case 'lift':enterLift(t,job.index,talking);break;
+    case 'room':
+      floorDetail(id,t);
+      at(245,0,()=>chair(id===1||id===2));
+      break;
+    case 'dark':redEyes(t);break;
     case 'hello':case 'work':{
       const offset=officeHabits[id].start;
-      const time=kind==='work'?offset+t:offset*(t/2210);
-      floorDetail(id,t+(kind==='work'?2210:0));
+      const time=kind==='work'?offset+t:offset*(t/2380);
+      floorDetail(id,t+(kind==='work'?2380:0));
       character(time,{id,talking});
       break;
     }
-    default:careerArt(kind,job,t,talking);
   }
 }
 
-function teaScene(kind,job,t,talking){
-  const memory=kind==='memory',final=kind==='teacher';
-  at(240,103,()=>TeaRoom.animate(t));
-  if(final){
-    ctx.save();ctx.beginPath();ctx.rect(95,20,155,138);ctx.clip();
-    StoryFilm.actor(170,97,.68,()=>employed(t,job));
-    ctx.restore();
-  }
-  at(final?305:240,103,()=>masterLi(t,{
-    explain:memory,bright:!memory,age:t,talking,success:memory?-1:t-260
-  }));
-  if(kind==='call'){
-    const ring=pulse(t,0,90,440,620);
-    phone(125+ring*2*Math.sin(t/33),166);
-    if(ring){
-      path(gold,2,94,102,86,96,90,91);
-      path(gold,2,154,99,163,92,162,86);
-    }
-  }
-  if(final){
-    // Two cups sit side by side on the same low tea table.
-    oval(164,169,43,6,'#25172aa1');
-    for(const x of [148,181]){
-      box(x-11,155,22,15,5,ink);box(x-9,156,18,11,4,'#e59762');
-      rect(x-7,158,14,6,paper);rect(x-7,163,14,2,'#438070');
-      oval(x,155,11,4,ink);oval(x,155,9,3,paper);oval(x,155,7,2,'#a85536');
-      TeaRoom.vapor(x,150,t+x*8);
-    }
-    return;
-  }
-  if(!memory)return;
-  const glow=ctx.createRadialGradient(240,102,61,240,102,202);
-  glow.addColorStop(0,'#ffc3650d');glow.addColorStop(.67,'#ffa3513b');glow.addColorStop(1,'#491d43be');
-  rect(-170,-290,880,790,glow);
-  for(let i=0;i<28;i++){
-    const x=240+(i%2?1:-1)*(74+i*49%113)+7*Math.cos(i+t/650),y=201-(i*39+t/28)%218;
-    const s=round(1.3+1.1*Math.sin(i+t/301));
-    if(i%3===0&&s)spark(x,y,'#ffe09b',s+1);
-    else rect(x,y,s,s,'#ffd679b0');
-  }
-  at(240,0,()=>both(()=>{
-    path('#ffdc89bb',1,-141,164,-141,182,-117,182);
-    path('#ffdc89bb',1,-141,60,-141,42,-117,42);
-    for(const y of [47,177])spark(-136,y,'#ffdb84',3);
-  }));
+function liftInterior(){
+  // Camera inside the lift facing the landing. The candidate approaches
+  // from the hall, with the doors moving behind his shoulders.
+  rect(-170,-350,860,900,'#302640');
+  at(240,0,()=>{
+    both(()=>{
+      rect(-340,-142,229,470,'#413659');
+      for(let x=-324;x<-117;x+=32){
+        rect(x,-135,3,454,'#352947');rect(x+3,-135,1,454,'#806073');
+      }
+      rect(-185,-100,26,380,ink);
+      rect(-182,-95,20,370,'#aa5851');rect(-177,-95,10,370,'#ffb557');
+      rect(-175,-95,5,370,paper);
+      rect(-161,103,44,60,'#191933');rect(-159,105,40,56,'#5d4a66');
+      rect(-144,151,22,3,ink);
+      for(let i=0;i<3;i++){
+        oval(-135,116+i*13,5,5,ink);oval(-135,116+i*13,3,3,i?'#b0867b':gold);
+      }
+      rect(-118,-106,23,506,ink);rect(-115,-108,17,505,'#92566a');
+      rect(-112,-110,9,506,'#d7805f');rect(-112,-110,3,506,'#ffd478');
+      rect(-108,-102,2,506,'#eeb572');
+      CityPaint.halo(-174,90,55,'#ffa455',.48,3);
+    });
+    rect(-96,29,192,249,'#df7e59');
+    rect(-92,35,184,204,'#ffc778');
+    for(const x of [-87,-71,60,76])rect(x,36,9,199,'#c67659');
+    rect(-53,65,106,141,ink);rect(-49,69,98,125,'#74415a');rect(-42,72,84,113,'#aa5a59');
+    rect(-90,164,180,3,'#81365a');rect(-94,170,188,153,'#955362');
+    box(-108,3,216,35,4,ink);box(-104,6,208,27,3,'#7a465b');
+    rect(-102,30,204,3,'#f9bb6d');rect(-102,7,204,2,'#d09370');
+    box(-37,10,74,18,3,ink);
+    rect(-89,12,40,6,'#ffc75f');rect(49,12,40,6,'#ffc75f');
+    rect(-89,13,40,3,paper);rect(49,13,40,3,paper);
+  });
 }
-function lightsOut(id,t){
-  if(t<740){
-    floorDetail(id,t);
-    at(245,0,()=>chair(id===1||id===2));
-  }else character(900,{id});
-  const a=between(t,420,740);
-  ctx.save();ctx.globalAlpha=a*(1-.058*between(t,740,915));
-  rect(-170,-255,840,850,'#08081c');
-  ctx.restore();
-  if(t<740)return;
-  box(189,45,111,98,25,'#08091a');
-  at(245,99,()=>both(()=>{
-    const size=round(between(t,780,1070)*7);
-    if(!size)return;
-    CityPaint.halo(-20,0,38,'#ff1631',.18+.14*size/7,.61);
-    poly('#ff1739',-38,-size-4,-7,0,-10,size,-25,size+1);
-    rect(-25,-1,12,3,'#ff8261');rect(-20,-3,3,7,'#fff4be');
-    rect(-36,-1,31,1,'#ff2536');
-    const w=round(74*pulse(t,1020,1170,1200,1540));
-    if(w)rect(-27-w,-1,w,1,'#ff344cb3');
+function enterLift(t,rank,talking){
+  const approach=between(t,0,1240),close=between(t,810,1530);
+  const steps=Math.sin(t/94)*(1-approach);
+  at(240,0,()=>{
+    both(()=>{
+      const w=round(6+90*close),x=-96;
+      rect(x,38,w,410,ink);
+      rect(x+2,38,w-5,405,'#686787');
+      if(w<12)return;
+      ctx.save();ctx.beginPath();ctx.rect(x+2,38,w-5,410);ctx.clip();
+      at(x+w-2,38,()=>{
+        rect(-90,0,85,241,'#504969');
+        rect(-90,0,84,59,'#665d7b');rect(-87,0,1,286,'#90899f');
+        poly('#93819d',-91,47,-3,2,-3,16,-91,61);
+        poly('#7f758e',-91,67,-3,22,-3,25,-91,70);
+        rect(-85,138,79,3,'#be7981');rect(-85,141,79,2,'#332f51');
+      });
+      ctx.restore();
+    });
+    const up=t>1470;
+    poly(up?gold:'#996356',-25,22,-19,15,-13,22);
+    const floor=round((rank+1)*between(t,1430,3180));
+    label('0'+floor,9,13,up?gold:'#db9161',1.5,'center',.5);
+    CityPaint.halo(0,43,104,'#ffc376',.35,.57);
+  });
+  const sway=round(5*steps);
+  StoryFilm.actor(240+sway,109+4*Math.abs(steps)+2*Math.sin(t/184),.52+.41*approach,
+    ()=>Applicant.draw(rank,t,true,talking));
+}
+
+function redEyes(t){
+  const open=between(t,203,511);
+  if(!open)return;
+  const h=round(9*open);
+  if(!h)return;
+  at(245,103,()=>both(()=>{
+    CityPaint.halo(-23,1,42,'#ff001b',open*.55,.5);
+    poly('#ed092b',-43,-h-3,-10,1,-13,h-1,-21,h+1,-32,h-1);
+    poly('#ff4e45',-40,1-h,-11,2,-31,3);
+    if(h>4){
+      rect(-27,0,9,2,'#ffb77a');rect(-23,-2,2,6,'#ffdb9d');
+    }
   }));
 }

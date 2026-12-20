@@ -479,7 +479,7 @@ function frame(now) {
   if(!paused&&!document.hidden&&!Volume.open) {
     clock+=dt;
     updateTimer(now);
-    if(mode==='intro'&&storyboard[slide][0]==='lift')liftVoice(clock-slideTime);
+    if(mode==='intro')entryAudio(storyboard[slide],clock-slideTime);
     if(mode==='lesson'&&lesson.step==='check'){
       const age=clock-studyTime;
       if(age>=610&&age-dt<610){

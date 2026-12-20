@@ -195,19 +195,19 @@ const Applicant=(()=>{
       }
     });
   }
-  function draw(rank,t,lift=false,talk=false){
+  function draw(rank,t,{inside=false,talk=false,gaze,flinch=0,smile=false}={}){
     const beat=pulse(t,180,620,750,1060)+pulse(t,1350,1770,1910,2220);
     const breath=round(3*beat),tremble=round(Math.sin(t*.043)*beat);
-    const look=lift?3-4*between(t,580,705)+2*between(t,1860,1955):
-      -3+7*between(t,425,542)-5*between(t,1170,1280)-2*between(t,1960,2040);
+    const look=gaze??(inside?3-4*between(t,580,705)+2*between(t,1860,1955):
+      -3+7*between(t,425,542)-5*between(t,1170,1280)-2*between(t,1960,2040));
     const blink=pulse(t,740,796,838,910)+pulse(t,956,999,1021,1100)+pulse(t,2110,2170,2210,2290);
     const gulp=round(2*pulse(t,1110,1200,1250,1480));
     at(0,-breath,()=>clothes(rank,breath));
-    at(look*.6,1+gulp-breath*.6,()=>face(rank,{
-      look,blink,worry:true,lift:breath,talk,gulp,drop:lift?0:round(5+17*between(t,315,2050)),
+    at(look*.6,1+gulp-breath*.6-5*flinch,()=>face(rank,{
+      look,blink,worry:!smile,lift:breath+round(3*flinch),talk,gulp,drop:inside?0:round(5+17*between(t,315,2050)),
       shine:round(3*Math.sin(t/613))
     }));
-    at(tremble,70-breath-6*beat+tremble,()=>grip(rank,round(beat)));
+    at(tremble,70-breath-6*beat+tremble-9*flinch,()=>grip(rank,round(beat)));
   }
   function portrait(n){
     clothes(n,0);

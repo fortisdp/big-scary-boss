@@ -2955,7 +2955,7 @@ const Landmarks=(()=>{
     const image=layer();ctx=image.getContext('2d');
     at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus][n]);
     const shapes={image};
-    for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['mist','#544f8e',0]]){
+    for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['mist','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
       for(let x=-d;x<=d;x++)for(let y=-d;y<=d;y++)ctx.drawImage(image,x,y);
       ctx.globalCompositeOperation='source-in';rect(0,0,136,240,color);
@@ -2987,7 +2987,7 @@ const Landmarks=(()=>{
       spark(round(a),round(b),k%3?cream:gold,round(intensity*(k%2?2:3)));
     }
   }
-  function paint(n,x,y,state,active,time,fog){
+  function paint(n,x,y,state,active,time,fog=0){
     const b=spriteFor(n),color=palettes[n][3];
     const locked=state==='locked';
     if(!n){
@@ -2997,16 +2997,20 @@ const Landmarks=(()=>{
       ctx.save();ctx.globalAlpha=active?1:pulse;
       ctx.drawImage(b.selected,x-68,y-202);ctx.restore();
     }
-    const glow=active?'selected':state==='interview'||state==='passed'?'ready':null;
+    const glow=locked?null:active?'selected':state==='interview'||state==='passed'?'ready':null;
     if(n&&glow){
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-202);
     }
     ctx.drawImage(b.image,x-68,y-202);
-    if(fog&&!active){
-      ctx.save();ctx.globalAlpha=.22*fog;ctx.drawImage(b.mist,x-68,y-202);ctx.restore();
+    if(fog){
+      ctx.save();
+      ctx.globalAlpha=(active && locked ? .59 : .74)*fog;
+      ctx.drawImage(b.mist,x-68,y-202);ctx.restore();
     }
+    if(locked)return;
     at(x,y,()=>{
+      ctx.globalAlpha*=1-fog;
       if(!n){
         studyLight(time);
         for(const s of [-1,1]){
@@ -3032,12 +3036,10 @@ const Landmarks=(()=>{
       }
       if(n===6)halo(0,-45,24,'#ff8642',.27);
       if(n===4)halo(0,-53,24,'#52f6ff',.26);
-      if(!locked||active){
-        halo(0,-10,26,color,.4);halo(0,18,25,'#ffb474',.51,.63);
-        if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
-        if(n===1)halo(5,-33,24,'#ff7b3a',.35);
-        if(n===7)halo(14,-128,31,'#4ffbee',.67);
-      }
+      halo(0,-10,26,color,.4);halo(0,18,25,'#ffb474',.51,.63);
+      if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
+      if(n===1)halo(5,-33,24,'#ff7b3a',.35);
+      if(n===7)halo(14,-128,31,'#4ffbee',.67);
       if(n&&(time/800+n*.46)%2<1){
         const y=[-70,-38,-59,-89,-98,-123,-145,-187][n];
         light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);
@@ -4379,18 +4381,46 @@ const CityWorld=(()=>{
       slab(-1,0,7,6,['#ffdfb4','#c36b66','#684360']);light(4,-7,cream,8);
     });
   }
-  function fog(x,y,n,t,strength){
-    const rand=rng(324+n);
-    ctx.save();ctx.globalAlpha=strength;
-    for(let i=0;i<6;i++){
-      const dx=(rand()-.5)*84+Math.sin(t/2700+n+i)*6+(1-strength)*(i%2?1:-1)*62;
-      const dy=rand()*35-18;
-      const width=rand()*34+24;
-      box(x+dx-width/2,y+dy,width,6,3,'#b8bbe33b');
-      box(x+dx-width*.4,y+dy-3,width*.6,6,3,'#bfc6ec2d');
-      rect(x+dx-width*.5,y+dy+8,width*.58,1,'#d5eaf94d');
-    }
-    ctx.restore();
+  // The lock stays over the facade even when the job card is selected.
+  // Use the same world grid as the building so fog travels with the camera.
+  function fog(x,y,n,t,strength,locked){
+    const drift=Math.sin(t/1760+n*1.7),lift=round(1.5*Math.sin(t/1120+n));
+    const clear=1-strength;
+    at(x,y,()=>{
+      ctx.globalAlpha*=strength;
+      // Low banks drift towards the edges as the district opens.
+      for(const s of [-1,1]){
+        const dx=s*(19+clear*32)+round(drift*5);
+        const dy=s*4+lift;
+        box(dx-34,dy-6,66,12,6,'#9aaada66');
+        box(dx-27,dy-10,44,11,5,'#b7c8ed54');
+        rect(dx-19,dy+8,35,2,'#c0d5ff87');
+        rect(dx-28,dy+11,22,1,'#d3deff88');
+      }
+      const middle=round(towerHeights[n]*.39);
+      at(round(drift*2),-middle+lift,()=>{
+        // Two-tone cloud rim, with short translucent wisps on each side.
+        for(const s of [-1,1]){
+          const u=round(s*(37+clear*26)+drift*4);
+          box(u-14,s*3,29,5,2,'#aebfe987');
+          rect(u-8,-5+s*5,18,2,'#d0dfff98');
+        }
+        for(const [dy,c] of [[3,'#141a39ad'],[1,'#526393'],[-1,'#a0b1de'],[-3,'#c3cfed']]){
+          box(-31,dy-3,63,15,7,c);
+          oval(-17,dy,11,10,c);oval(-3,dy-4,15,14,c);oval(14,dy,11,11,c);
+        }
+        path('#edf4ff',2,-17,-9,-13,-15,-8,-18,-2,-19,3,-18);
+        path('#dfeaff',1,10,-11,16,-12,20,-10);
+        rect(-25,4,9,2,'#e1eaff');rect(14,1,10,1,'#ebf2ff');
+        if(locked){
+          // The shackle is open to the cloud colour so it reads at 75% zoom.
+          box(-7,-13,15,15,5,'#222440');box(-4,-10,9,10,3,'#c3cfed');
+          box(-10,-5,21,16,3,'#222440');
+          box(-8,-3,17,12,2,'#454e7e');rect(-6,-3,13,1,'#6a77a1');
+          oval(0,1,2,2,paper);rect(-1,2,3,5,paper);
+        }
+      });
+    });
   }
   function draw(t){
     const {width,height}=layout;
@@ -4414,7 +4444,7 @@ const CityWorld=(()=>{
       const {px:x,py:y}=b,state=districtStatus(save,n);
       const mist=state==='locked'?1:n===revealDistrict&&!reduced.matches?Math.max(0,1-(clock-cityArrival)/1750):0;
       Landmarks.paint(n,x,y,state,selection===n,t,mist);
-      if(mist&&selection!==n)fog(x,y,n,t,mist);
+      if(mist)fog(x,y,n,t,mist,state==='locked');
     }
     const vignette=ctx.createRadialGradient(width/2,layout.bottom/2,layout.bottom*.22,width/2,layout.bottom/2,Math.hypot(width,layout.bottom)/2);
     vignette.addColorStop(0,'#14123b00');vignette.addColorStop(.68,'#1519420c');vignette.addColorStop(1,'#110f35a0');
@@ -4523,12 +4553,11 @@ function cityPanel(x,y,w,h,rim='#7787b3'){
 let careerOpen=false;
 function mapHeader(){
   const passed=companies.filter(c=>save.interviews[c.id].passed);
-  const role=passed.at(-1)?.role||'Кандидат';
-  const terms=Object.values(save.lessons).flat().filter(Boolean).length*5;
+  const role=Career.role(save);
   const w=174;
-  cityPanel(6,6,w,40,'#679bc2');
+  cityPanel(6,6,w,40,hover==='career'?gold:'#679bc2');
   const mapAvatar=Career.image(Career.rank(save));
-  target('career','Карьера · '+role,8,8,36,36);
+  target('career','Карьера · '+role,6,6,w,40);
   ctx.imageSmoothingEnabled=false;
   box(10,10,33,33,2,hover==='career'?gold:ink);ctx.drawImage(mapAvatar,11,11,31,31);
   label('МАРКЕТИНГ И АНАЛИТИКА',47,11,gold,1,'left',0);
@@ -4536,30 +4565,18 @@ function mapHeader(){
   for(let i=0;i<7;i++){
     box(47+i*18,36,17,5,1,ink);rect(48+i*18,37,15,3,i<passed.length?mint:'#4b5678');
   }
-  const x=W-112;
-  const menuX=W>=353?W-171:W-60,menuY=W>=353?6:36;
-  action('home','В меню',menuX,menuY,53);
-  cityPanel(x,6,71,25);
-  at(x+6,12,()=>{
-    poly('#4ccccb',0,0,6,2,13,0,13,11,6,13,0,11);
-    poly(paper,1,0,6,1,12,0,12,9,6,11,1,9);rect(6,1,1,10,'#d3904f');
-    for(let j=0;j<3;j++)rect(2,2+j*2,3,1,'#8c6870');
-  });
-  label(terms+'/105',x+64,14,mint,1,'right',.5);
+  action('home','В меню',W-93,6,53);
   soundControl(W-33,6,audio.muted);
 }
 function mapMarker(n,b,state,s){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
-  const h=14,w=locked||passed?24:15;
+  const h=14,w=passed?24:15;
   const x=round(b.x-32/s-w/2),y=round(b.y-(towerHeights[n]-4)/s);
   if(n){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
-    if(locked){
-      box(x+13,y+2,6,6,2,color);rect(x+14,y+3,4,3,ink);
-      box(x+12,y+5,8,5,1,color);rect(x+15,y+6,2,3,ink);
-    }else if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
+    if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
   }
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
@@ -7460,6 +7477,15 @@ function studyAnnouncement(){
 const Career=(()=>{
   const portraits=new Map();
   function rank(s){return Progress.ids.findLastIndex(id=>s.interviews[id].passed)+1;}
+  function role(s){return companies[rank(s)-1]?.role||'Кандидат';}
+  function knowledge(s){
+    let learned=0,total=0;
+    for(const job of companies)job.lessons.forEach((terms,i)=>{
+      total+=terms.length;
+      if(s.lessons[job.id][i])learned+=terms.length;
+    });
+    return {learned,total};
+  }
   function suit(n){
     if(n<2){rumpledSuit();return;}
     const jacket=['','','#47769a','#2b7585','#355e8c','#2d6677','#32456c','#36305d'][n];
@@ -7552,18 +7578,34 @@ const Career=(()=>{
     if(n>=6)spark(128,70,paper,3);
     ctx=scene;portraits.set(n,tile);return tile;
   }
+  function studyButton(x,y){
+    const {learned,total}=knowledge(save),w=168,h=39,on=hover==='careerLessons';
+    box(x,y,w,h,4,ink);
+    box(x+1,y+1,w-2,h-3,3,on?gold:'#547595');
+    box(x+2,y+2,w-4,h-5,2,on?'#31486a':'#19243f');
+    at(x+8,y+9,()=>{
+      poly('#1b748b',0,2,10,4,21,2,21,18,11,21,0,18);
+      poly('#52c6c5',0,1,10,3,21,1,21,16,11,19,0,16);
+      poly(paper,2,0,10,2,19,0,19,14,10,16,2,14);
+      rect(10,2,1,14,'#d3904f');
+      for(let j=0;j<3;j++)rect(4,4+j*3,4,1,'#9f6a6b');
+      rect(15,0,2,6,'#ec7653');
+    });
+    label('Изучено терминов',x+36,y+6,ice,1,'left',.5);
+    label(learned+' / '+total,x+36,y+19,mint,1.5,'left',.5);
+    path(on?gold:ice,2,x+153,y+14,x+157,y+18,x+153,y+22);
+    target('careerLessons','Изучено терминов '+learned+' из '+total+'. К урокам',x,y,w,h);
+  }
   function card(){
-    const r=rank(save),role=r?companies[r-1].role:'Кандидат';
+    const r=rank(save),title=role(save);
     const x=round(W/2)-144,y=round(H/2)-112;
-    const learned=Object.values(save.lessons).flat().filter(Boolean).length*5;
     rect(0,0,W,H,'#0b0d27bf');cityPanel(x,y,288,224,'#a1b3ce');
     soundControl(x+253,y+6,audio.muted);
     label('КАРЬЕРА',x+144,y+13,gold,2,'center',1);
     box(x+14,y+37,85,85,4,ink);ctx.imageSmoothingEnabled=false;
     ctx.drawImage(image(r),x+17,y+40,79,79);
-    label(role,x+109,y+47,paper,measure(role,1.5,.5)<164?1.5:1,'left',.5);
-    label('Изучено терминов',x+109,y+68,ice,1,'left',.5);
-    label(learned+' / 105',x+109,y+81,mint,2,'left',.5);
+    label(title,x+109,y+42,paper,measure(title,1.5,.5)<164?1.5:1,'left',.5);
+    studyButton(x+106,y+60);
     label('Офисов пройдено  '+companies.filter(c=>save.interviews[c.id].passed).length+' / 7',x+109,y+105,paper,1,'left',.5);
     for(let j=0;j<8;j++){
       const u=x+15+j*33;
@@ -7574,7 +7616,7 @@ const Career=(()=>{
     label(r===7?'Все повышения получены':'Дальше · '+companies[r].role,x+144,y+168,gold,1,'center',.5);
     action('closeCareer','Карта',x+14,y+187,260,true);
   }
-  return {image,rank,card};
+  return {image,rank,role,knowledge,card};
 })();
 if(typeof module!=='undefined')module.exports=Career;
 
@@ -7659,14 +7701,15 @@ const TitleScreen=(()=>{
     const stack=H>W*1.03;
     const mid=round(stack?W/2:W*.252);
     const w=Math.min(stack?222:202,round(W*(stack?.72:.415)));
-    const gap=stack?Math.min(46,round(H*.079)):Math.min(39,round(H*.126));
-    const buttons=round(stack?H-3*gap-23:H*.532);
+    const gap=stack?Math.max(30,Math.min(46,round(H*.079))):Math.min(39,round(H*.126));
+    const extra=continuing()?9:0;
+    const buttons=round(stack?H-3*gap-23:H*.532)-extra;
     const x=round(stack?W/2:W*.744);
     const rail=round(stack?buttons-14:H*.755);
     const size=stack?Math.min(W/201,(rail-H*.335-14)/130):Math.min(W*.49/180,H*.677/132);
     const top=round(stack?Math.min(rail-131*size-50,H*.31):H*.146);
     const lw=round(stack?Math.min(W*.83,top*2.05):Math.min(W*.423,H*.753));
-    return {stack,mid,w,gap,buttons,x,rail,size,lw};
+    return {stack,mid,w,gap,buttons,x,rail,size,lw,extra};
   }
   function skyline(){
     const {x,rail,size}=layout();
@@ -7872,8 +7915,8 @@ const TitleScreen=(()=>{
       rect(a,b,w,h,palette[k]);if(top)rect(a,b,w,large?2:1,'#fffde1');
     }
   }
-  function button(id,caption,x,y,w,on){
-    const primary=id==='begin',h=primary?29:25;
+  function button(id,caption,x,y,w,on,extra=0){
+    const primary=id==='begin',h=primary?29+extra:25;
     box(x-2,y-2,w+4,h+6,5,'#120f28');
     box(x,y,w,h+2,4,primary?'#9f3440':'#141c39');
     box(x,y,w,h-1,3,primary?'#e98138':on?'#738ed1':'#53639a');
@@ -7886,8 +7929,21 @@ const TitleScreen=(()=>{
       poly('#ffe78a',a+s*(8+k),y+7,a+s*(8+k),y+h-7,a+1*s,y+h/2);
     }
     const fontSize=primary&&measure(caption,2,.5)<w-13?2:1.5;
-    label(caption,x+w/2,y+(primary?fontSize===2?6:8:5),primary?ink:on?gold:paper,fontSize,'center',.5);
-    if(age>=OpeningScore.buttons[options.indexOf(id)])target(id,caption,x,y,w,h+2);
+    const top=extra?4:primary?(fontSize===2?6:8):5;
+    label(caption,x+w/2,y+top,primary?ink:on?gold:paper,fontSize,'center',.5);
+    const role=extra?Career.role(save):'';
+    if(role){
+      const half=round(measure(role,1,.5)/2);
+      for(const side of [-1,1])rect(x+w/2+side*(half+11)-4,y+26,8,1,'#c47a34');
+      label(role,x+w/2,y+23,'#633047',1,'center',.5);
+    }
+    if(age>=OpeningScore.buttons[options.indexOf(id)]){
+      target(id,caption,x,y,w,h+2);
+      if(primary){
+        const btn=controls.get(id),description=role?'Текущая должность · '+role:'';
+        if(btn.ariaDescription!==description)btn.ariaDescription=description;
+      }
+    }
   }
   // Original comic lettering on a small, hard-edged speech balloon.
   const balloon=document.createElement('canvas');
@@ -7942,7 +7998,7 @@ const TitleScreen=(()=>{
     ctx.globalAlpha=1;
   }
   function home(t){
-    const {stack,mid,w,buttons,lw,gap,rail,x:bossX,size}=layout();
+    const {stack,mid,w,buttons,lw,gap,rail,x:bossX,size,extra}=layout();
     const ready=phase==='ready',waiting=phase==='waiting';
     if(phase==='checking')return;
     const titleH=round(lw*(7/65+7/31))+10;
@@ -7979,16 +8035,16 @@ const TitleScreen=(()=>{
       target('opening',waiting?'Нажми для старта':'Пропустить заставку',0,34,W,bottom-34);
       if(waiting)return;
     }
-    const captions=[continuing()?'Продолжить':'Начать игру','Настройки','Об игре'];
+    const captions=[extra?'Продолжить':'Начать игру','Настройки','Об игре'];
     const index=options.includes(hover)?options.indexOf(hover):focusIndex;
     options.forEach((id,i)=>{
-      const x=mid-w/2,y=buttons+i*gap+(i?3:0);
+      const x=mid-w/2,y=buttons+i*gap+(i?3+extra:0);
       const dt=age-OpeningScore.buttons[i];
       if(dt<-.131)return;
       const p=between(dt,-.13,0);
       ctx.save();ctx.globalAlpha=p;
       ctx.translate(round((p-1)*(stack?0:44)+3*pulse(dt,-.04,0,0,.09)),round((1-p)*(stack?12:0)));
-      button(id,captions[i],x,y,w,index===i);
+      button(id,captions[i],x,y,w,index===i,i?0:extra);
       ctx.restore();
     });
     if(!ready)return;
@@ -7996,8 +8052,7 @@ const TitleScreen=(()=>{
       target('replayOpening','Повторить заставку',bossX-54*size,rail-127*size,108*size,96*size);
     }
     if(H>405&&stack){
-      const c=continuing()?('Изучено терминов  '+Object.values(save.lessons).flat().filter(Boolean).length+' / 105'):'Маркетинг и аналитика';
-      label(c,mid,buttons+gap*3+2,ice,1,'center',.5);
+      label('Маркетинг и аналитика',mid,buttons+extra+gap*3+2,ice,1,'center',.5);
     }
   }
   function screen(){
@@ -8372,7 +8427,11 @@ function choose(id) {
   else if(mode==='lobby'&&id==='home')TitleScreen.enter();
   else if(mode==='lobby'&&(id==='career'||id==='closeCareer')){
     careerOpen=id==='career';audio.tone(390,careerOpen?600:290,.14,.12);
-    live.textContent=careerOpen?'Карьера. '+(companies[Career.rank(save)-1]?.role||'Кандидат'):'Карта города.';
+    live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';
+  }
+  else if(mode==='lobby'&&careerOpen&&id==='careerLessons'){
+    careerOpen=false;
+    visit(0);
   }
   else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
   else if(mode==='school'){

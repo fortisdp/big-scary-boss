@@ -189,7 +189,11 @@ function choose(id) {
   else if(mode==='lobby'&&id==='home')TitleScreen.enter();
   else if(mode==='lobby'&&(id==='career'||id==='closeCareer')){
     careerOpen=id==='career';audio.tone(390,careerOpen?600:290,.14,.12);
-    live.textContent=careerOpen?'Карьера. '+(companies[Career.rank(save)-1]?.role||'Кандидат'):'Карта города.';
+    live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';
+  }
+  else if(mode==='lobby'&&careerOpen&&id==='careerLessons'){
+    careerOpen=false;
+    visit(0);
   }
   else if(id==='menu'){audio.stopVoice();changeMode('lobby');}
   else if(mode==='school'){

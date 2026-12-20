@@ -77,14 +77,15 @@ const TitleScreen=(()=>{
     const stack=H>W*1.03;
     const mid=round(stack?W/2:W*.252);
     const w=Math.min(stack?222:202,round(W*(stack?.72:.415)));
-    const gap=stack?Math.min(46,round(H*.079)):Math.min(39,round(H*.126));
-    const buttons=round(stack?H-3*gap-23:H*.532);
+    const gap=stack?Math.max(30,Math.min(46,round(H*.079))):Math.min(39,round(H*.126));
+    const extra=continuing()?9:0;
+    const buttons=round(stack?H-3*gap-23:H*.532)-extra;
     const x=round(stack?W/2:W*.744);
     const rail=round(stack?buttons-14:H*.755);
     const size=stack?Math.min(W/201,(rail-H*.335-14)/130):Math.min(W*.49/180,H*.677/132);
     const top=round(stack?Math.min(rail-131*size-50,H*.31):H*.146);
     const lw=round(stack?Math.min(W*.83,top*2.05):Math.min(W*.423,H*.753));
-    return {stack,mid,w,gap,buttons,x,rail,size,lw};
+    return {stack,mid,w,gap,buttons,x,rail,size,lw,extra};
   }
   function skyline(){
     const {x,rail,size}=layout();
@@ -290,8 +291,8 @@ const TitleScreen=(()=>{
       rect(a,b,w,h,palette[k]);if(top)rect(a,b,w,large?2:1,'#fffde1');
     }
   }
-  function button(id,caption,x,y,w,on){
-    const primary=id==='begin',h=primary?29:25;
+  function button(id,caption,x,y,w,on,extra=0){
+    const primary=id==='begin',h=primary?29+extra:25;
     box(x-2,y-2,w+4,h+6,5,'#120f28');
     box(x,y,w,h+2,4,primary?'#9f3440':'#141c39');
     box(x,y,w,h-1,3,primary?'#e98138':on?'#738ed1':'#53639a');
@@ -304,8 +305,21 @@ const TitleScreen=(()=>{
       poly('#ffe78a',a+s*(8+k),y+7,a+s*(8+k),y+h-7,a+1*s,y+h/2);
     }
     const fontSize=primary&&measure(caption,2,.5)<w-13?2:1.5;
-    label(caption,x+w/2,y+(primary?fontSize===2?6:8:5),primary?ink:on?gold:paper,fontSize,'center',.5);
-    if(age>=OpeningScore.buttons[options.indexOf(id)])target(id,caption,x,y,w,h+2);
+    const top=extra?4:primary?(fontSize===2?6:8):5;
+    label(caption,x+w/2,y+top,primary?ink:on?gold:paper,fontSize,'center',.5);
+    const role=extra?Career.role(save):'';
+    if(role){
+      const half=round(measure(role,1,.5)/2);
+      for(const side of [-1,1])rect(x+w/2+side*(half+11)-4,y+26,8,1,'#c47a34');
+      label(role,x+w/2,y+23,'#633047',1,'center',.5);
+    }
+    if(age>=OpeningScore.buttons[options.indexOf(id)]){
+      target(id,caption,x,y,w,h+2);
+      if(primary){
+        const btn=controls.get(id),description=role?'Текущая должность · '+role:'';
+        if(btn.ariaDescription!==description)btn.ariaDescription=description;
+      }
+    }
   }
   // Original comic lettering on a small, hard-edged speech balloon.
   const balloon=document.createElement('canvas');
@@ -360,7 +374,7 @@ const TitleScreen=(()=>{
     ctx.globalAlpha=1;
   }
   function home(t){
-    const {stack,mid,w,buttons,lw,gap,rail,x:bossX,size}=layout();
+    const {stack,mid,w,buttons,lw,gap,rail,x:bossX,size,extra}=layout();
     const ready=phase==='ready',waiting=phase==='waiting';
     if(phase==='checking')return;
     const titleH=round(lw*(7/65+7/31))+10;
@@ -397,16 +411,16 @@ const TitleScreen=(()=>{
       target('opening',waiting?'Нажми для старта':'Пропустить заставку',0,34,W,bottom-34);
       if(waiting)return;
     }
-    const captions=[continuing()?'Продолжить':'Начать игру','Настройки','Об игре'];
+    const captions=[extra?'Продолжить':'Начать игру','Настройки','Об игре'];
     const index=options.includes(hover)?options.indexOf(hover):focusIndex;
     options.forEach((id,i)=>{
-      const x=mid-w/2,y=buttons+i*gap+(i?3:0);
+      const x=mid-w/2,y=buttons+i*gap+(i?3+extra:0);
       const dt=age-OpeningScore.buttons[i];
       if(dt<-.131)return;
       const p=between(dt,-.13,0);
       ctx.save();ctx.globalAlpha=p;
       ctx.translate(round((p-1)*(stack?0:44)+3*pulse(dt,-.04,0,0,.09)),round((1-p)*(stack?12:0)));
-      button(id,captions[i],x,y,w,index===i);
+      button(id,captions[i],x,y,w,index===i,i?0:extra);
       ctx.restore();
     });
     if(!ready)return;
@@ -414,8 +428,7 @@ const TitleScreen=(()=>{
       target('replayOpening','Повторить заставку',bossX-54*size,rail-127*size,108*size,96*size);
     }
     if(H>405&&stack){
-      const c=continuing()?('Изучено терминов  '+Object.values(save.lessons).flat().filter(Boolean).length+' / 105'):'Маркетинг и аналитика';
-      label(c,mid,buttons+gap*3+2,ice,1,'center',.5);
+      label('Маркетинг и аналитика',mid,buttons+extra+gap*3+2,ice,1,'center',.5);
     }
   }
   function screen(){

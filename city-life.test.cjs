@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 global.Progress=require('./progress.js');
+global.companies=require('./content.js').companies;
 global.round=Math.round;
 const {cityLayout,blocks}=require('./city.js');
 const Career=require('./career.js');
@@ -11,23 +12,42 @@ const radio=require('./city-music.js');
 test('Portrait follows the highest promotion even after replay or migration',()=>{
   const s=Progress.migrate();
   assert.equal(Career.rank(s),0);
+  assert.equal(Career.role(s),'Кандидат');
   for(const [n,id] of Progress.ids.entries()){
     for(let j=0;j<3;j++)Progress.recordLesson(s,id,j);
     assert.equal(Career.rank(s),n);
     Progress.recordWin(s,id,90);
     assert.equal(Career.rank(s),n+1);
+    assert.equal(Career.role(s),companies[n].role);
     Progress.recordWin(s,'ads',100);
     assert.equal(Career.rank(Progress.read({getItem:()=>JSON.stringify(s)})),n+1);
   }
-  assert.equal(Career.rank(Progress.migrate([0,0,15])),4);
+  const imported=Progress.migrate([0,0,15]);
+  assert.equal(Career.rank(imported),4);
+  assert.equal(Career.role(imported),'Middle');
+  assert.deepEqual(Career.knowledge(imported),{learned:15,total:105});
+});
+test('Career counts terms once per completed lesson, independent of position and previews',()=>{
+  const s=Progress.migrate();
+  assert.deepEqual(Career.knowledge(s),{learned:0,total:105});
+  Progress.recordLesson(s,'social',0);
+  for(const i of [0,1,0])Progress.recordLesson(s,'ads',i);
+  assert.deepEqual(Career.knowledge(s),{learned:10,total:105});
+  assert.equal(Career.role(s),'Кандидат');
+  for(const id of Progress.ids){
+    for(let i=0;i<3;i++)Progress.recordLesson(s,id,i);
+    Progress.recordWin(s,id,95);
+  }
+  const restored=Progress.read({getItem:()=>JSON.stringify(s)});
+  assert.deepEqual(Career.knowledge(restored),{learned:105,total:105});
+  assert.equal(Career.role(restored),'Head of Marketing');
 });
 test('The eight central secrets fit the initial map, outside buildings and controls',()=>{
   for(let i=440;i<=2420;i+=5){
     const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
     const l=cityLayout(w,h),spots=Secrets.places(l),occupied=blocks(w,h);
     assert.equal(new Set(spots.map(s=>s.id)).size,8);
-    occupied.push({left:6,top:6,right:180,bottom:46},{left:w-144,top:6,right:w-7,bottom:31});
-    if(w<327)occupied.push({left:w-33,top:36,right:w-7,bottom:61});
+    occupied.push({left:6,top:6,right:180,bottom:46},{left:w-93,top:6,right:w-7,bottom:31});
     for(const p of spots){
       const [x,y,b,c]=Secrets.bounds(p,l);
       assert.ok(b>0&&c>0&&x>=0&&x+b<=w+1&&y>0&&y+c<=l.dock);

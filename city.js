@@ -89,12 +89,11 @@ function cityPanel(x,y,w,h,rim='#7787b3'){
 let careerOpen=false;
 function mapHeader(){
   const passed=companies.filter(c=>save.interviews[c.id].passed);
-  const role=passed.at(-1)?.role||'Кандидат';
-  const terms=Object.values(save.lessons).flat().filter(Boolean).length*5;
+  const role=Career.role(save);
   const w=174;
-  cityPanel(6,6,w,40,'#679bc2');
+  cityPanel(6,6,w,40,hover==='career'?gold:'#679bc2');
   const mapAvatar=Career.image(Career.rank(save));
-  target('career','Карьера · '+role,8,8,36,36);
+  target('career','Карьера · '+role,6,6,w,40);
   ctx.imageSmoothingEnabled=false;
   box(10,10,33,33,2,hover==='career'?gold:ink);ctx.drawImage(mapAvatar,11,11,31,31);
   label('МАРКЕТИНГ И АНАЛИТИКА',47,11,gold,1,'left',0);
@@ -102,30 +101,18 @@ function mapHeader(){
   for(let i=0;i<7;i++){
     box(47+i*18,36,17,5,1,ink);rect(48+i*18,37,15,3,i<passed.length?mint:'#4b5678');
   }
-  const x=W-112;
-  const menuX=W>=353?W-171:W-60,menuY=W>=353?6:36;
-  action('home','В меню',menuX,menuY,53);
-  cityPanel(x,6,71,25);
-  at(x+6,12,()=>{
-    poly('#4ccccb',0,0,6,2,13,0,13,11,6,13,0,11);
-    poly(paper,1,0,6,1,12,0,12,9,6,11,1,9);rect(6,1,1,10,'#d3904f');
-    for(let j=0;j<3;j++)rect(2,2+j*2,3,1,'#8c6870');
-  });
-  label(terms+'/105',x+64,14,mint,1,'right',.5);
+  action('home','В меню',W-93,6,53);
   soundControl(W-33,6,audio.muted);
 }
 function mapMarker(n,b,state,s){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
-  const h=14,w=locked||passed?24:15;
+  const h=14,w=passed?24:15;
   const x=round(b.x-32/s-w/2),y=round(b.y-(towerHeights[n]-4)/s);
   if(n){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
-    if(locked){
-      box(x+13,y+2,6,6,2,color);rect(x+14,y+3,4,3,ink);
-      box(x+12,y+5,8,5,1,color);rect(x+15,y+6,2,3,ink);
-    }else if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
+    if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
   }
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));

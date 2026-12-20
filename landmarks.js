@@ -281,7 +281,7 @@ const Landmarks=(()=>{
     const image=layer();ctx=image.getContext('2d');
     at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus][n]);
     const shapes={image};
-    for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['mist','#544f8e',0]]){
+    for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['mist','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
       for(let x=-d;x<=d;x++)for(let y=-d;y<=d;y++)ctx.drawImage(image,x,y);
       ctx.globalCompositeOperation='source-in';rect(0,0,136,240,color);
@@ -313,7 +313,7 @@ const Landmarks=(()=>{
       spark(round(a),round(b),k%3?cream:gold,round(intensity*(k%2?2:3)));
     }
   }
-  function paint(n,x,y,state,active,time,fog){
+  function paint(n,x,y,state,active,time,fog=0){
     const b=spriteFor(n),color=palettes[n][3];
     const locked=state==='locked';
     if(!n){
@@ -323,16 +323,20 @@ const Landmarks=(()=>{
       ctx.save();ctx.globalAlpha=active?1:pulse;
       ctx.drawImage(b.selected,x-68,y-202);ctx.restore();
     }
-    const glow=active?'selected':state==='interview'||state==='passed'?'ready':null;
+    const glow=locked?null:active?'selected':state==='interview'||state==='passed'?'ready':null;
     if(n&&glow){
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-202);
     }
     ctx.drawImage(b.image,x-68,y-202);
-    if(fog&&!active){
-      ctx.save();ctx.globalAlpha=.22*fog;ctx.drawImage(b.mist,x-68,y-202);ctx.restore();
+    if(fog){
+      ctx.save();
+      ctx.globalAlpha=(active && locked ? .59 : .74)*fog;
+      ctx.drawImage(b.mist,x-68,y-202);ctx.restore();
     }
+    if(locked)return;
     at(x,y,()=>{
+      ctx.globalAlpha*=1-fog;
       if(!n){
         studyLight(time);
         for(const s of [-1,1]){
@@ -358,12 +362,10 @@ const Landmarks=(()=>{
       }
       if(n===6)halo(0,-45,24,'#ff8642',.27);
       if(n===4)halo(0,-53,24,'#52f6ff',.26);
-      if(!locked||active){
-        halo(0,-10,26,color,.4);halo(0,18,25,'#ffb474',.51,.63);
-        if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
-        if(n===1)halo(5,-33,24,'#ff7b3a',.35);
-        if(n===7)halo(14,-128,31,'#4ffbee',.67);
-      }
+      halo(0,-10,26,color,.4);halo(0,18,25,'#ffb474',.51,.63);
+      if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
+      if(n===1)halo(5,-33,24,'#ff7b3a',.35);
+      if(n===7)halo(14,-128,31,'#4ffbee',.67);
       if(n&&(time/800+n*.46)%2<1){
         const y=[-70,-38,-59,-89,-98,-123,-145,-187][n];
         light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);

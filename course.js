@@ -97,7 +97,11 @@ const LiCourse=(()=>{
     audio.mentor(book.screen==='read'?4:3,book.passed);
   }
   function open(fromLesson){
-    if(!book)book=new TeaJournal(save.playtest);
+    if(!book){
+      book=new TeaJournal(save.playtest);
+      // Both demos are temporary. Only the all-access demo starts with every case complete.
+      if(save.preview)book.done.clear();
+    }
     linked=fromLesson;
     if(linked){
       const unit=studyJob.index*3+lesson.number;

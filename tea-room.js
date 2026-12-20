@@ -5,7 +5,7 @@
 const TeaRoom=(()=>{
   const edge='#151729',wood='#4b3040',lit='#995958',jade='#487a77';
   function layout(){
-    const story=mode==='intro';
+    const story=mode==='intro'||mode==='prologue';
     const {cy,scale,side,sx=W/2,top}=story?{cy:103,scale:1,top:250,side:false}:studyLayout();
     const span=story?240:side?sx:Math.floor(W/2);
     const r=side?Math.min(107,span+3):Math.min(166,span-4);

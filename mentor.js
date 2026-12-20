@@ -341,6 +341,8 @@ function studyUI(){
   panel(mid-round(hw/2),5,hw,26);centerText(header,mid,6,hw-12,23,gold);
   if(y>430&&l.step!=='check'){
     const saying=l.step==='done'?'Знаниям тоже нужно настояться.':
+      link&&DayStory.earned(save.firstDay)&&l.job.id==='ads'&&!l.number&&!l.index?
+        'Заказ мы сдали. Теперь разберём, за что именно я заплатил.':
       ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
        'Чай заваривают по листочку, а слова собирают по буквам.',
        'Не спеши. Хорошему ответу нужно время.',
@@ -391,7 +393,7 @@ function studyUI(){
       });
     }else{
       label(['','ЧТО ЭТО','КАК РАБОТАЕТ','ПРИМЕР'][l.card],cx,y+30,gold,1,'center',.5);
-      centerText([null,t.what,t.tracks,t.example][l.card],cx,y+41,w-30,45);
+      centerText([null,t.what,t.tracks,DayStory.exampleFor(save.firstDay,l)][l.card],cx,y+41,w-30,45);
     }
     for(let i=0;i<4;i++)box(cx-22+12*i,y+104,9,6,1,i<=l.card?gold:'#545d86');
     action('backCard','Назад',x+12,y+96,81);
@@ -473,7 +475,7 @@ function studyAnnouncement(){
   if(lesson.step==='check')return 'Время проверки. Вспомни пять терминов. Время не ограничено.';
   if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ');
   const t=lesson.term;
-  if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,t.example][lesson.card];
+  if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,DayStory.exampleFor(save.firstDay,lesson)][lesson.card];
   const q=lesson.question;
   return (q.kind==='full'?q.code:q.kind==='name'?'Сокращение':'Число')+'. '+q.clue;
 }

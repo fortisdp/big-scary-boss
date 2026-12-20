@@ -9,7 +9,7 @@ const Practice=(()=>{
   ];
   const days=['Пн','Вт','Ср','Чт','Пт'];
   function status(save,k){
-    if(!k||save.playtest||save.interviews.ads.passed||save.lessons.ads.filter(Boolean).length>=k||
+    if(!k||(save.playtest&&!save.preview)||save.interviews.ads.passed||save.lessons.ads.filter(Boolean).length>=k||
       save.practice[k-1].best>=3||save.practice[k].runs)return 'training';
     return 'locked';
   }

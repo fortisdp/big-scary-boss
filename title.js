@@ -59,7 +59,7 @@ const TitleScreen=(()=>{
   }
   function restore(){
     try{
-      started=save.playtest||localStorage.getItem(startedKey)==='1';
+      started=!save.preview&&(save.playtest||!!save.firstDay||localStorage.getItem(startedKey)==='1');
       const data=JSON.parse(localStorage.getItem(settingsKey));
       if(!data)return;
       audio.muted=data.muted===true;
@@ -447,9 +447,9 @@ const TitleScreen=(()=>{
         ['BIG SCARY BOSS',mint],['Первое собеседование в маркетинге.',paper],
         ['Выучи 105 терминов у Мастера Ли.',paper],['В каждом офисе пройди три урока,',paper],
         ['затем расшифруй 15 сокращений.',paper],['Вводи ответ по буквам на английском.',paper],
-        ['Семь боссов ждут тебя в городе.',gold],['Поищи секреты на карте. Иногда',ice],
-        ['одного нажатия недостаточно.',ice]];
+        ['Семь боссов ждут тебя в городе.',gold]];
       lines.forEach(([line,c],i)=>label(line,mid,y+46+i*16,c,i?1:1.5,'center',.5));
+      action('day-replay','Сыграть «Первый день»',x+15,y+166,260);
     }
     action('backTitle','Назад',x+15,y+198,260,true);
   }
@@ -467,13 +467,18 @@ const TitleScreen=(()=>{
   function chooseItem(id){
     if(id==='opening'){advance();return;}
     if(id==='replayOpening'){playIntro();return;}
-    if(id==='begin'){
+    if(id==='begin'||id==='day-replay'){
       score?.stop();score=null;
       const resume=continuing();
       if(!started){
-        started=true;try{localStorage.setItem(startedKey,'1');}catch{}
+        started=true;
+        if(!save.playtest)try{localStorage.setItem(startedKey,'1');}catch{}
       }
-      selection=resume?Progress.ids.indexOf(save.current)+1:0;
+      menu='main';
+      if(id==='day-replay'||!resume||DayStory.pending(save.firstDay)){
+        DayComic.start(id==='day-replay'&&resume);return;
+      }
+      selection=Progress.ids.indexOf(save.current)+1;
       audio.tone(440,661,.22,.13,0,'triangle');audio.tone(880,880,.32,.094,.095);
       changeMode('lobby');CityCamera.arrive(selection);return;
     }

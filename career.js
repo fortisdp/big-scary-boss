@@ -50,6 +50,9 @@ const Career=(()=>{
     label('КАРЬЕРА',x+144,y+13,gold,2,'center',1);
     box(x+14,y+37,85,85,4,ink);ctx.imageSmoothingEnabled=false;
     ctx.drawImage(image(r),x+17,y+40,79,79);
+    if(DayStory.earned(save.firstDay)){
+      DayComic.medal(x+88,y+107,800,.62);
+    }
     label(title,x+109,y+42,paper,measure(title,1.5,.5)<164?1.5:1,'left',.5);
     studyButton(x+106,y+60);
     label('Офисов пройдено  '+companies.filter(c=>save.interviews[c.id].passed).length+' / 7',x+109,y+105,paper,1,'left',.5);

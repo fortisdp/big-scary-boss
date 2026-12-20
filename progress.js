@@ -1,5 +1,6 @@
 'use strict';
 const Progress=(()=>{
+  const day=typeof module!=='undefined'?require('./first-day.js'):DayStory;
   const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
   const key='big-scary-boss-v2';
   // Every completed lesson proves one of the three parts of a skill.
@@ -29,6 +30,8 @@ const Progress=(()=>{
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
+    const checkpoint=day.restore(data?.firstDay);
+    if(checkpoint)save.firstDay=checkpoint;
     save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
     return save;
   }
@@ -54,6 +57,11 @@ const Progress=(()=>{
     write(save,storage);
     return save;
   }
+  function recordDay(save,checkpoint,storage){
+    const next=day.restore(checkpoint);
+    if(!next||day.earned(save.firstDay)&&!day.earned(next))return;
+    save.firstDay=next;write(save,storage);
+  }
   function recordLesson(save,id,i,storage){
     if(status(save,id)==='locked'||![0,1,2].includes(i))return;
     save.lessons[id][i]=true;write(save,storage);
@@ -71,6 +79,6 @@ const Progress=(()=>{
     row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
     write(save,storage);
   }
-  return {recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  return {recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

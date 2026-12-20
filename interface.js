@@ -268,15 +268,15 @@ function keypad(W,H,answerY,game,pressed,miss) {
   });
 }
 
-function action(id,caption,x,y,w,primary=false,accessible=caption) {
+function action(id,caption,x,y,w,primary=false,accessible=caption,h=25) {
   const on=hover===id, fill=primary?(on?'#ffe991':gold):(on?'#495482':'#333b60');
-  box(x,y+2,w,24,3,'#101329');
-  box(x,y,w,24,3,primary?'#c36b2b':'#596994');
-  box(x+1,y+1,w-2,20,2,fill);
+  box(x,y+2,w,h-1,3,'#101329');
+  box(x,y,w,h-1,3,primary?'#c36b2b':'#596994');
+  box(x+1,y+1,w-2,h-5,2,fill);
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
   const s=measure(caption,1.5,.5)<w-10?1.5:1;
-  label(caption,x+w/2,y+(s===1?8:6),primary?ink:paper,s,'center',.5);
-  target(id,accessible,x,y,w,25);
+  label(caption,x+w/2,y+round((h-25)/2)+(s===1?8:6),primary?ink:paper,s,'center',.5);
+  target(id,accessible,x,y,w,h);
 }
 function pauseCard(W,H,game) {
   const w=Math.min(W-20,320),x=round((W-w)/2),y=round((H-209)/2)+12;

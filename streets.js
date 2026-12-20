@@ -29,12 +29,16 @@ const CityWorld=(()=>{
     }
   }
   function park(x,y,p,rand){
-    diamond(x,y,p-23,'#20384f');diamond(x,y,p-28,'#226060');
-    diamond(x,y,p-32,'#164956');
-    for(let k=-4;k<=4;k++)for(const s of [-1,1])line(x-63,y-31*s+k,x+63,y+31*s+k,'#777796');
-    for(let j=0;j<28;j++){
-      const u=(rand()-.5)*(p-28),v=(rand()-.5)*(p-28);
-      if(Math.abs(u)>12&&Math.abs(v)>12)tree(x+u+v,y+(u-v)/2,round(rand()*5)+5,rand()>.88);
+    // A shallow circular basin at the end of the pedestrian square.
+    for(const [r,c] of [[51,'#aa7e80'],[48,'#ecc192'],[45,'#604c6e'],[39,'#9b7180'],[32,'#433854']])
+      oval(x,y,r,round(r*.48),c);
+    for(let k=0;k<16;k++){
+      const a=k*Math.PI/8;
+      rect(x+42*Math.cos(a)-1,y+20*Math.sin(a)-1,3,2,'#ffdf90');
+    }
+    for(const s of [-1,1]){
+      for(let i=0;i<5;i++)tree(x+s*(21+i*10),y+s*(31-i*5),7+i%3,i===2);
+      streetLamp(x+55*s,y+2);lamps.push([x+55*s,y-11,cream]);
     }
     for(const [r,c] of [[29,edge],[27,'#b7aac0'],[24,'#57729e'],[22,'#1f7d9c'],[19,'#3db5d2']])
       oval(x,y-1,r,round(r/2),c);
@@ -182,7 +186,7 @@ const CityWorld=(()=>{
     for(let i=0;i<4;i++)tree(x-39-i*10,y+22-i*5,5+round(rand()*2));
   }
   function forecourt(x,y,p,n,rand){
-    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab'][n];
+    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec'][n];
     if(n===0){
       diamond(x,y,p-24,'#34635d');diamond(x,y,p-31,'#193955');
       diamond(x,y,65,'#dac086');diamond(x,y,63,'#524463');
@@ -337,7 +341,7 @@ const CityWorld=(()=>{
       road(x,y,p,rand);
       plots.push({x,y,i,j});
     }
-    lanes=MotorPool.routes(layout,rand);
+    lanes=MotorPool.routes(layout,rand).filter(([s,b])=>!Townscape.lane(layout,s,b));
     const {bridgeX,bridgeY}=layout;
     boatPath={bridgeX,bridgeY};
     water(rand,bridgeX);
@@ -345,6 +349,7 @@ const CityWorld=(()=>{
     const bg=ctx;
     layer=document.createElement('canvas');layer.width=width;layer.height=height;
     ctx=layer.getContext('2d');
+    Townscape.walks(layout,lamps,rng(816));
     const attractions=CitySecrets.places(layout);
     for(const {x,y,i,j} of plots){
       const n=points.findIndex(b=>b.i===i&&b.j===j);
@@ -352,6 +357,7 @@ const CityWorld=(()=>{
         forecourt(points[n].px,points[n].py,p,n,rand);
         streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
       }
+      if(Townscape.grove(plan,i,j))continue;
       const spot=attractions.find(q=>q.i===i&&q.j===j);
       if(spot){
         const a=spot.x,b=spot.base;
@@ -376,7 +382,7 @@ const CityWorld=(()=>{
       else{
         const district=Districts.site(plan,i,j);
         if(district)Districts.draw(district,x,y,lamps);
-        else neighbourhood(x,y,p,j,rand);
+        else Townscape.neighbourhood(i,j,x,y,rand,lamps,cottage);
       }
     }
     for(let x=14;x<width;x+=62){

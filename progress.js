@@ -24,6 +24,11 @@ const Progress=(()=>{
       save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
       save.lessons[id]=[0,1,2].map(i=>passed||data?.lessons?.[id]?.[i]===true);
     }
+    save.practice=Array.from({length:3},(_,i)=>{
+      const row=data?.practice?.[i];
+      const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
+      return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
+    });
     save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
     return save;
   }
@@ -59,6 +64,13 @@ const Progress=(()=>{
     row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
     save.current=restore(save).current;write(save,storage);
   }
-  return {ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  function recordPractice(save,id,count,score,storage){
+    if(!Number.isInteger(id)||!save.practice[id]||!Number.isInteger(count)||count<0||count>5||
+      !Number.isInteger(score)||score<0||score>500)return;
+    const row=save.practice[id];
+    row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
+    write(save,storage);
+  }
+  return {recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

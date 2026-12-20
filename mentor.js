@@ -138,10 +138,16 @@ function masterLi(t,options={}){
       rect(ax-8,ay-6,2,13,'#ffdb7d');
     },side);
   }
-  const ax=round(-28-(studying?5:18)*point+14*think),ay=round(46-(studying?23:21)*point-12*think+Math.sin(t/490)*1.2);
+  let ax=round(-28-(studying?5:18)*point+14*think),ay=round(46-(studying?23:21)*point-12*think+Math.sin(t/490)*1.2);
+  if(options.practice>=0){
+    const beat=Math.sin(t/[620,310,810][options.practice]);
+    ax=round(-42-6*point+beat*4);
+    ay=round(43-point*10+beat*(options.practice===1?5:2)-m.nod*6);
+  }
   sleeve(ax,ay,false);
   at(ax,ay,()=>{
-    if(point>.05){
+    if(options.practice>=0)WorkshopArt.tool(options.practice,t,point);
+    else if(point>.05){
       const h=round(point*17);
       box(-3,-10-h,10,h+12,5,ink);box(-1,-8-h,6,h+8,3,skin);
       rect(0,-6-h,2,3,'#ffd990');

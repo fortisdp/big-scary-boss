@@ -294,6 +294,206 @@ if(typeof module!=='undefined')module.exports.companies=companies;
 </script>
 <script>
 'use strict';
+
+// One short, untimed shift. The game never needs a network connection.
+const Practice=(()=>{
+  const rooms=[
+    {title:'Дом метрик',task:'Выбор показателя',color:'#98efa5',instruction:'Выбери метрику, которая отвечает на вопрос Ли.'},
+    {title:'Счётная палата',task:'Расчёт показателей',color:'#ffbe65',instruction:'Посчитай ответ и введи число. Единицы уже указаны.'},
+    {title:'Бюро графиков',task:'Анализ графиков',color:'#78dffc',instruction:'Отметь день на графике или выбери вывод по данным.'}
+  ];
+  const days=['Пн','Вт','Ср','Чт','Пт'];
+  function status(save,k){
+    if(!k||save.playtest||save.interviews.ads.passed||save.lessons.ads.filter(Boolean).length>=k||
+      save.practice[k-1].best>=3||save.practice[k].runs)return 'training';
+    return 'locked';
+  }
+  function info(save,k){
+    const a=rooms[k],state=status(save,k),r=save.practice[k],locked=state==='locked';
+    return {practice:k,title:a.title,grade:a.task,boss:'Мастер Ли',state,
+      status:locked?'Закрыто':r.runs?'Лучший '+r.best+'/5':'Открыто',
+      action:locked?'Как открыть':'Начать',
+      description:locked?'3/5 · '+rooms[k-1].title+' или '+(k===1?'1 урок':'2 урока')+' рекламы':'5 задач без таймера'};
+  }
+  const metricNotes={
+    CTR:'Доля кликов от показов.',CPC:'Расход на один клик.',CPM:'Цена тысячи показов.',CPL:'Расход на одну заявку.',
+    CPV:'Цена одного просмотра ролика.',CPI:'Расход на установку приложения.',CR:'Доля посетителей, выполнивших цель.',
+    AOV:'Средняя сумма заказа.',CAC:'Полные расходы на привлечение нового клиента.',ROAS:'Выручка от рекламы относительно её стоимости.',
+    OR:'Доля открывших письмо среди получивших.',CTOR:'Доля кликнувших среди открывших письмо.',ER:'Реакции относительно охвата публикации.',
+    NPS:'Готовность рекомендовать по шкале от 0 до 10.',CSAT:'Доля довольных конкретным обслуживанием.',CRR:'Доля клиентов, оставшихся с начала периода.',
+    DAU:'Число активных за день.',WAU:'Число активных за неделю.',MAU:'Число активных за месяц.',
+    MRR:'Регулярная выручка за месяц.',ARR:'Регулярная выручка в годовом выражении.',ARPU:'Выручка на пользователя, включая бесплатных.',
+    ARPPU:'Выручка на платящего пользователя.',LTV:'Ценность клиента за весь срок отношений.',NRR:'Доля сохранённой выручки старой базы с учётом расширений.'
+  };
+  // The first code is the answer. Shuffle separately from the situations.
+  const goals=[
+    [
+      ['Уличный экран дал 30 000 показов. Как сравнить цену тысячи показов с другим экраном?','CPM CPC CTR','Приведи расходы обеих площадок к одинаковому числу показов.'],
+      ['Я тестирую два заголовка. Какая доля показов каждого объявления привела к клику?','CTR CPM CPC','Сравни число кликов на каждые сто показов.'],
+      ['Один баннер принёс больше переходов, но и стоил дороже. Где дешевле сам клик?','CPC CPL CPM','Раздели бюджет каждого баннера на его клики.']
+    ],[
+      ['Гости оставляют телефон для записи. Во сколько обходится одна такая заявка?','CPL CPC CAC','Заявка уже есть, а покупку ещё предстоит подтвердить.'],
+      ['Рекламируем приложение чайной. Как измерить цену одной установки?','CPI CPV CTR','Сопоставь расходы с установками из рекламы.'],
+      ['Запустили два ролика. Хочу сравнить стоимость одного засчитанного просмотра.','CPV CPM CPC','Уточни правило зачёта просмотра на обеих площадках.']
+    ],[
+      ['Какая часть гостей, открывших письмо, нажала на ссылку с меню?','CTOR OR ER','База сравнения — только те, кто открыл письмо.'],
+      ['Касса спрашивает, доволен ли гость сегодняшней выдачей заказа. Что считать?','CSAT NPS CRR','Нас интересует оценка одного конкретного визита.'],
+      ['Спрашиваем по шкале от 0 до 10, порекомендуют ли нас друзьям. Какой индекс нужен?','NPS CSAT CR','Из доли сторонников вычтем долю критиков.']
+    ],[
+      ['Поменял форму брони. Какую долю посетителей удалось довести до подтверждения?','CR CTR CPL','Цель уже на сайте. Сравни подтверждения с числом посетителей.'],
+      ['Расходы на рекламу удвоились. Сколько выручки от неё получаем на каждый вложенный рубль?','ROAS CAC AOV','Делим связанную с рекламой выручку на рекламные расходы.'],
+      ['К каждому чаю предложили десерт. Как узнать, выросла ли средняя сумма одного заказа?','AOV ARPU LTV','Раздели выручку на число заказов. Один гость мог оформить несколько.']
+    ],[
+      ['В клубе есть бесплатный тариф. Сколько выручки за месяц приходится на одного платящего участника?','ARPPU ARPU MRR','В знаменателе оставь только тех, кто платил.'],
+      ['Гости сохраняют рецепты ежедневно. Как посчитать разных активных людей за семь дней?','WAU DAU MAU','За неделю каждого участника учти один раз.'],
+      ['Сколько регулярной выручки осталось от прежних подписчиков с учётом доплат и отмен, в процентах?','NRR CRR ARR','Исключи новичков и сравни выручку одной группы на конец и начало периода.']
+    ]
+  ];
+  function mix(list,rand){
+    const a=list.slice();
+    for(let i=a.length-1;i>0;i--){
+      const k=Math.floor(rand()*(i+1));[a[i],a[k]]=[a[k],a[i]];
+    }
+    return a;
+  }
+  function metric(i,variant,rand){
+    const [text,codes,why]=goals[i][variant],items=codes.split(' '),answer=items[0];
+    return {text,items:mix(items,rand),answer,why:metricNotes[answer]+' '+why,
+      hint:['Смотри, чем отличаются показы, клики и расходы.','За какое событие мы платим?','Определи, чьё мнение или действие важно.',
+        'Нужно измерить долю, сумму заказа или отдачу?','Уточни период и состав группы.'][i]};
+  }
+  function num(n){return String(Math.round(n*100)/100).replace('.',',');}
+  function calculation(i,v,rand){
+    const pick=a=>a[Math.floor(rand()*a.length)];
+    const money='руб.',pct='%',n=pick([4,5,8,10,12]),p=pick([12,15,24,35,45]);
+    const question=(text,unit,answer,hint,why)=>({text,unit,answer:num(answer),hint,why});
+    const ratio=(code,cost,count,event,action,mult=1)=>{
+      const suffix=mult===1000?' × 1000':'';
+      const a=cost/count*mult;
+      return question('За '+cost+' рублей получили '+count+' '+event+'. Чему равен '+code+'?',money,a,
+        code+' = расходы / '+action+suffix, cost+' / '+count+suffix+' = '+num(a)+' руб. '+metricNotes[code]);
+    };
+    const rate=(code,base,result,story,formula)=>question(story+' Найди '+code+'.',pct,result*100/base,
+      code+' = '+formula+' × 100%', result+' / '+base+' × 100% = '+num(result*100/base)+'%. '+metricNotes[code]);
+    if(i===0){
+      if(v===0)return ratio('CPC',n*10*p,n*10,'кликов','клики');
+      if(v===1)return ratio('CPL',n*5*p,n*5,'заявок','заявки');
+      return ratio('CPM',n*p*10,n*1000,'показов','показы',1000);
+    }
+    if(i===1){
+      const a=n*100,b=n*pick([2,3,6,8]);
+      if(v===0)return rate('CTR',a,b,'Баннер показали '+a+' раз. По нему кликнули '+b+' раз.','клики / показы');
+      if(v===1)return rate('CR',a,b,'На сайт зашли '+a+' человек. Бронь оформили '+b+' из них.','брони / посетители');
+      return rate('OR',a,b*5,'Доставлено '+a+' писем. Открытий от разных гостей — '+b*5+'.','открывшие / доставленные');
+    }
+    if(i===2){
+      const cost=n*50,price=pick([2.5,4.5,7.5,12.5]);
+      if(v===0)return ratio('CPC',price*cost,cost,'кликов','клики');
+      if(v===1)return rate('CTR',n*1000,price*n*10,'Показов — '+n*1000+', кликов — '+price*n*10+'.','клики / показы');
+      return question('Продали '+cost+' наборов по одному в заказе. Выручка — '+cost*(price+200)+' руб. Найди AOV.',money,price+200,
+        'AOV = выручка / заказы',cost*(price+200)+' / '+cost+' = '+num(price+200)+' руб. Это средний чек.');
+    }
+    if(i===3){
+      const a=n*50,b=a*4,c=b*3;
+      if(v===0)return rate('CTOR',b,a,'Из '+c+' адресатов письмо открыли '+b+'. По ссылке перешли '+a+' из них.','кликнувшие / открывшие');
+      if(v===1)return rate('ROAS',b,c,'На рекламу ушло '+b+' руб. Она принесла '+c+' руб. выручки при '+a+' кликах.','выручка / расходы на рекламу');
+      return question('Привлекли '+n+' новых гостей. Реклама стоила '+b+' руб., работа продавца ещё '+a+' руб. Найди CAC.',money,(a+b)/n,
+        'CAC = все расходы / новые клиенты','('+b+' + '+a+') / '+n+' = '+(a+b)/n+' руб. Считаем и работу продавца.');
+    }
+    const a=n*100,b=n*pick([60,70,80,90]),fresh=n*30;
+    if(v===0)return question('Было '+a+' клиентов. В конце месяца их '+(b+fresh)+', из них '+fresh+' новых. Найди CRR.',pct,b*100/a,
+      'Вычти новых, затем раздели на исходную базу и умножь на 100%.','('+(b+fresh)+' - '+fresh+') / '+a+' × 100% = '+b*100/a+'%. Остались '+b+' прежних клиентов.');
+    if(v===1)return question('В мае '+a+' заказов, в июне '+(a+fresh)+' заказов. На сколько процентов выросли заказы за месяц?',pct,100*fresh/a,
+      'MoM = (новое - старое) / старое × 100%','('+(a+fresh)+' - '+a+') / '+a+' × 100% = '+fresh*100/a+'%. База сравнения — май.');
+    return question('Кампания дала '+(b+fresh)+' руб. дополнительной маржи до затрат на рекламу. Реклама стоила '+a+' руб. Найди ROMI.',pct,
+      (b+fresh-a)*100/a,'ROMI = (маржа - реклама) / реклама × 100%','('+(b+fresh)+' - '+a+') / '+a+' × 100% = '+(b+fresh-a)*100/a+'%. Расходы на рекламу вычитаем один раз.');
+  }
+  function chart(i,v,rand){
+    const scale=1+Math.floor(rand()*4);
+    const values=mix([3,5,7,10,12],rand).map(x=>x*scale);
+    const unit=['Заказы','Цена клика, руб.','Заявки','CTR, %','Продажи'][i];
+    const point=(text,k,hint,why)=>({text,values,unit,answer:days[k],hint,why,point:true,bars:i!==2});
+    if(i===0||i===1){
+      const high=i===0,n=high?Math.max(...values):Math.min(...values),k=values.indexOf(n);
+      return point(high?'Отметь на графике день с наибольшим числом заказов.':'В какой день клик был дешевле всего? Отметь столбец.',
+        k,high?'Чем выше столбец, тем больше заказов.':'Найди самый низкий столбец. Цена и число кликов — разные вещи.',
+        days[k]+' — '+n+(high?'. Это максимум заказов за неделю.': ' руб. за клик. Самый дешёвый клик ещё не гарантирует дешёвую продажу.'));
+    }
+    if(i===2){
+      const shape=[[3,5,11,9,12],[4,6,5,12,10],[6,5,8,7,13]][v];
+      values.splice(0,5,...shape.map(x=>x*scale));
+      const k=2+v;
+      return point('В какой день прирост заявок к предыдущему дню был самым большим?',k,
+        'Сравни разности соседних значений. Отметь конец самого крутого подъёма.',
+        days[k-1]+' — '+values[k-1]+', '+days[k]+' — '+values[k]+'. Прибавилось '+(values[k]-values[k-1])+'. Сравниваем прирост, а не высоту точки.');
+    }
+    if(i===3){
+      const base=2+v,d=1+Math.floor(rand()*3);
+      values.splice(0,5,base,base+1,base+4,base+2,base+d);
+      return {text:'На сколько процентных пунктов вырос CTR с понедельника по пятницу?',values,unit,
+        items:mix([String(d),String(base+d),String(base+4)],rand),answer:String(d),hint:'Вычти значение в понедельник из значения в пятницу.',
+        why:(base+d)+'% - '+base+'% = '+d+' п. п. Берём крайние дни. Пик в среду здесь не нужен.'};
+    }
+    values.sort((a,b)=>a-b);
+    if(v===0||v===2){
+      const fall=v===0;
+      if(fall)values.reverse();
+      else [values[1],values[3]]=[values[3],values[1]];
+      const items=fall?['Заявок стало меньше','Бюджет сократили','Заявки подорожали']:
+        ['Кликов стало больше','CTR вырос','Клик подешевел'];
+      return {text:'Что точно известно при сравнении понедельника и пятницы?',values,unit:fall?'Заявки':'Клики',items:mix(items,rand),answer:items[0],
+        hint:fall?'Есть ли на графике расходы?':'Для CTR нужны показы. Для цены клика нужны расходы.',
+        why:fall?'Заявок было '+values[0]+', стало '+values[4]+'. Без расходов мы не знаем ни бюджет, ни цену заявки.':
+          'Было '+values[0]+' кликов, стало '+values[4]+'. Сравнить CTR и цену клика можно, если добавить показы и расходы.'};
+    }
+    const items=['Продаж стало больше','Прибыль выросла','Реклама окупилась'];
+    return {text:'Какой вывод можно сделать только по этому графику?',values,unit,items:mix(items,rand),answer:items[0],
+      hint:'Посмотри, есть ли данные о расходах или о том, кто пришёл из рекламы.',
+      why:'Продажи выросли с '+values[0]+' до '+values[4]+'. Для оценки прибыли и окупаемости не хватает расходов и данных об источнике продаж.'};
+  }
+  class Session{
+    constructor(kind,runs=0,rand=Math.random){
+      this.kind=kind;this.index=0;this.score=0;this.right=0;
+      this.tasks=Array.from({length:5},(_,i)=>[metric,calculation,chart][kind](i,(i+runs)%3,rand));
+      this.reset();
+    }
+    get task(){return this.tasks[this.index];}
+    reset(){this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;}
+    digit(c){
+      if(this.kind!==1||this.checked||this.finished)return;
+      if(c==='Backspace'){this.input=this.input.slice(0,-1);return;}
+      if(c==='-'){this.input=this.input.startsWith('-')?this.input.slice(1):'-'+this.input;return;}
+      if(this.input.length>=7)return;
+      if(c===','||c==='.'){if(!this.input.includes(','))this.input=(this.input==='-'?'-0':this.input||'0')+',';}
+      else if(/^[0-9]$/.test(c))this.input+=c;
+    }
+    submit(choice=this.input){
+      if(this.checked||this.finished||!choice)return;
+      const q=this.task;
+      if(this.kind===1){
+        if(!/^-?\d+(,\d+)?$/.test(choice))return;
+        this.good=Number(choice.replace(',','.'))===Number(q.answer.replace(',','.'));
+      }else{
+        if(!(q.items||days).includes(choice))return;
+        this.good=choice===q.answer;
+      }
+      this.checked=true;this.picked=choice;q.correct=this.good;
+      if(this.good){this.right++;this.score+=this.help?60:100;}
+      return this.good;
+    }
+    advance(){
+      if(!this.checked||this.finished)return;
+      if(this.index===4)this.finished=true;
+      else{this.index++;this.reset();}
+    }
+  }
+  return {rooms,days,metricNotes,Session,status,info};
+})();
+if(typeof module!=='undefined')module.exports=Practice;
+
+</script>
+<script>
+'use strict';
 const Progress=(()=>{
   const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
   const key='big-scary-boss-v2';
@@ -319,6 +519,11 @@ const Progress=(()=>{
       save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
       save.lessons[id]=[0,1,2].map(i=>passed||data?.lessons?.[id]?.[i]===true);
     }
+    save.practice=Array.from({length:3},(_,i)=>{
+      const row=data?.practice?.[i];
+      const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
+      return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
+    });
     save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
     return save;
   }
@@ -354,7 +559,14 @@ const Progress=(()=>{
     row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
     save.current=restore(save).current;write(save,storage);
   }
-  return {ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  function recordPractice(save,id,count,score,storage){
+    if(!Number.isInteger(id)||!save.practice[id]||!Number.isInteger(count)||count<0||count>5||
+      !Number.isInteger(score)||score<0||score>500)return;
+    const row=save.practice[id];
+    row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
+    write(save,storage);
+  }
+  return {recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;
 
@@ -2360,7 +2572,10 @@ const Landmarks=(()=>{
     ['#77c1ed','#3f619f','#344678','#8bf7ff'],
     ['#68c8b0','#2d727e','#244862','#6ff1af'],
     ['#92769c','#5d496e','#362e53','#ff8e88'],
-    ['#5ec5db','#34619d','#263e75','#46ffff']
+    ['#5ec5db','#34619d','#263e75','#46ffff'],
+    ['#74d598','#267f78','#1e4c59','#a0ffac'],
+    ['#ed9b6b','#c9734f','#734153','#ffc664'],
+    ['#938bff','#3a68af','#343578','#73efff']
   ];
   const cache=new Map();
   function roof(x,y,r,p,lights=true){
@@ -2623,12 +2838,86 @@ const Landmarks=(()=>{
     ribbon(0,-33,45,ice,2);
     door(p,49);sign(0,-17,'NEXUS',cyan);
   }
+  // The three annexes of the tea school each carry a working roof sign.
+  function targetGarden(){
+    const p=palettes[8];
+    slab(0,0,45,7,p);ribbon(0,-5,44,p[3],2);
+    for(const side of [-1,1]){
+      const x=side*30;
+      slab(x,-4,15,17,p);roof(x,-21,15,p);
+      for(let k=-1;k<2;k++)CityPaint.tree(x+k*7,-22+Math.abs(k)*3,6,k===side);
+    }
+    slab(0,0,32,35,p);
+    for(const side of [-1,1])for(let j=0;j<4;j++){
+      const u=side*(11+j*6),v=-23-j*3;
+      box(u-3,v,6,21,2,edge);rect(u-2,v+2,4,15,j%2?'#ffdc8b':'#86dcad');
+      rect(u-1,v+2,1,16,'#f5ffcb');rect(u-3,v+6,6,1,edge);
+    }
+    roof(0,-35,35,p);
+    slab(0,-39,23,5,p);ribbon(0,-44,23,cream);
+    for(const side of [-1,1])line(side*11,-40,side*5,-60,edge,3);
+    for(const [r,c] of [[20,edge],[18,p[3]],[16,edge],[15,cream],[12,'#fc5a55'],[8,cream],[5,'#ef4853'],[2,gold]])
+      oval(0,-55,r,r,c);
+    line(0,-56,21,-74,edge,4);line(1,-56,21,-74,cream,2);
+    poly('#65facc',15,-68,17,-76,23,-77,23,-72,29,-72,26,-66);
+    door(p,38);sign(0,-11,'ЦЕЛЬ',p[3]);
+  }
+  function countingHouse(){
+    const p=palettes[9];
+    slab(0,0,45,8,p);ribbon(0,-4,45,'#ff8754',2);
+    slab(0,-7,39,34,['#a75f50','#642f47','#442442']);
+    both(()=>{
+      for(let i=0;i<4;i++){
+        const x=-39+i*9,y=-40+i*4.5;
+        rect(x+3,y+3,6,25,'#241c3c');
+        box(x+4,y+7,5,17,2,'#fa9b51');rect(x+6,y+7,1,15,cream);
+        rect(x,y,5,34,'#a64d3d');rect(x,y,3,34,'#f89e56');rect(x,y,1,32,cream);
+        for(const k of [2,29])rect(x-1,y+k,7,3,'#ffcf76');
+      }
+    });
+    roof(0,-41,43,p);ribbon(0,-41,44,cream,2);
+    slab(0,-45,31,7,p);ribbon(0,-52,31,p[3]);
+    for(const s of [-1,1]){
+      slab(s*27,-51,7,6,p);oval(s*27,-60,4,5,cream);
+    }
+    box(-23,-84,47,35,4,edge);box(-21,-82,43,31,3,'#ffad57');
+    rect(-18,-79,37,25,'#46233b');rect(-14,-82,28,1,cream);
+    for(let r=0;r<3;r++){
+      const y=-75+r*8;
+      rect(-18,y,37,1,cream);
+      for(let i=0;i<4;i++){
+        const x=-15+i*6+(i>=3-r?12:0);
+        box(x-2,y-3,5,7,1,r===1?'#f46159':'#ffb33c');rect(x-1,y-2,2,3,cream);
+      }
+    }
+    door(p,46);sign(0,-13,'СЧЁТ',p[3]);
+  }
+  function chartDome(){
+    const p=palettes[10];
+    base(10,0,0,43,21,6);slab(0,-22,35,31,p);
+    for(let j=0;j<4;j++)ribbon(0,-52+j*7,35,j===2?cream:'#79b7ff',2);
+    for(const side of [-1,1])for(let j=0;j<4;j++){
+      const u=side*(10+j*8);rect(u-1,-40-j*4,3,29,edge);rect(u,-40-j*4,1,28,'#62c8f9');
+    }
+    roof(0,-54,38,p);
+    for(const [x,y,r] of [[-27,-64,4],[28,-60,3]]){
+      rect(x-1,y-21,2,32,edge);rect(x,y-21,1,30,ice);oval(x,y-21,r,r,'#ef577b');
+    }
+    oval(0,-60,30,22,edge);oval(0,-62,28,21,'#5f6adb');
+    oval(0,-68,26,19,'#63daff');oval(0,-67,25,19,'#283c95');
+    box(-24,-98,49,37,6,edge);box(-22,-96,45,33,4,p[3]);box(-20,-94,41,29,3,'#192958');
+    for(let i=-16;i<=16;i+=8)rect(i,-93,1,27,'#34507d');
+    for(let i=-89;i<-65;i+=6)rect(-19,i,39,1,'#34507d');
+    path('#74ffe8',3,-17,-72,-7,-83,2,-77,15,-90);
+    for(const [u,v] of [[-16,-71],[-6,-82],[3,-76],[16,-89]])box(u-2,v-2,5,5,1,cream);
+    door(p,43);sign(0,-13,'ТРЕНД',p[3]);
+  }
   function spriteFor(n){
     if(cache.has(n))return cache.get(n);
     const previous=ctx;
     const layer=()=>{const c=document.createElement('canvas');c.width=136;c.height=240;return c;};
     const image=layer();ctx=image.getContext('2d');
-    at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus][n]);
+    at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
     const shapes={image};
     for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
@@ -2682,7 +2971,7 @@ const Landmarks=(()=>{
       ctx.save();ctx.globalAlpha=active?1:pulse;
       ctx.drawImage(b.selected,x-68,y-202);ctx.restore();
     }
-    const glow=locked?null:active?'selected':state==='interview'||state==='passed'?'ready':null;
+    const glow=locked?null:active?'selected':state==='interview'||state==='passed'||state==='training'?'ready':null;
     if(n&&glow){
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-202);
@@ -2699,6 +2988,21 @@ const Landmarks=(()=>{
         for(const s of [-1,1]){
           halo(s*32,-53,17,'#fff2bc',.53);
           halo(s*49,-32,15,'#ffe28c',.61);
+        }
+      }
+      if(n>=8){
+        const h=[-55,-67,-80][n-8];
+        halo(0,h,48,color,.3+.13*Math.sin(time/650));
+        if(n===8)spark(22,-73,cream,round(3+2*Math.sin(time/450)));
+        if(n===9){
+          const r=round(time/1150)%3;
+          const x=-15+(2-r)*6+round(6+6*Math.sin(time/370));
+          rect(x-2,h-8+8*r-3,5,7,edge);
+          box(x-2,h-8+8*r-3,5,7,1,'#ffda73');rect(x-1,h-10+8*r,2,2,cream);
+        }
+        if(n===10){
+          const q=[[-16,-71],[-6,-82],[3,-76],[16,-89]][Math.floor(time/510)%4];
+          light(...q,cream,14);spark(...q,cream,3);
         }
       }
       if(n===5){
@@ -2723,13 +3027,13 @@ const Landmarks=(()=>{
       if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
       if(n===1)halo(5,-33,24,'#ff7b3a',.35);
       if(n===7)halo(14,-128,31,'#4ffbee',.67);
-      if(n&&(time/800+n*.46)%2<1){
+      if(n&&n<8&&(time/800+n*.46)%2<1){
         const y=[-70,-38,-59,-89,-98,-123,-145,-187][n];
         light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);
       }
     });
   }
-  return {paint};
+  return {paint,lock};
 })();
 
 </script>
@@ -2905,9 +3209,9 @@ const CitySecrets=(()=>{
   const taps=new Map();
   // Each attraction shares one plot definition with its drawing and its hit area.
   const sites={
-    wide:[[-1,-1],[-2,-2],[-2,0],[0,2],[1,-1],[2,0],[-1,3,0,-7]],
-    square:[[1,-1],[-1,-1,0,-20],[1,3],[-1,3],[2,-2],[2,0],[0,4,0,-40]],
-    narrow:[[2,-2],[-1,-3],[-2,2],[0,4],[-2,0],[2,0],[2,2]]
+    wide:[[-4,4],[-2,-2],[-2,0],[0,2],[-2,4],[2,0],[-1,3]],
+    square:[[-2,0],[-2,-2],[0,2],[0,4],[-1,-3],[2,0],[-2,4]],
+    narrow:[[1,-3],[2,0],[-1,-1,0,-10],[0,6],[0,2],[1,-1],[-2,4]]
   };
   const attractions=[
     ['light','Прожектор',55,42,38],['cinema','Кинотеатр',35,58,36],
@@ -2924,11 +3228,11 @@ const CitySecrets=(()=>{
       return {id,name,i,j,width,x,y:base-offset,base,w,h};
     });
     if(l.padX){
-      const west=plan==='wide'?-4:-3,j=plan==='wide'?0:1;
-      const step=plan==='narrow'?0:7;
-      const wx=ox+west*p+step,wy=oy+j*p/2,ex=ox-west*p-step,ey=oy+(plan==='wide'?-2:-1)*p/2;
+      const west=plan==='wide'?-5:plan==='square'?-4:-3,j=plan==='square'?2:1;
+      const eastRow=plan==='wide'?-3:plan==='square'?-2:-1;
+      const wx=ox+west*p,wy=oy+j*p/2,ex=ox-west*p,ey=oy+eastRow*p/2;
       list.push({id:'wheel',name:'Колесо обозрения',i:west,j,x:wx,base:wy,y:wy-41,w:72,h:76},
-        {id:'stars',name:'Обсерватория',i:-west,j:plan==='wide'?-2:-1,x:ex,base:ey,y:ey-26,w:70,h:67});
+        {id:'stars',name:'Обсерватория',i:-west,j:eastRow,x:ex,base:ey,y:ey-26,w:70,h:67});
     }
     list.push({id:'bridge',name:'Мост',x:bx,y:by,left:bx+3,top:by-35,w:Math.min(119,width-bx-4),h:82});
     return list;
@@ -3378,9 +3682,9 @@ if(typeof module!=='undefined')module.exports=CitySecrets;
 // have hit areas. Keep the low roofs clear of the numbered office markers.
 const Districts=(()=>{
   const sites={
-    wide:{museum:[1,-3],plaza:[-1,-3],garden:[-3,3],market:[-4,2],glass:[-4,-2],court:[-3,-3]},
-    square:{museum:[1,-3],plaza:[-1,-3],garden:[-3,3],market:[-2,4],glass:[-3,-1],court:[3,-3]},
-    narrow:{museum:[1,-5],plaza:[0,-6],garden:[-1,-5],market:[-2,4],glass:[2,-4],court:[-2,-2]}
+    wide:{museum:[1,-3],plaza:[-1,-1],garden:[-4,0],market:[3,-1],glass:[-4,-2],court:[-3,-3]},
+    square:{museum:[1,-3],plaza:[1,1],garden:[-3,1],market:[-3,5],glass:[3,-1],court:[-3,-3]},
+    narrow:{museum:[1,-5],plaza:[-2,0],garden:[-1,-5],market:[1,3],glass:[2,-4],court:[-2,-4]}
   };
   function site(plan,i,j){
     for(const [name,[a,b]] of Object.entries(sites[plan]))if(a===i&&b===j)return name;
@@ -3525,8 +3829,7 @@ const Districts=(()=>{
       person(9,28,0,blue);person(15,27,1,rose);
     }
     function plaza(){
-      ground('#524b6c');
-      for(const [r,c] of [[61,'#77748c'],[55,'#595977'],[43,tile],[40,'#433e63']])diamond(0,0,r,c);
+      for(const [r,c] of [[48,'#aa7e80'],[44,'#ecc192'],[41,'#775776'],[32,'#433e63']])oval(0,0,r,round(r/2),c);
       for(const s of [-1,1]){
         for(let i=0;i<4;i++)tree(s*(18+11*i),-25+i*5,7,i===1);
         bench(s*38,9);streetLamp(s*26,15,true);
@@ -3643,6 +3946,144 @@ if(typeof module!=='undefined')module.exports=Districts;
 <script>
 'use strict';
 
+const Townscape=(()=>{
+  const {diamond,slab,tree,tower,person,streetLamp,ribbon,cream,edge,roofVent}=CityPaint;
+  // Two joined blocks make each public space. Reserve their shared streets
+  // for pedestrians, leaving the other lanes on the original traffic clock.
+  const gardens={wide:[-4,0],square:[-4,0],narrow:[-1,-5]};
+  function lane(l,s,b){
+    const [i,j]=gardens[l.plan];
+    const d=round((2*(b-l.oy)+s*l.ox)/l.pitch);
+    return s===1?d===1:d===i+j+1;
+  }
+  function walks(l,lights,rand){
+    const [a,b]=gardens[l.plan],start=Districts.sites[l.plan].plaza;
+    for(const park of [true,false]){
+      const i=park?a:(l.plan==='narrow'?start[0]:start[0]-1);
+      const j=park?b:start[1]+(start[0]-i);
+      const x=l.ox+i*l.pitch,y=l.oy+j*l.pitch/2,s=park?1:-1;
+      at(x,y,()=>{
+        const p=(u,v)=>[u-v,s*(u+v)*.5];
+        const floor=(u,v,w,h,color)=>poly(color,...p(u,v),...p(u+w,v),...p(u+w,v+h),...p(u,v+h));
+        for(const [m,c] of [[0,edge],[2,'#ada0ab'],[5,park?'#376c6d':'#d99c86'],[7,park?'#164b52':'#78586c']])
+          floor(-46+m,-46+m,204-2*m,92-2*m,c);
+        if(park){
+          // One long, irregular shoreline winds between the two plots.
+          for(const [r,color] of [[5,'#21414c'],[3,'#598589'],[1,'#22537a'],[0,'#267891']]){
+            for(const [px,py,w] of [[30,16,18],[48,20,19],[58,28,21],[70,37,22],[90,42,15]])
+              oval(px,py,w+r,round((w+r)*.55),color);
+          }
+          for(let n=0;n<36;n++)rect(24+2*n,round(11+n*.95+rand()*9),2+rand()*5,1,'#89dfd68c');
+          for(let k=0;k<18;k++){
+            const u=k*9-24,v=rand()*10+26;
+            tree(...p(u,-v),6+round(rand()*6),k%5===1);
+          }
+          for(let k=0;k<9;k++)tree(...p(18+k*11,33),6+round(rand()*4),k%4===0);
+          for(let n=-5;n<=5;n++)line(97+n,12,59+n,52,'#b27668');
+          path('#ffcf86',2,91,12,76,21,54,52);
+          path('#7f4448',2,102,12,88,21,65,52);
+          for(let n=0;n<5;n++){const v=10*n;rect(64+v,48-v,2,7,edge);rect(64+v,47-v,2,2,cream);}
+          for(const [u,v] of [[34,39],[89,15],[96,58],[138,51]]){
+            streetLamp(u,v);lights.push([x+u,y+v-13,cream]);
+          }
+          person(83,29,0,'#ffae76');
+          for(let k=0;k<7;k++)tree(118+8*k,61-k*3,7+k%4,k%3===1);
+        }else{
+          // Mosaic and café terraces, in front of the clock.
+          for(let m=-34;m<145;m+=8)for(let n=-33;n<33;n+=8)
+            floor(m,n,7,7,((m+n)%16===-3||rand()>.62)?'#a17e83':'#896e7f');
+          for(let r=35;r>3;r-=6)diamond(56,-28,r,r%4===3?'#cf947a':'#775b75');
+          for(const side of [-1,1]){
+            const u=56+side*25,v=-28+side*13;
+            streetLamp(u,v);lights.push([x+u,y+v-14,'#ffdb9d']);
+            for(let k=0;k<3;k++){
+              const z=u+side*10-10+k*11,h=v+side*8+5-k*5;
+              oval(z,h,6,3,edge);rect(z-1,h-9,2,9,cream);
+              oval(z,h-9,7,4,edge);oval(z,h-10,6,3,k%2?'#f7bf78':'#e66e75');rect(z-1,h-12,2,4,cream);
+            }
+          }
+          person(49,-21,0,'#ff7f68');person(66,-28,1,'#78dfdd');
+          for(const s of [-1,1]){
+            const a=56+27*s,b=-28+14*s;
+            rect(a,b-34,2,34,edge);
+            for(let k=0;k<=9;k++){
+              const post=a-s*k*6,h=b-33+round(Math.sin(k*.35)*8)-s*k*3;
+              if(k)line(post,h,post+s*6,b-33+round(Math.sin((k-1)*.35)*8)-s*(k-1)*3,edge);
+              if(s===1){
+                rect(post-1,h,4,5,k%2?'#ff8d71':'#feca5e');rect(post,h+1,2,3,cream);
+                lights.push([x+post,y+h+2,k%2?'#ff7766':'#ffc560']);
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+  function grove(plan,i,j){
+    const [u,v]=gardens[plan];
+    return plan==='square'?i===u&&j===v:i===u+1&&j===v+1;
+  }
+  // Five-storey courtyard apartments with stepped roofs, balconies and awnings.
+  function flats(x,y,rand){
+    const warm=rand()>.5,c=warm?'#995b65':'#4b6983',shade=warm?'#583953':'#324260';
+    for(const [u,v] of [[-24,-10],[18,7]]){
+      slab(x+u,y+v,29,41,['#8b8093',c,shade]);
+      for(let f=0;f<5;f++){
+        const h=y+v-39+f*8;
+        CityPaint.windowRow(x+u,h,29,5,4,['#ffc477','#ffe8a9','#273256','#35406b','#2a3251'],rand);
+        for(const s of [-1,1]){
+          const a=x+u+s*14;
+          line(a,h+12,a+s*9,h+8,'#281e3e',2);
+          line(a,h+11,a+s*9,h+7,'#987d93');
+          for(let k=0;k<=3;k++)rect(a+s*k*3,h+9-round(1.5*k),1,3,'#30233a');
+        }
+      }
+      slab(x+u,y+v-41,30,4,['#615475','#372e4e',edge]);
+      roofVent(x+u-5,y+v-46,6);
+      path('#e79a77',1,x+u-28,y+v-44,x+u,y+v-30,x+u+29,y+v-44);
+      box(x+u-6,y+v+3,12,12,2,edge);rect(x+u-4,y+v+5,8,9,'#e9ac78');rect(x+u,y+v+5,1,9,shade);
+    }
+    for(const [u,v] of [[-45,10],[-28,18],[5,27],[53,7]])tree(x+u,y+v,7,rand()<.28);
+    streetLamp(x-9,y+20);person(x+5,y+29,0,cream);
+  }
+  function skyline(x,y,rand,lamps){
+    for(const [u,v,w] of [[-26,-7,24],[24,-4,20],[1,18,19]]){
+      const h=round(40+rand()*63),c=rand()>.5?'#83e5ff':'#ff94bc';
+      tower(x+u,y+v,w,h,rand,true);
+      if(h>70){
+        slab(x+u,y+v-h-3,w-6,9,['#555d83','#464769','#2b3456']);
+        ribbon(x+u,y+v-h-11,w-6,c,1);
+        rect(x+u,y+v-h-31,2,19,edge);
+        lamps.push([x+u,y+v-h-31,c]);
+      }
+    }
+  }
+  function homes(x,y,rand,cottage){
+    diamond(x,y,84,'#233d53');diamond(x,y,74,'#295158');
+    for(let i=-3;i<=3;i++)line(x-55,y-27+i,x+55,y+27+i,'#89717b');
+    for(const [a,b] of [[-7,-20],[-43,0],[38,1],[0,19]]){
+      const r=16+round(rand()*4);
+      cottage(x+a,y+b,r,rand);tree(x+a+20,y+b+5,6,rand()<.28);
+      if(rand()<.6){
+        rect(x+a+7,y+b-29,3,12,'#533047');rect(x+a+6,y+b-30,5,3,'#e0806f');
+      }
+      path('#c39584',1,x+a-21,y+b+2,x+a-6,y+b+10);
+      for(let j=0;j<5;j++)rect(x+a-21+j*3,y+b+j*1.5,1,5,'#e8bc94');
+    }
+    streetLamp(x-30,y+17,true);
+  }
+  function neighbourhood(i,j,x,y,rand,lamps,cottage){
+    if(j<=-4||i>=3&&j<0)skyline(x,y,rand,lamps);
+    else if(j>=2||i< -3&&j>=-2)homes(x,y,rand,cottage);
+    else flats(x,y,rand);
+  }
+  return {walks,lane,neighbourhood,grove};
+})();
+
+</script>
+<script>
+'use strict';
+
 const CityWorld=(()=>{
   const {edge,cream,diamond,slab,halo,light,streetLamp,tree,tower,person}=CityPaint;
   let layer,layout,points,lamps=[],steam=[],lanes=[],boatPath;
@@ -3672,12 +4113,16 @@ const CityWorld=(()=>{
     }
   }
   function park(x,y,p,rand){
-    diamond(x,y,p-23,'#20384f');diamond(x,y,p-28,'#226060');
-    diamond(x,y,p-32,'#164956');
-    for(let k=-4;k<=4;k++)for(const s of [-1,1])line(x-63,y-31*s+k,x+63,y+31*s+k,'#777796');
-    for(let j=0;j<28;j++){
-      const u=(rand()-.5)*(p-28),v=(rand()-.5)*(p-28);
-      if(Math.abs(u)>12&&Math.abs(v)>12)tree(x+u+v,y+(u-v)/2,round(rand()*5)+5,rand()>.88);
+    // A shallow circular basin at the end of the pedestrian square.
+    for(const [r,c] of [[51,'#aa7e80'],[48,'#ecc192'],[45,'#604c6e'],[39,'#9b7180'],[32,'#433854']])
+      oval(x,y,r,round(r*.48),c);
+    for(let k=0;k<16;k++){
+      const a=k*Math.PI/8;
+      rect(x+42*Math.cos(a)-1,y+20*Math.sin(a)-1,3,2,'#ffdf90');
+    }
+    for(const s of [-1,1]){
+      for(let i=0;i<5;i++)tree(x+s*(21+i*10),y+s*(31-i*5),7+i%3,i===2);
+      streetLamp(x+55*s,y+2);lamps.push([x+55*s,y-11,cream]);
     }
     for(const [r,c] of [[29,edge],[27,'#b7aac0'],[24,'#57729e'],[22,'#1f7d9c'],[19,'#3db5d2']])
       oval(x,y-1,r,round(r/2),c);
@@ -3825,7 +4270,7 @@ const CityWorld=(()=>{
     for(let i=0;i<4;i++)tree(x-39-i*10,y+22-i*5,5+round(rand()*2));
   }
   function forecourt(x,y,p,n,rand){
-    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab'][n];
+    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec'][n];
     if(n===0){
       diamond(x,y,p-24,'#34635d');diamond(x,y,p-31,'#193955');
       diamond(x,y,65,'#dac086');diamond(x,y,63,'#524463');
@@ -3980,7 +4425,7 @@ const CityWorld=(()=>{
       road(x,y,p,rand);
       plots.push({x,y,i,j});
     }
-    lanes=MotorPool.routes(layout,rand);
+    lanes=MotorPool.routes(layout,rand).filter(([s,b])=>!Townscape.lane(layout,s,b));
     const {bridgeX,bridgeY}=layout;
     boatPath={bridgeX,bridgeY};
     water(rand,bridgeX);
@@ -3988,6 +4433,7 @@ const CityWorld=(()=>{
     const bg=ctx;
     layer=document.createElement('canvas');layer.width=width;layer.height=height;
     ctx=layer.getContext('2d');
+    Townscape.walks(layout,lamps,rng(816));
     const attractions=CitySecrets.places(layout);
     for(const {x,y,i,j} of plots){
       const n=points.findIndex(b=>b.i===i&&b.j===j);
@@ -3995,6 +4441,7 @@ const CityWorld=(()=>{
         forecourt(points[n].px,points[n].py,p,n,rand);
         streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
       }
+      if(Townscape.grove(plan,i,j))continue;
       const spot=attractions.find(q=>q.i===i&&q.j===j);
       if(spot){
         const a=spot.x,b=spot.base;
@@ -4019,7 +4466,7 @@ const CityWorld=(()=>{
       else{
         const district=Districts.site(plan,i,j);
         if(district)Districts.draw(district,x,y,lamps);
-        else neighbourhood(x,y,p,j,rand);
+        else Townscape.neighbourhood(i,j,x,y,rand,lamps,cottage);
       }
     }
     for(let x=14;x<width;x+=62){
@@ -4108,25 +4555,32 @@ let tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
 // Centre of each plot on the street lattice, then offset within its square.
 const citySites={
-  wide:[[-3,1,-2,9],[-2,2,-5,1],[2,-2,2,12],[-3,-1,-5,5],
-        [1,1,6,9],[-1,1,-3,-5],[3,-1,2,14],[0,0,0,-6]],
-  square:[[-2,2,-5,5],[-2,-2,-10,-9],[2,2,4,-10],[0,2,-4,10],
-          [-2,0,-6,12],[1,1,7,12],[-1,1,-7,9],[0,0,0,-10]],
-  narrow:[[-1,3,-4,9],[1,3,4,-1],[-1,-1,2,-8],[0,2,0,8],
-          [-1,1,2,9],[1,1,-2,14],[1,-1,-2,-18],[0,0,0,-13]]
+  // Tea house, seven employers, then the three practice rooms.
+  wide:[[-4,2,0,3],[-2,2,0,5],[2,-2,0,7],[-3,-1,0,3],
+        [1,3,0,5],[-1,1,0,1],[4,0,0,9],[0,0,0,-4],
+        [-3,3,0,4],[1,-1,0,3],[3,1,0,-3]],
+  square:[[-3,3,0,5],[-1,3,0,4],[2,-2,0,6],[-3,-1,0,6],
+          [1,3,0,5],[-1,1,0,5],[3,1,0,-2],[0,0,0,-5],
+          [-2,2,0,7],[1,-1,0,2],[2,2,0,4]],
+  narrow:[[-1,5,0,3],[1,5,0,2],[-1,-3,0,8],[-2,2,0,6],
+          [2,2,0,7],[-2,-2,0,8],[2,-2,0,6],[0,0,0,-6],
+          [0,4,0,2],[1,1,0,-4],[-1,1,0,12]]
 };
 // Roof and entry bounds, in the same units as the painted street grid.
-const towerHeights=[78,49,73,94,111,130,151,196];
+const towerHeights=[78,49,73,94,111,130,151,196,80,89,105];
+function practiceShortcut(w){
+  return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
+}
 function cityLayout(w,h){
   const tall=h>=410,dock=h-(tall?112:68);
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
-  const [mw,mh]=plan==='wide'?[920,462]:plan==='square'?[690,504]:[476,734];
+  const [mw,mh]=plan==='wide'?[1160,610]:plan==='square'?[875,692]:[610,930];
   const scale=Math.max(mw/w,mh/dock);
   const width=round(w*scale),height=round(h*scale),bottom=round(dock*scale);
-  const pitch=plan==='narrow'?Math.min(118,2*round(bottom/12)):112;
-  const ox=round(width/2),oy=round(bottom*.5)+(plan==='narrow'?12:46);
-  const river=plan==='wide'?3:5;
-  const lane=plan==='wide'?-1:plan==='square'?1:3;
+  const pitch=112;
+  const ox=round(width/2),oy=round(bottom*.5)+(plan==='narrow'?22:plan==='wide'?42:28);
+  const river=plan==='narrow'?7:5;
+  const lane=plan==='narrow'?5:-1;
   const bridgeX=ox+(river-lane)*pitch/2,bridgeY=oy+(river+lane)*pitch/4;
   return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY};
 }
@@ -4137,13 +4591,15 @@ function blocks(w,h,l=cityLayout(w,h),view={}){
     const px=ox+i*pitch+sx,py=oy+j*pitch/2+sy;
     const x=round((px-x0)/scale),y=round((py-y0)/scale);
     const half=(n===1?35:n===7?52:47)/scale;
-    const left=Math.max(0,x-Math.max(half,Math.min(61/scale,32/scale+12))),right=Math.min(w,x+half);
+    const left=Math.max(0,x-(n>=8?half:Math.max(half,Math.min(60/scale,32/scale+12)))),right=Math.min(w,x+half);
     const top=Math.max(0,(py-y0-towerHeights[n])/scale),bottom=Math.min(dock,(py-y0+18)/scale);
     return {i,j,x,y,px,py,left,right,top,bottom};
   });
 }
-function districtStatus(s,n){return n?Progress.status(s,companies[n-1].id):'mentor';}
+const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
+function districtStatus(s,n){return n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
+  if(n>=8)return PracticeRules.info(save,n-8);
   const state=districtStatus(save,n),job=companies[n-1],study=companies[Progress.ids.indexOf(save.current)];
   const title=n?job.company:'Чайная Мастера Ли';
   const best=n?save.interviews[job.id].bestAccuracy:0;
@@ -4166,10 +4622,14 @@ function enterCompany(job){
 }
 function visit(n){
   selection=n;
+  if(n>=8){
+    if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
+    Workshop.enter(n-8);return;
+  }
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -4215,12 +4675,12 @@ function mapHeader(){
 function mapMarker(n,b,state,s){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
-  const h=14,w=passed?24:15;
-  const x=round(b.x-32/s-w/2),y=round(b.y-(towerHeights[n]-4)/s);
-  if(n){
+  const h=13,w=passed?21:14;
+  const x=round(Math.max(2,b.x-(n===7?41:34)/s-w*.78)),y=round(b.y-towerHeights[n]/s-4);
+  if(n>0&&n<8){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
-    if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
+    if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
@@ -4229,6 +4689,7 @@ function mapMarker(n,b,state,s){
   }
 }
 function vacancyCard(info,layout){
+  if(info.practice!=null){Workshop.card(info,layout);return;}
   const {title,boss,skill,status,description,grade,state,action:cta}=info;
   const tall=layout.tall,mentor=state==='mentor',locked=state==='locked';
   const w=Math.min(W-10,476),x=round((W-w)/2),y=layout.dock+1,h=H-y-6;
@@ -4292,13 +4753,14 @@ function vacancyCard(info,layout){
 }
 function cityUI(){
   if(careerOpen){Career.card();return;}
+  if(Workshop.directory){Workshop.list();return;}
   const {world:layout,view}=CityCamera;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
   for(const [n,b] of blocks(W,H,layout,view).entries()){
     if(b.left>=b.right||b.top>=b.bottom)continue;
     const info=mapInfo(save,n);
     mapMarker(n,b,info.state,view.scale);
-    const accessible=[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
+    const accessible=info.practice!=null?[info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
   }
   ctx.restore();
@@ -4306,6 +4768,7 @@ function cityUI(){
   CityCamera.controls();
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
+  Workshop.shortcut();
 }
 
 </script>
@@ -4318,7 +4781,7 @@ const CityCamera=(()=>{
   const min=.75,max=2.5;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function expand(l){
-    const padX=Math.max(l.plan==='narrow'?208:149,Math.ceil(l.width*.2)),padY=Math.max(120,Math.ceil(l.bottom*.2));
+    const padX=Math.max(254,Math.ceil(l.width*.24)),padY=Math.max(178,Math.ceil(l.bottom*.25));
     return {...l,padX,padY,viewWidth:l.width,viewBottom:l.bottom,
       width:l.width+2*padX,height:l.height+2*padY+Math.ceil((l.height-l.bottom)/3),
       bottom:l.bottom+2*padY,ox:l.ox+padX,oy:l.oy+padY,
@@ -4370,7 +4833,7 @@ const CityCamera=(()=>{
   }
   function controls(){
     // On the square map the bridge runs along the lower right corner.
-    const y=world.dock-30,x=world.plan==='square'?6:W-93;
+    const y=world.dock-30,x=world.plan==='wide'?W-93:6;
     cityPanel(x,y,87,25,'#7e92ba');
     for(const [id,name,dx,w] of [['zoomOut','Отдалить',0,25],['centerMap','Вернуть исходный вид',25,37],['zoomIn','Приблизить',62,25]]){
       const c=x+dx+round(w/2);
@@ -4385,7 +4848,7 @@ const CityCamera=(()=>{
       target(id,name,x+dx,y,w,25);
     }
   }
-  function enabled(){return mode==='lobby'&&!careerOpen&&!Volume.open;}
+  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Volume.open;}
   function point(e){
     const r=stage.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
@@ -6259,6 +6722,57 @@ if(typeof module!=='undefined')module.exports=OpeningScore;
 <script>
 'use strict';
 
+// Courtyard (lilting 6/8), abacus (swung 4/4) and observatory (slow half time).
+const PracticeMusic=(()=>{
+  const chords=[
+    [38,53,57,60,64],[43,53,57,59,62],[36,52,55,59,62],[33,52,55,60,64],
+    [41,53,57,60,64],[40,52,55,59,62],[34,53,57,60,62],[45,55,57,61,64]
+  ];
+  const parts=[
+    [4,1,5,3,0,1,2,2,4,1,5,7,0,1,2,3],
+    [0,1,2,3,0,1,5,7,0,1,5,3,4,6,5,7],
+    [3,4,2,1,3,4,5,5,4,4,2,1,0,5,3,3]
+  ];
+  return parts.map((pattern,k)=>{
+    const step=[.268,.349,.448][k],bars=pattern.length,slots=k?8:6;
+    function arrange(index,play){
+      const i=index%slots,bar=Math.floor(index/slots)%bars;
+      const [root,...notes]=chords[pattern[bar]];
+      const note=(id,n,length,level,pan=0,delay=0)=>play(id,n,length*step,level,pan,delay+(k===1&&i%2?.047:0));
+      if(i===0){
+        note('bass',root,k===1?3.5:slots-.5,.16);
+        notes.forEach((n,j)=>note(k===2?'cloud':'keys',n,k===1?3:slots-.4,k===2?.088:.078,j*.15-.26,j*.032));
+        if(k!==2||bar%2===0)note('kick',-3,1,.083);
+      }
+      if(k===0){
+        if(i===3)note('keys',notes[2],2.5,.096,.29);
+        if((i===1||i===4||i===5&&bar%4===3)&&bar%4!==2)
+          note('plink',notes[(i+bar)%4]+12,1.9,.072,i===1?-.44:.3);
+        if(i===3&&bar%2)note('hat',-5,.8,.05);
+      }else if(k===1){
+        if(i===4||i===7&&bar%2===1)note('bass',root+7,1.8,.1);
+        if(i===2||i===6)note('snare',-4,.8,.075,.17);
+        if(i%2)note('hat',-3,.5,.055,-.19);
+        if(i===4||i===7)note('plink',notes[(bar+i)%4]+12,1.4,.079,.42);
+        if(i===3||i===5)notes.slice(1).forEach((n,j)=>note('keys',n,1.3,.078,-.25,j*.016));
+      }else{
+        if(i===4)note('snare',-7,1,.049,-.15);
+        if(i%2===0)note('keys',notes[(bar+i/2)%4]+12,3.7,.064,Math.sin(index*.55)*.56);
+        if(i===3&&bar%4!==3)note('chip',notes[3]+12,3,.043,.3);
+      }
+      if(bar>=4&&bar<14&&i===(bar%2?2:0)){
+        note(k===2?'plink':'chip',notes[[3,1,2,0,2,3,1,2][bar%8]]+12,k===0?3:2.1,.046,.14);
+      }
+    }
+    return {step,bars,slots,arrange};
+  });
+})();
+if(typeof module!=='undefined')module.exports=PracticeMusic;
+
+</script>
+<script>
+'use strict';
+
 // Web Audio mixer. The sequencer schedules against the audio clock, independent of frame rate.
 class OfficeAudio {
   constructor() {
@@ -6423,6 +6937,13 @@ class OfficeAudio {
   }
   mentor(count=3,pleased=false){
     this.mumble(7,count,pleased?1:0,.06);
+  }
+  practiceMusic(id){
+    if(id>=0&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0){
+      this.labs??=[];
+      this.labs[id]??=CityRadio.create(this.ctx,this.songs,PracticeMusic[id]);
+    }else id=-1;
+    this.labs?.forEach((track,i)=>track.update(i===id));
   }
   studyMusic(active,checking){
     const play=!!(active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0);
@@ -8611,10 +9132,16 @@ function masterLi(t,options={}){
       rect(ax-8,ay-6,2,13,'#ffdb7d');
     },side);
   }
-  const ax=round(-28-(studying?5:18)*point+14*think),ay=round(46-(studying?23:21)*point-12*think+Math.sin(t/490)*1.2);
+  let ax=round(-28-(studying?5:18)*point+14*think),ay=round(46-(studying?23:21)*point-12*think+Math.sin(t/490)*1.2);
+  if(options.practice>=0){
+    const beat=Math.sin(t/[620,310,810][options.practice]);
+    ax=round(-42-6*point+beat*4);
+    ay=round(43-point*10+beat*(options.practice===1?5:2)-m.nod*6);
+  }
   sleeve(ax,ay,false);
   at(ax,ay,()=>{
-    if(point>.05){
+    if(options.practice>=0)WorkshopArt.tool(options.practice,t,point);
+    else if(point>.05){
       const h=round(point*17);
       box(-3,-10-h,10,h+12,5,ink);box(-1,-8-h,6,h+8,3,skin);
       rect(0,-6-h,2,3,'#ffd990');
@@ -9634,6 +10161,517 @@ const Volume=(()=>{
 <script>
 'use strict';
 
+const WorkshopArt=(()=>{
+  const {halo,light}=CityPaint;
+  const shades=['#98efa5','#ffbe65','#78dffc'];
+  function emblem(k,x,y){
+    at(x,y,()=>{
+      const c=shades[k];
+      if(k===0){
+        [paper,'#cf515a',paper,'#cf515a'].forEach((color,i)=>oval(0,0,12-3*i,12-3*i,color));
+        line(0,0,11,-11,ink,2);line(1,-1,11,-11,c);
+        poly(c,7,-9,8,-15,13,-16,13,-12,17,-12,14,-8);
+      }else if(k===1){
+        box(-14,-12,29,25,3,c);rect(-12,-10,25,21,ink);
+        for(let i=0;i<3;i++){
+          rect(-12,-7+i*7,25,1,creamColor(i));
+          for(let j=0;j<3;j++)box(-11+5*j+(i+j>=2?9:0),-10+i*7,4,6,1,creamColor(i));
+        }
+      }else{
+        for(let i=0;i<4;i++)rect(-12+7*i,[-1,-5,-2,-10][i],4,[11,15,12,20][i],'#41699c');
+        path(c,2,-12,1,-4,-7,2,-4,11,-12);
+        path(paper,2,6,-12,11,-12,11,-7);rect(-13,10,28,1,c);
+      }
+    });
+  }
+  function creamColor(i){return i===1?'#ff8963':paper;}
+  function bands(y,h,colors){
+    const step=Math.ceil(h/colors.length);
+    colors.forEach((c,i)=>rect(0,y+i*step,W,step,c));
+  }
+  function lamp(x,y,c){
+    rect(x-1,0,3,y,ink);
+    box(x-8,y-11,17,24,5,ink);box(x-6,y-9,13,19,4,c);rect(x-3,y-8,5,16,paper);
+    for(const a of [-6,0,6])rect(x-6,y+a,13,1,'#b05c48');
+    rect(x-2,y+13,5,5,ink);rect(x-1,y+14,3,3,c);
+    halo(x,y,32,c,.58);
+  }
+  function garden(cx,cy,r){
+    const horizon=cy-5;
+    bands(0,horizon,['#485270','#6d748e','#9e8b91','#d8998c','#f9b787','#ffcf92']);
+    const sx=cx-r.size*.43;
+    halo(sx,cy-r.size*.62,67,'#ffc077',.5);oval(sx,cy-r.size*.62,20,20,'#fff2b2');
+    for(let i=0;i<14;i++)rect(r()*W,16+r()*(horizon-17),r()*50+10,1+r()*2,'#ffdfb362');
+    for(let i=0;i<3;i++)for(let x=-25;x<W+40;x+=18){
+      const v=round(horizon-25+i*11+Math.sin(x/21+i)*10-r()*17);
+      poly(['#936c7e','#695877','#435775'][i],x-33,horizon,x-7,v,x,v-3,x+33,horizon);
+    }
+    bands(horizon,H-horizon,['#42747e','#285466','#243957','#21324a']);
+    for(let i=0;i<65;i++)rect(r()*W,horizon+r()*60,r()*18+3,1,i%3?'#78b4ad':'#ffc487');
+    for(const s of [-1,1]){
+      const x=cx+s*(r.size-7);
+      for(let i=0;i<6;i++){
+        const u=x+s*(i*7+r()*14-20),v=horizon+20+r()*25,tilt=s*r()*23;
+        line(u,v,u+tilt,-4,ink,6);line(u+1,v,u+tilt+1,-4,'#326059',4);line(u+3,v,u+tilt+3,-4,'#5b9672',1);
+        for(let y=v;y>0;y-=24){
+          const a=u+round(tilt*(1-y/v));
+          rect(a-1,y,7,2,'#172d42');rect(a,y-1,5,1,'#92b97d');
+          const d=r()>.5?1:-1;
+          poly('#246058',a,y,a+8*d,y-7,a+21*d,y-9,a+10*d,y-3);
+        }
+      }
+      for(let i=0;i<60;i++){
+        const u=x+s*(r()*60-37),v=round(r()*Math.max(12,cy*.5)-10);
+        oval(u,v,9,5,['#263450','#215357','#43836c'][i%3]);
+        if(i%3===0)rect(u+4,v-4,4,2,'#8ab573');
+      }
+    }
+    for(let x=0;x<W;x+=47)rect(x,cy+17,5,46,'#432b42');
+    rect(0,cy+13,W,7,ink);rect(0,cy+14,W,3,'#ae6153');rect(0,cy+14,W,1,'#f2a168');
+  }
+  function treasury(cx,cy,r){
+    rect(0,0,W,H,'#39253b');
+    for(let j=0;j<cy+70;j+=32){
+      for(let x=0;x<W;x+=46){
+        rect(x,j,44,29,'#48273a');
+        for(let i=0;i<6;i++){
+          const h=13+round(r()*12),a=x+3+i*6,b=j+28-h;
+          rect(a,b,5,h,['#a65348','#5e4854','#b26749','#34615e','#693855'][round(r()*4)]);
+          rect(a,b+2,4,1,'#e29856');rect(a,b+5,4,4,'#dfa876');rect(a,j+23,4,1,'#64394b');
+        }
+        rect(x,j+28,46,2,'#a65a42');rect(x,j+30,46,2,ink);rect(x,j,2,28,ink);
+      }
+    }
+    const d=round(Math.min(r.size*.78,cy*.77));
+    oval(cx,cy,d+6,d+6,ink);oval(cx,cy,d+4,d+4,'#dd8751');oval(cx,cy,d,d,'#633247');
+    oval(cx,cy,d-3,d-3,'#ec9257');
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12,x=Math.cos(a),y=Math.sin(a);
+      line(cx,cy,cx+x*(d-2),cy+y*(d-2),'#8e4941',2);
+      line(cx+x*(d-10),cy+y*(d-10),cx+x*(d-4),cy+y*(d-4),'#ffdf8a',2);
+    }
+    halo(cx,cy,d+24,'#ff9444',.56);
+  }
+  function dome(cx,cy,r){
+    bands(0,cy+40,['#100f32','#1f2057','#2d357c','#434899','#7356a4','#c07db4']);
+    for(let i=0;i<180;i++)rect(r()*W,r()*cy,1,1,i%3?ice:'#9599d9');
+    const a=cx+r.size*.46,b=cy*.47;
+    halo(a,b,47,'#56ccff',.6);
+    oval(a,b,18,18,'#e8f9ff');oval(a+6,b-5,16,16,'#354382');
+    for(let j=0;j<2;j++)for(let x=0;x<W;x+=15){
+      const y=cy+31-round(r()*47)-j*14;
+      rect(x,y,16,66,j?'#1a2759':'#354487');rect(x,y,2,66,'#42568d');
+      if(r()>.68){rect(x+6,y-10,1,10,ink);rect(x+6,y-10,1,2,'#f3949b');}
+      for(let i=0;i<10;i++)for(let m=0;m<3;m++)
+        if(r()>.52)rect(x+3+4*m,y+3+i*6,2,3,['#7983d4','#57a7cf','#ffbc9e'][i%3]);
+    }
+    for(const s of [-1,1]){
+      const x=cx+r.size*s;
+      for(const [w,c] of [[9,ink],[5,'#344379'],[1,'#6089ab']])
+        path(c,w,x,cy+40,x,cy*.7,x-r.size*s*.25,cy*.3,cx+s*14,-10);
+    }
+    rect(0,cy+18,W,50,'#102040');rect(0,cy+20,W,2,'#3288ad');
+  }
+  function backdrop(k,{cx,cy,scale}){
+    const r=rng(2827+k),rim=shades[k];
+    r.size=Math.max(50,round(scale*85));
+    [garden,treasury,dome][k](cx,cy,r);
+    const y=cy+round(scale*51);
+    for(const s of [-1,1]){
+      const x=cx+s*Math.min(r.size-8,cx-18);
+      if(k<2)lamp(x,round(cy*.55),k?'#ffac47':'#ff806b');
+      else{
+        box(x-23,y-39,47,39,3,ink);box(x-20,y-36,41,32,2,'#123b57');
+        for(let i=0;i<6;i++)rect(x-18,y-33+i*5,36,1,'#296182');
+        path('#50ecce',2,x-15,y-17,x-9,y-25,x,y-14,x+12,y-31);
+        rect(x+8,y-5,9,1,rim);
+      }
+    }
+    const wood=[['#bd7757','#81464a','#44273a'],['#d68c51','#864039','#4f2637'],['#7bbbd8','#404778','#232855']][k];
+    rect(0,y,W,H-y,wood[2]);rect(0,y,W,23,wood[1]);rect(0,y,W,3,wood[0]);
+    for(let i=0;i<W/3;i++)rect(r()*W,y+3+r()*18,10+r()*17,1,i%2?'#200f353d':'#ffb98e33');
+    for(let i=0;i<3;i++)rect(0,y+22+i*3,W,2,i%2?wood[0]:ink);
+    for(let x=0;x<W;x+=27){
+      rect(x,y+30,2,H,ink);rect(x+2,y+30,1,H,wood[1]);rect(x+22,y+30,3,H,'#110f3144');
+    }
+    halo(cx,y+5,r.size*1.6,rim,.28,.32);oval(cx,y+9,round(scale*66),8,'#120f2955');
+    if(k===1)for(const side of [-1,1]){
+      for(let i=0;i<3;i++){
+        const u=cx+side*(Math.min(r.size-19,cx-24)+7*i),v=y+11+i*2;
+        for(let j=0;j<[4,8,2][i];j++){
+          oval(u,v-j*3,8,3,ink);oval(u,v-j*3-1,7,2,'#db7b32');oval(u,v-j*3-2,6,1,gold);
+        }
+      }
+    }
+  }
+  function tool(k,t,point){
+    const d=round(Math.sin(t/625)*3-point*3);
+    if(k===0){
+      // Folding fan: ribs follow the wrist as the fan opens.
+      const span=14+round(5*point+2*Math.sin(t/550));
+      const edge=j=>[d+round((j-3)*span/3),-35+Math.abs(j-3)*3];
+      for(let i=0;i<6;i++){
+        poly(i%2?'#f9ce76':'#ffebaa',0,0,...edge(i),...edge(i+1));
+        line(0,0,...edge(i),'#995243');line(...edge(i),...edge(i+1),'#cc5244',2);
+      }
+      line(0,0,...edge(6),'#995243');oval(d,-24,4,4,'#ce5345');
+    }else if(k===1){
+      const x=-6+d;
+      line(-1,3,x-2,-32,ink,5);line(0,3,x,-30,'#ec9b45',2);
+      box(x-2,-34,6,9,1,gold);
+      poly(ink,x-4,-34,x+d,-46,x+4,-34);
+      poly(paper,x-3,-33,x,-40,x+3,-33);
+    }else{
+      const x=-8+d;
+      line(-2,3,x,-26,ink,6);line(-1,0,x,-26,gold,3);
+      for(const [a,c] of [[14,ink],[12,gold],[10,'#225287'],[8,'#509ed1']])oval(x,-29,a,a,c);
+      path('#bbfaff',2,x-7,-29,x-5,-34,x-2,-35);
+      spark(x+3,-26,paper,2+round(Math.sin(t/330)));
+    }
+  }
+  let sprite;
+  function animate(k,t,view,options){
+    const {cx,cy,scale}=view,span=round(85*scale),y=cy+round(51*scale);
+    if(k===0)for(let i=0;i<18;i++){
+      const f=(t/6800+i*.273)%1,x=(cx+W+i*67+f*40+9*Math.sin(11*f+i))%W;
+      const v=f*y;
+      rect(x,v,3,2,'#ffb7a2');rect(x+2,v-1,2,2,'#df7083');
+    }
+    if(k===1){
+      const d=Math.min(span*.78,cy*.77);
+      for(const f of [t/5600,t/17700]){
+        const x=cx+Math.cos(f)*d*.94,v=cy+Math.sin(f)*d*.94;
+        line(cx,cy,x,v,'#492645',3);line(cx,cy,x,v,'#f8cd68');light(x,v,paper,9);
+      }
+      for(let i=0;i<7;i++)spark(cx+round(span*(i%2?1:-1)),y-8-(i*151+t/99)%52,gold,1+round(Math.sin(i+t/500)));
+    }
+    if(k===2){
+      for(let i=0;i<9;i++)spark((i*71)%W,round((i*53)%cy),ice,1+round(Math.sin(i+t/610)));
+      const f=(t%9100)/1700;
+      if(f<1){
+        const u=cx+span*(1.6-3*f),v=round(f*cy*.8);
+        line(u,v,u+22,v-8,'#78c3e1');light(u,v,paper,10);
+      }
+      const x=cx+Math.min(Math.max(50,span)-8,cx-18);
+      rect(x-17+round(t/116)%34,y-34,1,26,'#7bffde99');
+    }
+    if(!sprite){sprite=document.createElement('canvas');sprite.width=166;sprite.height=136;}
+    const dest=ctx;
+    ctx=sprite.getContext('2d');ctx.clearRect(0,0,166,136);
+    at(83,66,()=>masterLi(t,{...options,practice:k,explain:true,studying:k===2}));
+    ctx=dest;ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(sprite,round(cx-83*scale),round(cy-66*scale),round(166*scale),round(136*scale));
+    if(options.success>=0&&options.success<900){
+      const f=options.success/900;
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5;
+        spark(round(cx+scale*(57+f*22)*Math.cos(a)),round(cy+scale*51*Math.sin(a)-f*23),i%2?gold:paper,round(4*Math.sin(f*Math.PI)));
+      }
+    }
+  }
+  return {emblem,backdrop,animate,tool};
+})();
+
+</script>
+<script>
+'use strict';
+
+const Workshop=(()=>{
+  let session,opened=false,hint=false,invalid=false,changed=0,unlocked=false;
+  const rooms=Practice.rooms;
+  const buttonKeys=['1','2','3','4','5','6','7','8','9','-', '0',',','Backspace'];
+  function layout(){
+    const side=W>=407;
+    const w=side?Math.min(405,round(W*.665)):W-14,h=side?Math.min(308,H-43):Math.min(357,Math.max(225,H-119));
+    const x=W-w-7,y=side?round((H+29-h)/2):H-h-7;
+    const cx=round(side?x/2:W/2);
+    const scale=side?Math.min((x-5)/143,(H-38)/175):Math.min(1.83,(y-31)/129,W/163);
+    const cy=side?round(H*.55):round(y-61*scale-2);
+    return {x,y,w,h,cx,cy,scale};
+  }
+  function backdrop(){WorkshopArt.backdrop(session.kind,layout());}
+  function art(t){
+    const age=reduced.matches?2400:clock-changed,s=session;
+    WorkshopArt.animate(s.kind,t,layout(),{
+      age,arrival:age,bright:s.checked&&s.good,success:s.checked&&s.good&&!reduced.matches?age:-1,
+      talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking()
+    });
+  }
+  function shortcut(){
+    const {x,y,w}=practiceShortcut(W);
+    const id='lab-list',c=hover===id?gold:mint;
+    cityPanel(x,y,w,25,c);
+    box(x+5,y+5,14,15,2,'#141a36');
+    for(let i=0;i<3;i++)rect(x+7+i*4,y+14-i*3,3,4+i*3,[mint,gold,'#6defff'][i]);
+    label('Практика',x+round((w+21)/2),y+9,c,1,'center',.5);
+    target(id,'Практика с мастером Ли. Три здания',x,y,w,25);
+  }
+  function card(info,l){
+    const k=info.practice,w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
+    const locked=info.state==='locked',c=locked?ice:rooms[k].color;
+    cityPanel(x,y,w,h,c);
+    const tx=x+59,end=x+w-(l.tall?11:89);
+    box(x+7,y+7,45,45,4,ink);WorkshopArt.emblem(k,x+29,y+30);
+    label(info.title,tx,y+8,c,1.5,'left',.5);
+    const sub=info.grade+' · Мастер Ли';
+    label(measure(sub,1,.5)<end-tx?sub:info.grade,tx,y+24,paper,1,'left',.5);
+    const help=locked?info.description:save.practice[k].runs?'Рекорд '+save.practice[k].best+'/5 · '+save.practice[k].score+' очков':info.description;
+    const lines=wrap(help,end-tx,1);
+    lines.forEach((s,i)=>label(s,tx,y+36+i*11,locked?'#ffb79e':ice,1,'left',.5));
+    action(locked?'lab-list':'lab-go-'+k,locked?'Условия':'Начать',
+      l.tall?x+9:x+w-83,l.tall?y+h-33:y+18,l.tall?w-18:75,!locked);
+  }
+  function list(){
+    const w=Math.min(397,W-14),h=Math.min(301,H-10),x=round((W-w)/2),y=round((H-h)/2);
+    rect(0,0,W,H,'#0b0f29bd');cityPanel(x,y,w,h,'#98b7d1');
+    label('ПРАКТИКА',W/2,y+11,gold,2,'center',1);
+    label('Мастер Ли · 5 задач без таймера',W/2,y+33,ice,1,'center',.5);
+    const step=Math.floor((h-87)/3);
+    rooms.forEach((room,k)=>{
+      const info=Practice.info(save,k),lock=info.state==='locked',c=lock?ice:room.color;
+      const id='lab-go-'+k,v=y+50+step*k,a=x+57;
+      box(x+10,v,w-20,step-4,4,hover===id?gold:lock?'#484f71':c);
+      box(x+11,v+1,w-22,step-6,3,hover===id?'#454d78':lock?'#222640':'#303958');
+      at(x+34,v+step/2-2,()=>{if(lock)ctx.globalAlpha=.45;WorkshopArt.emblem(k,0,0);});
+      label(room.title,a,v+7,c,1.5,'left',.5);
+      label(room.task,a,v+23,paper,1,'left',.5);
+      const r=save.practice[k];
+      const text=lock?info.description:r.runs?'Рекорд '+r.best+'/5 · '+r.score+' очков':'Начать тренировку';
+      const rows=wrap(text,w-74,1,.25);
+      rows.forEach((row,i)=>label(row,a,v+step-11-(rows.length-i)*11,lock?'#ffb490':c,1,'left',.25));
+      if(!lock)poly(c,x+w-29,v+13,x+w-22,v+19,x+w-29,v+25);
+      else at(x+w-28,v+15,()=>{ctx.scale(.52,.52);Landmarks.lock();});
+      target(id,[room.title,room.task,info.status,text,lock?'Показать на карте':'Начать'].join('. '),x+10,v,w-20,step-4);
+    });
+    action('lab-map','Карта',x+11,y+h-34,w-22);
+  }
+  function enter(k){
+    session=new Practice.Session(k,save.practice[k].runs);
+    hint=opened=invalid=unlocked=false;changed=clock;
+    changeMode('practice');audio.mentor(4);
+  }
+  function showMap(list){
+    opened=list;audio.stopVoice();
+    if(mode!=='lobby'){changeMode('lobby');CityCamera.reveal(selection);}
+    hover='';dirty=true;
+    live.textContent=list?'Практика. Выбери здание. Цифры от 1 до 3.':mapInfo(save,selection).title;
+  }
+  function mark(answer){
+    const s=session;
+    if(s.checked||s.finished)return;
+    if(s.submit(answer)===undefined){invalid=true;audio.tone(200,150,.12,.07);return;}
+    changed=clock;
+    if(s.index===4){
+      const locked=s.kind<2&&Practice.status(save,s.kind+1)==='locked';
+      Progress.recordPractice(save,s.kind,s.right,s.score);
+      unlocked=locked&&Practice.status(save,s.kind+1)!=='locked';
+    }
+    audio.mentor(s.good?3:2,s.good);
+    if(s.good){
+      for(const [i,n] of [523,659,784].entries())audio.tone(n,n,.17,.092,.082*i,'triangle');
+    }else audio.tone(360,262,.25,.1,0,'triangle');
+  }
+  function chooseItem(id){
+    if(id==='lab-list'||id==='lab-map'||id==='lab-exit'){showMap(id==='lab-list');return;}
+    if(id.startsWith('lab-go-')){
+      const k=Number(id.slice(7));if(!rooms[k])return;
+      opened=false;selection=k+8;
+      if(mode==='lobby')CityCamera.reveal(selection);
+      if(Practice.status(save,k)==='locked'){
+        showMap(false);live.textContent=Practice.info(save,k).description;
+      }else enter(k);
+      return;
+    }
+    if(mode!=='practice')return;
+    const s=session;
+    if(id==='lab-close'){hint=false;changed=clock;}
+    else if(hint)return;
+    else if(id==='lab-help'&&!s.checked){
+      hint=s.help=true;changed=clock;audio.mentor(4);
+    }else if(id.startsWith('lab-key-')){
+      s.digit(id.slice(8));invalid=false;audio.key();
+    }else if(id==='lab-check')mark();
+    else if(id.startsWith('lab-pick-'))mark((s.task.items||Practice.days)[Number(id.slice(9))]);
+    else if(id==='lab-next'&&s.checked&&!s.finished){
+      s.advance();changed=clock;invalid=false;
+      if(s.finished&&s.right>=3)audio.flourish();else audio.mentor(3);
+    }
+    announce();
+  }
+  function keypress(key){
+    const s=session;
+    let id;
+    if(key==='Escape')id=hint?'lab-close':'lab-map';
+    else if(opened){
+      if(/^[1-3]$/.test(key))id='lab-go-'+(Number(key)-1);
+    }else if(hint||s.checked){
+      if(['Enter',' ','ArrowRight'].includes(key))id=hint?'lab-close':s.finished?'lab-list':'lab-next';
+    }else if(['?','h','р'].includes(key.toLowerCase()))id='lab-help';
+    else if(s.kind===1){
+      if(buttonKeys.includes(key)||key==='.')id='lab-key-'+key;
+      if(key==='Enter')id='lab-check';
+    }else if(/^[1-5]$/.test(key)&&Number(key)<=(s.task.items||Practice.days).length)id='lab-pick-'+(Number(key)-1);
+    if(!id)return false;
+    choose(id);return true;
+  }
+  function description(){
+    const s=session,q=s.task;
+    if(s.finished)return 'Верно '+s.right+' из 5. Очков '+s.score+'. '+resultText();
+    if(hint)return 'Подсказка. '+q.hint;
+    if(s.checked)return verdict()+'. '+q.why;
+    const data=q.values?q.unit+' '+q.values.map((n,i)=>Practice.days[i]+' '+n).join(', '):'';
+    return [rooms[s.kind].title,'Задача '+(s.index+1)+' из 5',q.text,data,s.kind===1?(invalid?'Введите число':s.input+' '+q.unit):''].join('. ');
+  }
+  function verdict(){
+    const s=session,q=s.task;
+    const answer=q.answer+(s.kind===1?' '+q.unit:s.kind===2&&s.index===3?' п. п.':'');
+    return s.good?answer+' · Верно! +'+(s.help?60:100):'Ответ Ли · '+answer;
+  }
+  function resultText(){
+    const s=session;
+    if(unlocked)return 'Открыто новое здание — '+rooms[s.kind+1].title+'!';
+    if(s.kind<2&&Practice.status(save,s.kind+1)==='locked')return 'Реши 3 задачи из 5, чтобы открыть следующее здание.';
+    return s.right===5?'Отличная работа! Все пять ответов верны.':s.right>=3?'Хорошая работа! Попробуй другую тренировку.':'Ещё один подход? Теперь ты знаешь, на что смотреть.';
+  }
+  function results(x,y,w,h){
+    const s=session,c=x+w/2;
+    label('ТРЕНИРОВКА ЗАВЕРШЕНА',c,y+14,ice,1.5,'center',.5);
+    label(s.right+' / 5',c,y+round(h*.24),rooms[s.kind].color,3,'center',1);
+    label(s.score+' очков',c,y+round(h*.24)+31,gold,1.5,'center',.5);
+    centerText(resultText(),c,y+round(h*.24)+47,w-34,h-round(h*.24)-122,paper);
+    const more=s.kind<2&&Practice.status(save,s.kind+1)!=='locked';
+    action(more?'lab-go-'+(s.kind+1):'lab-list',more?'Дальше · '+rooms[s.kind+1].title:'Все тренировки',x+10,y+h-65,w-20,true);
+    const half=round((w-26)/2);
+    action('lab-go-'+s.kind,'Ещё раз',x+10,y+h-34,half);
+    action(more?'lab-list':'lab-exit',more?'Практика':'Карта',x+16+half,y+h-34,half);
+  }
+  function header(x,y,w,k){
+    const s=session,c=rooms[k].color;
+    label((s.index+1)+' / 5',x+11,y+14,c,1,'left',.5);
+    for(let i=0;i<5;i++)box(x+49+i*10,y+14,8,7,1,i<s.index||s.checked&&i===s.index?s.tasks[i].correct?mint:'#ff8970':i===s.index?c:'#50577c');
+    label(s.score+' очков',x+108,y+14,gold,1,'left',.5);
+    if(!s.checked&&!hint)action('lab-help',s.help?'Подсказка':'Помощь',x+w-89,y+6,81);
+    else label('МАСТЕР ЛИ',x+w-12,y+14,ice,1,'right',.5);
+    rect(x+11,y+35,w-22,1,'#495274');
+  }
+  function option(id,value,x,y,w,h,c,aria){
+    const on=id===hover;
+    box(x,y+2,w,h,3,ink);box(x,y,w,h,3,on?gold:'#63769e');
+    box(x+1,y+1,w-2,h-3,2,on?'#4c5883':'#303a61');
+    centerText(value,x+w/2,y,w-8,h,on?gold:c,h>=32?2:1.5);
+    target(id,aria||value,x,y,w,h);
+  }
+  function pad(x,y,w,h){
+    const s=session,q=s.task;
+    const field=w-105;
+    box(x,y,field,26,3,ink);
+    label(invalid?'Число?':s.input||'Ответ',x+9,y+7,invalid?'#ff937d':s.input?paper:ice,1.5,'left',.5);
+    label(q.unit,x+field-10,y+7,gold,1.5,'right',.5);
+    action('lab-check','Проверить',x+field+6,y+1,99,true);
+    const dy=(h-29)/4;
+    buttonKeys.forEach((key,i)=>{
+      const erase=key==='Backspace',step=(w+5)/(i<9?3:4);
+      option('lab-key-'+key,erase?'<':key,x+(i<9?i%3:i-9)*step,y+32+Math.min(3,Math.floor(i/3))*dy,step-5,dy-4,erase?gold:paper,erase?'Стереть цифру':key==='-'?'Сменить знак':key);
+    });
+  }
+  function plot(x,y,w,h,answering){
+    const s=session,q=s.task,step=w/5,bottom=y+h-19,high=Math.max(...q.values);
+    box(x,y,w,h,3,'#151e38');
+    label(q.unit,x+8,y+5,ice,1,'left',.5);
+    for(let j=0;j<=3;j++)rect(x+7,bottom-(h-45)*j/3,w-14,1,'#323d62');
+    const plots=q.values.map((value,i)=>{
+      const day=Practice.days[i],a=x+step*(i+.5),b=bottom-round((h-46)*value/high);
+      const id='lab-pick-'+i,on=answering&&hover===id;
+      const color=s.checked&&q.point&&day===q.answer?mint:s.checked&&q.point&&day===s.picked?'#ff8970':on?gold:'#73dfff';
+      if(on)box(a-step*.5+3,y+15,step-6,h-17,2,'#ffffff17');
+      if(answering)target(id,day+' · '+value,x+step*i,y+13,step,h-13);
+      return {value,a,b,day,color};
+    });
+    if(!q.bars)plots.slice(1).forEach(({a,b},i)=>{
+      const prev=plots[i];
+      line(prev.a,prev.b,a,b,s.checked&&q.point&&q.answer===Practice.days[i+1]?mint:'#66b5f1',2);
+    });
+    for(const {value,a,b,day,color} of plots){
+      if(q.bars){
+        const r=round(step*.26);
+        rect(a-r,b,r*2,bottom-b,color);rect(a-r+2,b+3,r*2-4,bottom-b-3,'#29406b66');
+        rect(a-r+2,b,r*2-4,1,paper);
+      }else{
+        oval(a,b,4,4,'#151e38');oval(a,b,3,3,color);rect(a-1,b-1,3,3,paper);
+      }
+      const top=b-(q.bars?11:14);
+      box(a-10,top-1,21,10,1,'#151e38');
+      label(String(value),a,top,paper,1,'center',.5);
+      label(day,a,bottom+6,color,1,'center',.5);
+    }
+  }
+  function response(x,y,w,h){
+    const s=session,q=s.task,c=x+w/2,button=y+h-34;
+    centerText(verdict(),c,y+37,w-12,24,s.good?mint:'#ffab83');
+    const split=s.kind===2?Math.min(119,h-144):Math.round((h-113)*.47);
+    if(s.kind===2)plot(x+11,y+62,w-22,split,false);
+    else{
+      box(x+11,y+62,w-22,split,3,'#171e36');
+      centerText(q.text,c,y+62,w-38,split,ice,1);
+    }
+    const why=s.good?q.why:'Твой ответ — '+s.picked+'. '+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
+    centerText(why,c,y+64+split,w-26,button-y-66-split,paper,1.5,.25);
+    action('lab-next',s.index===4?'Итоги':'Дальше',x+11,button,w-22,true);
+  }
+  function question(x,y,w,h){
+    const s=session,q=s.task,room=rooms[s.kind],c=x+w/2;
+    const top=y+39,bottom=y+h-10;
+    if(hint){
+      centerText('Подсказка Ли',c,top,w-28,37,gold,2);
+      centerText(q.hint,c,top+37,w-32,h-158,paper);
+      centerText('За верный ответ с подсказкой +60 очков вместо +100.',c,bottom-67,w-30,34,ice,1);
+      action('lab-close','К задаче',x+11,bottom-24,w-22,true);
+      return;
+    }
+    if(s.checked){response(x,y,w,h);return;}
+    const start=x+11,width=w-22;
+    if(s.kind===0){
+      const dy=Math.min(48,round(h*.16)),a=bottom-3*dy;
+      centerText(q.text,c,top,w-27,a-top-23,paper);
+      centerText('Выбери показатель',c,a-25,w-24,20,room.color,1);
+      q.items.forEach((v,i)=>option('lab-pick-'+i,v,start,a+i*dy,width,dy-5,paper));
+    }else if(s.kind===1){
+      const area=Math.min(186,round(h*.58));
+      centerText(q.text,c,top,w-24,bottom-area-top-2,paper);
+      pad(start,bottom-area,width,area);
+    }else{
+      const rows=q.point?0:s.index===4?3:1;
+      const dy=rows===3?Math.min(36,round(.099*h)):33;
+      const base=bottom-dy*rows;
+      const gap=Math.min(round(h*.245),base-top-76);
+      centerText(q.text,c,top,w-23,gap-2,paper);
+      plot(start,top+gap,width,base-top-gap-3,q.point);
+      q.items?.forEach((v,i)=>{
+        const step=rows===3?width+5:(width+5)/3;
+        option('lab-pick-'+i,v,start+(rows===3?0:i*step),base+(rows===3?i*dy:0),step-5,dy-4,paper);
+      });
+    }
+  }
+  function draw(){
+    const {x,y,w,h}=layout(),s=session,k=s.kind,c=rooms[k].color;
+    action('lab-map','Карта',6,6,61);soundControl(W-33,6,audio.muted);
+    const title=rooms[k].title;
+    const size=measure(title,1.5,.5)<W-158?1.5:1;
+    const tw=measure(title,size,.5)+24;
+    cityPanel(round((W-tw)/2),6,tw,24,'#5f728c');
+    label(title,W/2,size===1?14:12,c,size,'center',.5);
+    cityPanel(x,y,w,h,c);
+    if(s.finished)results(x,y,w,h);
+    else{header(x,y,w,k);question(x,y,w,h);}
+  }
+  return {draw,backdrop,art,enter,card,list,shortcut,chooseItem,keypress,description,
+    get directory(){return opened;},get kind(){return session?.kind??-1;}};
+})();
+
+</script>
+<script>
+'use strict';
+
 const stage=document.querySelector('#game');
 const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
 const room=document.createElement('canvas'),cityFrame=document.createElement('canvas');
@@ -9673,8 +10711,8 @@ function target(id,caption,x,y,w,h) {
     el.dataset.action=id;
     if(id.startsWith('place')||id.startsWith('secret-'))el.className='city-target';
     el.addEventListener('click',event=>{
-      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.at(-1))){
-        tapped=selection=Number(id.at(-1));dirty=true;return;
+      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))){
+        tapped=selection=Number(id.slice(5));dirty=true;return;
       }
       choose(id);
     });
@@ -9682,7 +10720,7 @@ function target(id,caption,x,y,w,h) {
       if(mode==='lobby'&&CityCamera.moving)return;
       if(id.startsWith('place')){
         if(hover!==id)portraitTime=clock;
-        selection=Number(id.at(-1));
+        selection=Number(id.slice(5));
         if(mode==='lobby')live.textContent=el.getAttribute('aria-label');
       }
       hover=id;
@@ -9730,6 +10768,7 @@ function makeRoom(){
   rect(0,0,width,height,ink);
   if(mode==='title')TitleScreen.skyline();
   else if(mode==='lobby')cityBackground();
+  else if(mode==='practice')Workshop.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
@@ -9761,8 +10800,9 @@ function resize(){
 function announce(){
   keys.lang='en';
   if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':'Настройки музыки, эффектов и анимации.';
+  else if(mode==='practice')live.textContent=Workshop.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
-  else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Выберите чайную или компанию от 1 до 7.';
+  else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(game.phase==='fired'||game.phase==='hired')
@@ -9808,7 +10848,8 @@ function pause(){
 function choose(id) {
   audio.start();
   if(Volume.handle(id))return;
-  if(mode==='title')TitleScreen.chooseItem(id);
+  if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
+  else if(mode==='title')TitleScreen.chooseItem(id);
   else if(mode==='lobby'&&['zoomIn','zoomOut','centerMap'].includes(id))CityCamera.command(id);
   else if(mode==='lobby'&&id.startsWith('secret-'))CitySecrets.activate(id);
   else if(mode==='lobby'&&id==='home')TitleScreen.enter();
@@ -9853,7 +10894,7 @@ function choose(id) {
       live.textContent=mapInfo(save,selection).title;
     }
   }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
-    visit(id==='visit'?selection:Number(id.at(-1)));
+    visit(id==='visit'?selection:Number(id.slice(5)));
   }else if(mode==='intro'){
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
@@ -9931,10 +10972,14 @@ document.addEventListener('keydown',e=>{
   if(e.target.type==='range'&&key!=='Escape')return;
   if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter')&&
      !(mode==='lobby'&&e.target.dataset.action.startsWith('place')))return;
-  if(mode==='lobby'&&!careerOpen&&CityCamera.key(key)){e.preventDefault();return;}
+  if(mode==='lobby'&&!careerOpen&&!Workshop.directory&&CityCamera.key(key)){e.preventDefault();return;}
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='title'){
     if(TitleScreen.keypress(key))e.preventDefault();
+    return;
+  }
+  if(mode==='practice'||mode==='lobby'&&Workshop.directory){
+    if(Workshop.keypress(key))e.preventDefault();
     return;
   }
   if(mode==='course'){
@@ -9964,6 +11009,7 @@ document.addEventListener('keydown',e=>{
       return;
     }
     if(key==='Escape'){choose('home');return;}
+    if(key.toLowerCase()==='p'||key.toLowerCase()==='з'){choose('lab-list');return;}
     if(/^[1-7]$/.test(key)){
       CityCamera.reveal(Number(key));draw();
       controls.get('place'+key)?.focus({preventScroll:true});
@@ -9973,7 +11019,7 @@ document.addEventListener('keydown',e=>{
     if(key.startsWith('Arrow')){
       e.preventDefault();
       const jump=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
-      selection=(selection+jump+8)%8;
+      selection=(selection+jump+towerHeights.length)%towerHeights.length;
       CityCamera.reveal(selection);dirty=true;draw();
       controls.get('place'+selection)?.focus({preventScroll:true});dirty=true;
     }
@@ -10054,6 +11100,7 @@ function draw() {
     }else ctx.drawImage(room,0,0);
     const study=inTeaRoom();
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);
+    if(mode==='practice')Workshop.art(reduced.matches?800:clock);
     if(study)studyArt(reduced.matches?600:clock);
     if(intro)at(W/2-240,storyTop(),()=>{
       const kind=storyboard[slide][0];
@@ -10063,6 +11110,7 @@ function draw() {
     if(intro&&!reduced.matches)StoryFilm.transition(age,storyboard[slide][0]);
     ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
     if(mode==='title')TitleScreen.ui(clock);
+    else if(mode==='practice')Workshop.draw();
     else if(mode==='course')LiCourse.draw();
     else if(study)studyUI();
     else if(intro){
@@ -10142,6 +11190,7 @@ function frame(now) {
   }
   TitleScreen.update();
   audio.cityMusic(!document.hidden&&mode==='lobby');
+  audio.practiceMusic(mode==='practice'&&!document.hidden?Workshop.kind:-1);
   audio.studyMusic(!document.hidden&&inTeaRoom(),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);

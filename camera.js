@@ -6,7 +6,7 @@ const CityCamera=(()=>{
   const min=.75,max=2.5;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function expand(l){
-    const padX=Math.max(l.plan==='narrow'?208:149,Math.ceil(l.width*.2)),padY=Math.max(120,Math.ceil(l.bottom*.2));
+    const padX=Math.max(254,Math.ceil(l.width*.24)),padY=Math.max(178,Math.ceil(l.bottom*.25));
     return {...l,padX,padY,viewWidth:l.width,viewBottom:l.bottom,
       width:l.width+2*padX,height:l.height+2*padY+Math.ceil((l.height-l.bottom)/3),
       bottom:l.bottom+2*padY,ox:l.ox+padX,oy:l.oy+padY,
@@ -58,7 +58,7 @@ const CityCamera=(()=>{
   }
   function controls(){
     // On the square map the bridge runs along the lower right corner.
-    const y=world.dock-30,x=world.plan==='square'?6:W-93;
+    const y=world.dock-30,x=world.plan==='wide'?W-93:6;
     cityPanel(x,y,87,25,'#7e92ba');
     for(const [id,name,dx,w] of [['zoomOut','Отдалить',0,25],['centerMap','Вернуть исходный вид',25,37],['zoomIn','Приблизить',62,25]]){
       const c=x+dx+round(w/2);
@@ -73,7 +73,7 @@ const CityCamera=(()=>{
       target(id,name,x+dx,y,w,25);
     }
   }
-  function enabled(){return mode==='lobby'&&!careerOpen&&!Volume.open;}
+  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Volume.open;}
   function point(e){
     const r=stage.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};

@@ -165,6 +165,13 @@ class OfficeAudio {
   mentor(count=3,pleased=false){
     this.mumble(7,count,pleased?1:0,.06);
   }
+  practiceMusic(id){
+    if(id>=0&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0){
+      this.labs??=[];
+      this.labs[id]??=CityRadio.create(this.ctx,this.songs,PracticeMusic[id]);
+    }else id=-1;
+    this.labs?.forEach((track,i)=>track.update(i===id));
+  }
   studyMusic(active,checking){
     const play=!!(active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0);
     if(play&&!checking&&!this.reading)this.reading=CityRadio.create(this.ctx,this.songs,TeaRoomMusic);

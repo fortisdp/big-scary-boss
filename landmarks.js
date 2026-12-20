@@ -11,7 +11,10 @@ const Landmarks=(()=>{
     ['#77c1ed','#3f619f','#344678','#8bf7ff'],
     ['#68c8b0','#2d727e','#244862','#6ff1af'],
     ['#92769c','#5d496e','#362e53','#ff8e88'],
-    ['#5ec5db','#34619d','#263e75','#46ffff']
+    ['#5ec5db','#34619d','#263e75','#46ffff'],
+    ['#74d598','#267f78','#1e4c59','#a0ffac'],
+    ['#ed9b6b','#c9734f','#734153','#ffc664'],
+    ['#938bff','#3a68af','#343578','#73efff']
   ];
   const cache=new Map();
   function roof(x,y,r,p,lights=true){
@@ -274,12 +277,86 @@ const Landmarks=(()=>{
     ribbon(0,-33,45,ice,2);
     door(p,49);sign(0,-17,'NEXUS',cyan);
   }
+  // The three annexes of the tea school each carry a working roof sign.
+  function targetGarden(){
+    const p=palettes[8];
+    slab(0,0,45,7,p);ribbon(0,-5,44,p[3],2);
+    for(const side of [-1,1]){
+      const x=side*30;
+      slab(x,-4,15,17,p);roof(x,-21,15,p);
+      for(let k=-1;k<2;k++)CityPaint.tree(x+k*7,-22+Math.abs(k)*3,6,k===side);
+    }
+    slab(0,0,32,35,p);
+    for(const side of [-1,1])for(let j=0;j<4;j++){
+      const u=side*(11+j*6),v=-23-j*3;
+      box(u-3,v,6,21,2,edge);rect(u-2,v+2,4,15,j%2?'#ffdc8b':'#86dcad');
+      rect(u-1,v+2,1,16,'#f5ffcb');rect(u-3,v+6,6,1,edge);
+    }
+    roof(0,-35,35,p);
+    slab(0,-39,23,5,p);ribbon(0,-44,23,cream);
+    for(const side of [-1,1])line(side*11,-40,side*5,-60,edge,3);
+    for(const [r,c] of [[20,edge],[18,p[3]],[16,edge],[15,cream],[12,'#fc5a55'],[8,cream],[5,'#ef4853'],[2,gold]])
+      oval(0,-55,r,r,c);
+    line(0,-56,21,-74,edge,4);line(1,-56,21,-74,cream,2);
+    poly('#65facc',15,-68,17,-76,23,-77,23,-72,29,-72,26,-66);
+    door(p,38);sign(0,-11,'ЦЕЛЬ',p[3]);
+  }
+  function countingHouse(){
+    const p=palettes[9];
+    slab(0,0,45,8,p);ribbon(0,-4,45,'#ff8754',2);
+    slab(0,-7,39,34,['#a75f50','#642f47','#442442']);
+    both(()=>{
+      for(let i=0;i<4;i++){
+        const x=-39+i*9,y=-40+i*4.5;
+        rect(x+3,y+3,6,25,'#241c3c');
+        box(x+4,y+7,5,17,2,'#fa9b51');rect(x+6,y+7,1,15,cream);
+        rect(x,y,5,34,'#a64d3d');rect(x,y,3,34,'#f89e56');rect(x,y,1,32,cream);
+        for(const k of [2,29])rect(x-1,y+k,7,3,'#ffcf76');
+      }
+    });
+    roof(0,-41,43,p);ribbon(0,-41,44,cream,2);
+    slab(0,-45,31,7,p);ribbon(0,-52,31,p[3]);
+    for(const s of [-1,1]){
+      slab(s*27,-51,7,6,p);oval(s*27,-60,4,5,cream);
+    }
+    box(-23,-84,47,35,4,edge);box(-21,-82,43,31,3,'#ffad57');
+    rect(-18,-79,37,25,'#46233b');rect(-14,-82,28,1,cream);
+    for(let r=0;r<3;r++){
+      const y=-75+r*8;
+      rect(-18,y,37,1,cream);
+      for(let i=0;i<4;i++){
+        const x=-15+i*6+(i>=3-r?12:0);
+        box(x-2,y-3,5,7,1,r===1?'#f46159':'#ffb33c');rect(x-1,y-2,2,3,cream);
+      }
+    }
+    door(p,46);sign(0,-13,'СЧЁТ',p[3]);
+  }
+  function chartDome(){
+    const p=palettes[10];
+    base(10,0,0,43,21,6);slab(0,-22,35,31,p);
+    for(let j=0;j<4;j++)ribbon(0,-52+j*7,35,j===2?cream:'#79b7ff',2);
+    for(const side of [-1,1])for(let j=0;j<4;j++){
+      const u=side*(10+j*8);rect(u-1,-40-j*4,3,29,edge);rect(u,-40-j*4,1,28,'#62c8f9');
+    }
+    roof(0,-54,38,p);
+    for(const [x,y,r] of [[-27,-64,4],[28,-60,3]]){
+      rect(x-1,y-21,2,32,edge);rect(x,y-21,1,30,ice);oval(x,y-21,r,r,'#ef577b');
+    }
+    oval(0,-60,30,22,edge);oval(0,-62,28,21,'#5f6adb');
+    oval(0,-68,26,19,'#63daff');oval(0,-67,25,19,'#283c95');
+    box(-24,-98,49,37,6,edge);box(-22,-96,45,33,4,p[3]);box(-20,-94,41,29,3,'#192958');
+    for(let i=-16;i<=16;i+=8)rect(i,-93,1,27,'#34507d');
+    for(let i=-89;i<-65;i+=6)rect(-19,i,39,1,'#34507d');
+    path('#74ffe8',3,-17,-72,-7,-83,2,-77,15,-90);
+    for(const [u,v] of [[-16,-71],[-6,-82],[3,-76],[16,-89]])box(u-2,v-2,5,5,1,cream);
+    door(p,43);sign(0,-13,'ТРЕНД',p[3]);
+  }
   function spriteFor(n){
     if(cache.has(n))return cache.get(n);
     const previous=ctx;
     const layer=()=>{const c=document.createElement('canvas');c.width=136;c.height=240;return c;};
     const image=layer();ctx=image.getContext('2d');
-    at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus][n]);
+    at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
     const shapes={image};
     for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
@@ -333,7 +410,7 @@ const Landmarks=(()=>{
       ctx.save();ctx.globalAlpha=active?1:pulse;
       ctx.drawImage(b.selected,x-68,y-202);ctx.restore();
     }
-    const glow=locked?null:active?'selected':state==='interview'||state==='passed'?'ready':null;
+    const glow=locked?null:active?'selected':state==='interview'||state==='passed'||state==='training'?'ready':null;
     if(n&&glow){
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-202);
@@ -350,6 +427,21 @@ const Landmarks=(()=>{
         for(const s of [-1,1]){
           halo(s*32,-53,17,'#fff2bc',.53);
           halo(s*49,-32,15,'#ffe28c',.61);
+        }
+      }
+      if(n>=8){
+        const h=[-55,-67,-80][n-8];
+        halo(0,h,48,color,.3+.13*Math.sin(time/650));
+        if(n===8)spark(22,-73,cream,round(3+2*Math.sin(time/450)));
+        if(n===9){
+          const r=round(time/1150)%3;
+          const x=-15+(2-r)*6+round(6+6*Math.sin(time/370));
+          rect(x-2,h-8+8*r-3,5,7,edge);
+          box(x-2,h-8+8*r-3,5,7,1,'#ffda73');rect(x-1,h-10+8*r,2,2,cream);
+        }
+        if(n===10){
+          const q=[[-16,-71],[-6,-82],[3,-76],[16,-89]][Math.floor(time/510)%4];
+          light(...q,cream,14);spark(...q,cream,3);
         }
       }
       if(n===5){
@@ -374,11 +466,11 @@ const Landmarks=(()=>{
       if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
       if(n===1)halo(5,-33,24,'#ff7b3a',.35);
       if(n===7)halo(14,-128,31,'#4ffbee',.67);
-      if(n&&(time/800+n*.46)%2<1){
+      if(n&&n<8&&(time/800+n*.46)%2<1){
         const y=[-70,-38,-59,-89,-98,-123,-145,-187][n];
         light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);
       }
     });
   }
-  return {paint};
+  return {paint,lock};
 })();

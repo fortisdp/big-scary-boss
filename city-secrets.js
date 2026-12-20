@@ -5,9 +5,9 @@ const CitySecrets=(()=>{
   const taps=new Map();
   // Each attraction shares one plot definition with its drawing and its hit area.
   const sites={
-    wide:[[-1,-1],[-2,-2],[-2,0],[0,2],[1,-1],[2,0],[-1,3,0,-7]],
-    square:[[1,-1],[-1,-1,0,-20],[1,3],[-1,3],[2,-2],[2,0],[0,4,0,-40]],
-    narrow:[[2,-2],[-1,-3],[-2,2],[0,4],[-2,0],[2,0],[2,2]]
+    wide:[[-4,4],[-2,-2],[-2,0],[0,2],[-2,4],[2,0],[-1,3]],
+    square:[[-2,0],[-2,-2],[0,2],[0,4],[-1,-3],[2,0],[-2,4]],
+    narrow:[[1,-3],[2,0],[-1,-1,0,-10],[0,6],[0,2],[1,-1],[-2,4]]
   };
   const attractions=[
     ['light','Прожектор',55,42,38],['cinema','Кинотеатр',35,58,36],
@@ -24,11 +24,11 @@ const CitySecrets=(()=>{
       return {id,name,i,j,width,x,y:base-offset,base,w,h};
     });
     if(l.padX){
-      const west=plan==='wide'?-4:-3,j=plan==='wide'?0:1;
-      const step=plan==='narrow'?0:7;
-      const wx=ox+west*p+step,wy=oy+j*p/2,ex=ox-west*p-step,ey=oy+(plan==='wide'?-2:-1)*p/2;
+      const west=plan==='wide'?-5:plan==='square'?-4:-3,j=plan==='square'?2:1;
+      const eastRow=plan==='wide'?-3:plan==='square'?-2:-1;
+      const wx=ox+west*p,wy=oy+j*p/2,ex=ox-west*p,ey=oy+eastRow*p/2;
       list.push({id:'wheel',name:'Колесо обозрения',i:west,j,x:wx,base:wy,y:wy-41,w:72,h:76},
-        {id:'stars',name:'Обсерватория',i:-west,j:plan==='wide'?-2:-1,x:ex,base:ey,y:ey-26,w:70,h:67});
+        {id:'stars',name:'Обсерватория',i:-west,j:eastRow,x:ex,base:ey,y:ey-26,w:70,h:67});
     }
     list.push({id:'bridge',name:'Мост',x:bx,y:by,left:bx+3,top:by-35,w:Math.min(119,width-bx-4),h:82});
     return list;

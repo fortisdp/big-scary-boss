@@ -4,25 +4,32 @@ let tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
 // Centre of each plot on the street lattice, then offset within its square.
 const citySites={
-  wide:[[-3,1,-2,9],[-2,2,-5,1],[2,-2,2,12],[-3,-1,-5,5],
-        [1,1,6,9],[-1,1,-3,-5],[3,-1,2,14],[0,0,0,-6]],
-  square:[[-2,2,-5,5],[-2,-2,-10,-9],[2,2,4,-10],[0,2,-4,10],
-          [-2,0,-6,12],[1,1,7,12],[-1,1,-7,9],[0,0,0,-10]],
-  narrow:[[-1,3,-4,9],[1,3,4,-1],[-1,-1,2,-8],[0,2,0,8],
-          [-1,1,2,9],[1,1,-2,14],[1,-1,-2,-18],[0,0,0,-13]]
+  // Tea house, seven employers, then the three practice rooms.
+  wide:[[-4,2,0,3],[-2,2,0,5],[2,-2,0,7],[-3,-1,0,3],
+        [1,3,0,5],[-1,1,0,1],[4,0,0,9],[0,0,0,-4],
+        [-3,3,0,4],[1,-1,0,3],[3,1,0,-3]],
+  square:[[-3,3,0,5],[-1,3,0,4],[2,-2,0,6],[-3,-1,0,6],
+          [1,3,0,5],[-1,1,0,5],[3,1,0,-2],[0,0,0,-5],
+          [-2,2,0,7],[1,-1,0,2],[2,2,0,4]],
+  narrow:[[-1,5,0,3],[1,5,0,2],[-1,-3,0,8],[-2,2,0,6],
+          [2,2,0,7],[-2,-2,0,8],[2,-2,0,6],[0,0,0,-6],
+          [0,4,0,2],[1,1,0,-4],[-1,1,0,12]]
 };
 // Roof and entry bounds, in the same units as the painted street grid.
-const towerHeights=[78,49,73,94,111,130,151,196];
+const towerHeights=[78,49,73,94,111,130,151,196,80,89,105];
+function practiceShortcut(w){
+  return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
+}
 function cityLayout(w,h){
   const tall=h>=410,dock=h-(tall?112:68);
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
-  const [mw,mh]=plan==='wide'?[920,462]:plan==='square'?[690,504]:[476,734];
+  const [mw,mh]=plan==='wide'?[1160,610]:plan==='square'?[875,692]:[610,930];
   const scale=Math.max(mw/w,mh/dock);
   const width=round(w*scale),height=round(h*scale),bottom=round(dock*scale);
-  const pitch=plan==='narrow'?Math.min(118,2*round(bottom/12)):112;
-  const ox=round(width/2),oy=round(bottom*.5)+(plan==='narrow'?12:46);
-  const river=plan==='wide'?3:5;
-  const lane=plan==='wide'?-1:plan==='square'?1:3;
+  const pitch=112;
+  const ox=round(width/2),oy=round(bottom*.5)+(plan==='narrow'?22:plan==='wide'?42:28);
+  const river=plan==='narrow'?7:5;
+  const lane=plan==='narrow'?5:-1;
   const bridgeX=ox+(river-lane)*pitch/2,bridgeY=oy+(river+lane)*pitch/4;
   return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY};
 }
@@ -33,13 +40,15 @@ function blocks(w,h,l=cityLayout(w,h),view={}){
     const px=ox+i*pitch+sx,py=oy+j*pitch/2+sy;
     const x=round((px-x0)/scale),y=round((py-y0)/scale);
     const half=(n===1?35:n===7?52:47)/scale;
-    const left=Math.max(0,x-Math.max(half,Math.min(61/scale,32/scale+12))),right=Math.min(w,x+half);
+    const left=Math.max(0,x-(n>=8?half:Math.max(half,Math.min(60/scale,32/scale+12)))),right=Math.min(w,x+half);
     const top=Math.max(0,(py-y0-towerHeights[n])/scale),bottom=Math.min(dock,(py-y0+18)/scale);
     return {i,j,x,y,px,py,left,right,top,bottom};
   });
 }
-function districtStatus(s,n){return n?Progress.status(s,companies[n-1].id):'mentor';}
+const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
+function districtStatus(s,n){return n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
+  if(n>=8)return PracticeRules.info(save,n-8);
   const state=districtStatus(save,n),job=companies[n-1],study=companies[Progress.ids.indexOf(save.current)];
   const title=n?job.company:'Чайная Мастера Ли';
   const best=n?save.interviews[job.id].bestAccuracy:0;
@@ -62,10 +71,14 @@ function enterCompany(job){
 }
 function visit(n){
   selection=n;
+  if(n>=8){
+    if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
+    Workshop.enter(n-8);return;
+  }
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -111,12 +124,12 @@ function mapHeader(){
 function mapMarker(n,b,state,s){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
-  const h=14,w=passed?24:15;
-  const x=round(b.x-32/s-w/2),y=round(b.y-(towerHeights[n]-4)/s);
-  if(n){
+  const h=13,w=passed?21:14;
+  const x=round(Math.max(2,b.x-(n===7?41:34)/s-w*.78)),y=round(b.y-towerHeights[n]/s-4);
+  if(n>0&&n<8){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
-    if(passed)path(mint,2,x+12,y+5,x+14,y+7,x+19,y+2);
+    if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
@@ -125,6 +138,7 @@ function mapMarker(n,b,state,s){
   }
 }
 function vacancyCard(info,layout){
+  if(info.practice!=null){Workshop.card(info,layout);return;}
   const {title,boss,skill,status,description,grade,state,action:cta}=info;
   const tall=layout.tall,mentor=state==='mentor',locked=state==='locked';
   const w=Math.min(W-10,476),x=round((W-w)/2),y=layout.dock+1,h=H-y-6;
@@ -188,13 +202,14 @@ function vacancyCard(info,layout){
 }
 function cityUI(){
   if(careerOpen){Career.card();return;}
+  if(Workshop.directory){Workshop.list();return;}
   const {world:layout,view}=CityCamera;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
   for(const [n,b] of blocks(W,H,layout,view).entries()){
     if(b.left>=b.right||b.top>=b.bottom)continue;
     const info=mapInfo(save,n);
     mapMarker(n,b,info.state,view.scale);
-    const accessible=[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
+    const accessible=info.practice!=null?[info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
   }
   ctx.restore();
@@ -202,4 +217,5 @@ function cityUI(){
   CityCamera.controls();
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
+  Workshop.shortcut();
 }

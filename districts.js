@@ -4,9 +4,9 @@
 // have hit areas. Keep the low roofs clear of the numbered office markers.
 const Districts=(()=>{
   const sites={
-    wide:{museum:[1,-3],plaza:[-1,-3],garden:[-3,3],market:[-4,2],glass:[-4,-2],court:[-3,-3]},
-    square:{museum:[1,-3],plaza:[-1,-3],garden:[-3,3],market:[-2,4],glass:[-3,-1],court:[3,-3]},
-    narrow:{museum:[1,-5],plaza:[0,-6],garden:[-1,-5],market:[-2,4],glass:[2,-4],court:[-2,-2]}
+    wide:{museum:[1,-3],plaza:[-1,-1],garden:[-4,0],market:[3,-1],glass:[-4,-2],court:[-3,-3]},
+    square:{museum:[1,-3],plaza:[1,1],garden:[-3,1],market:[-3,5],glass:[3,-1],court:[-3,-3]},
+    narrow:{museum:[1,-5],plaza:[-2,0],garden:[-1,-5],market:[1,3],glass:[2,-4],court:[-2,-4]}
   };
   function site(plan,i,j){
     for(const [name,[a,b]] of Object.entries(sites[plan]))if(a===i&&b===j)return name;
@@ -151,8 +151,7 @@ const Districts=(()=>{
       person(9,28,0,blue);person(15,27,1,rose);
     }
     function plaza(){
-      ground('#524b6c');
-      for(const [r,c] of [[61,'#77748c'],[55,'#595977'],[43,tile],[40,'#433e63']])diamond(0,0,r,c);
+      for(const [r,c] of [[48,'#aa7e80'],[44,'#ecc192'],[41,'#775776'],[32,'#433e63']])oval(0,0,r,round(r/2),c);
       for(const s of [-1,1]){
         for(let i=0;i<4;i++)tree(s*(18+11*i),-25+i*5,7,i===1);
         bench(s*38,9);streetLamp(s*26,15,true);

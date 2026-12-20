@@ -229,10 +229,10 @@ const Landmarks=(()=>{
     }
     // The west face curves out towards the entrance, the east face is cut away.
     function cross(y){
-      const u=Math.max(0,(y-57)/76);
+      const u=Math.max(0,(y-57)/108);
       return [-37+round(29*Math.sqrt(u)),4+round(13*u),37+round(13*u*u)-round(18*Math.sin(Math.PI*u))];
     }
-    for(let y=34;y<=137;y++){
+    for(let y=34;y<=169;y++){
       const [l,m,r]=cross(y),stripe=y%10;
       line(l,-y,m,-y+15,stripe<2?'#172443':stripe<4?'#428bea':'#23538c',2);
       line(m,-y+15,r,-y,stripe<2?'#101d44':stripe<4?'#497ac3':'#273769',2);
@@ -241,7 +241,7 @@ const Landmarks=(()=>{
         line(m+2,-y+14,r-2,-y+1,'#5180c3');
       }
     }
-    for(let y=34;y<=137;y++){
+    for(let y=34;y<=169;y++){
       const [l,m,r]=cross(y);
       for(const [u,v,c] of [[l,-y,cyan],[m,-y+14,ice],[r,-y,'#4190ee']]){
         rect(u-3,v,6,2,edge);rect(u-2,v,4,2,'#429fd2');rect(u-1,v,2,2,c);
@@ -256,6 +256,7 @@ const Landmarks=(()=>{
       oval(x,y,r+2,h+2,edge);oval(x,y,r,h,cyan);
       oval(x,y,r-2,h-2,'#256491');oval(x,y,r-6,h-4,'#19294f');
     };
+    ctx.save();ctx.translate(0,-32);
     for(let i=10;i>=0;i-=2)oval(14,-131+i,45,15,i===6?cyan:edge);
     deck(14,-132,44,14);
     for(const x of [-14,-7,4]){
@@ -268,12 +269,15 @@ const Landmarks=(()=>{
     oval(31,-131,15,6,'#638ccc');oval(31,-131,12,4,'#142f64');
     for(const x of [27,34])rect(x,-133,2,5,ice);rect(28,-131,7,1,ice);
     for(const k of [-23,0,23,48])rect(k,-131+round((25-Math.abs(k-13))/4),2,2,cream);
+    ctx.restore();
     // Faceted logo, recessed lobby and a thin diagonal strip of light.
+    ctx.save();ctx.translate(0,-18);
     poly(edge,-18,-98,4,-108,24,-98,24,-69,4,-59,-18,-69);
     poly(cyan,-16,-97,4,-105,22,-97,22,-71,4,-62,-16,-71);
     poly('#182657',-14,-95,4,-102,20,-95,20,-73,4,-65,-14,-73);
     path(ice,4,-6,-74,-6,-93,12,-75,12,-94);
     path('#36d8f7',2,-5,-92,12,-75);
+    ctx.restore();
     ribbon(0,-33,45,ice,2);
     door(p,49);sign(0,-17,'NEXUS',cyan);
   }
@@ -354,14 +358,14 @@ const Landmarks=(()=>{
   function spriteFor(n){
     if(cache.has(n))return cache.get(n);
     const previous=ctx;
-    const layer=()=>{const c=document.createElement('canvas');c.width=136;c.height=240;return c;};
+    const layer=()=>{const c=document.createElement('canvas');c.width=136;c.height=272;return c;};
     const image=layer();ctx=image.getContext('2d');
-    at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
+    at(68,234,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
     const shapes={image};
     for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
       for(let x=-d;x<=d;x++)for(let y=-d;y<=d;y++)ctx.drawImage(image,x,y);
-      ctx.globalCompositeOperation='source-in';rect(0,0,136,240,color);
+      ctx.globalCompositeOperation='source-in';rect(0,0,136,272,color);
       shapes[key]=outline;
     }
     cache.set(n,shapes);ctx=previous;return shapes;
@@ -408,16 +412,16 @@ const Landmarks=(()=>{
       halo(x,y-24,94,'#ffb549',pulse);
       halo(x,y+9,87,'#ffce78',.6,.46);
       ctx.save();ctx.globalAlpha=active?1:pulse;
-      ctx.drawImage(b.selected,x-68,y-202);ctx.restore();
+      ctx.drawImage(b.selected,x-68,y-234);ctx.restore();
     }
     const glow=locked?null:active?'selected':state==='interview'||state==='passed'||state==='training'?'ready':null;
     if(n&&glow){
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
-      ctx.drawImage(b[glow],x-68,y-202);
+      ctx.drawImage(b[glow],x-68,y-234);
     }
-    ctx.drawImage(b.image,x-68,y-202);
+    ctx.drawImage(b.image,x-68,y-234);
     if(locked){
-      ctx.save();ctx.globalAlpha=.74;ctx.drawImage(b.dim,x-68,y-202);ctx.restore();
+      ctx.save();ctx.globalAlpha=.74;ctx.drawImage(b.dim,x-68,y-234);ctx.restore();
       at(x,y-round(towerHeights[n]*.4),lock);
       return;
     }
@@ -455,19 +459,19 @@ const Landmarks=(()=>{
       halo(0,-14,29,color,lamp);
       halo(0,19,19,'#ffdc88',.31,.56);
       if(n===7){
-        halo(4,-83,49,'#36c8ff',.43);
+        halo(4,-101,49,'#36c8ff',.43);
         const a=(time/600)%(2*Math.PI);
-        light(14+round(43*Math.cos(a)),-132+round(13*Math.sin(a)),'#aaffff',10);
-        halo(-7,-186,16,'#ff5588',.5);
+        light(14+round(43*Math.cos(a)),-164+round(13*Math.sin(a)),'#aaffff',10);
+        halo(-7,-218,16,'#ff5588',.5);
       }
       if(n===6)halo(0,-45,24,'#ff8642',.27);
       if(n===4)halo(0,-53,24,'#52f6ff',.26);
       halo(0,-10,26,color,.4);halo(0,18,25,'#ffb474',.51,.63);
       if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
       if(n===1)halo(5,-33,24,'#ff7b3a',.35);
-      if(n===7)halo(14,-128,31,'#4ffbee',.67);
+      if(n===7)halo(14,-160,31,'#4ffbee',.67);
       if(n&&n<8&&(time/800+n*.46)%2<1){
-        const y=[-70,-38,-59,-89,-98,-123,-145,-187][n];
+        const y=[-70,-38,-59,-89,-98,-123,-145,-219][n];
         light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);
       }
     });

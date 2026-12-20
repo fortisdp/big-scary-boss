@@ -40,7 +40,7 @@ function target(id,caption,x,y,w,h) {
     if(id.startsWith('place')||id.startsWith('secret-'))el.className='city-target';
     el.addEventListener('click',event=>{
       if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))){
-        tapped=selection=Number(id.slice(5));dirty=true;return;
+        tapped=selection=Number(id.slice(5));CityCamera.reveal(selection);dirty=true;return;
       }
       choose(id);
     });
@@ -81,12 +81,21 @@ function makeRoom(){
   const city=mode==='lobby';
   stage.classList.toggle('map',city);
   const viewport=city?cityLayout(W,H):{width:W,height:H};
-  const {width,height}=city?CityCamera.prepare(viewport):viewport;
+  if(city){
+    CityCamera.prepare(viewport);
+    // The world stays cached at native resolution. Only copy the visible
+    // rectangle, with room for the widest permitted zoom, into the frame.
+    const w=Math.ceil(viewport.viewWidth/.75),h=Math.ceil(viewport.viewHeight/.75);
+    if(cityFrame.width!==w||cityFrame.height!==h){cityFrame.width=w;cityFrame.height=h;}
+    if(scene.width!==viewport.viewWidth||scene.height!==viewport.viewHeight){
+      scene.width=viewport.viewWidth;scene.height=viewport.viewHeight;
+    }
+    cityBackground();
+    return;
+  }
+  const {width,height}=viewport;
   if(room.width!==width||room.height!==height){
     room.width=width;room.height=height;
-  }
-  if(city&&(cityFrame.width!==width||cityFrame.height!==height)){
-    cityFrame.width=width;cityFrame.height=height;
   }
   if(scene.width!==viewport.width||scene.height!==viewport.height){
     scene.width=viewport.width;scene.height=viewport.height;
@@ -95,7 +104,6 @@ function makeRoom(){
   ctx.setTransform(1,0,0,1,0,0);
   rect(0,0,width,height,ink);
   if(mode==='title')TitleScreen.skyline();
-  else if(mode==='lobby')cityBackground();
   else if(mode==='practice')Workshop.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
@@ -130,7 +138,7 @@ function announce(){
   if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':'Настройки музыки, эффектов и анимации.';
   else if(mode==='practice')live.textContent=Workshop.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
-  else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Выберите чайную, практику или компанию от 1 до 7.';
+  else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(game.phase==='fired'||game.phase==='hired')
@@ -143,7 +151,9 @@ function announce(){
 function changeMode(next){
   CityCamera.cancel();
   mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
-  makeRoom();announce();
+  makeRoom();
+  if(next==='lobby')CityCamera.reveal(selection);
+  announce();
 }
 function showSlide(i){
   if(i>=storyboard.length){
@@ -176,7 +186,10 @@ function pause(){
 function choose(id) {
   audio.start();
   if(Volume.handle(id))return;
-  if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
+  if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
+  else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
+  else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
+  else if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
   else if(mode==='title')TitleScreen.chooseItem(id);
   else if(mode==='lobby'&&['zoomIn','zoomOut','centerMap'].includes(id))CityCamera.command(id);
   else if(mode==='lobby'&&id.startsWith('secret-'))CitySecrets.activate(id);
@@ -300,6 +313,10 @@ document.addEventListener('keydown',e=>{
   if(e.target.type==='range'&&key!=='Escape')return;
   if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter')&&
      !(mode==='lobby'&&e.target.dataset.action.startsWith('place')))return;
+  if(mode==='lobby'&&(Atlas.open||Harbour.open)){
+    if((Atlas.open?Atlas:Harbour).keypress(key))e.preventDefault();
+    return;
+  }
   if(mode==='lobby'&&!careerOpen&&!Workshop.directory&&CityCamera.key(key)){e.preventDefault();return;}
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='title'){
@@ -337,6 +354,7 @@ document.addEventListener('keydown',e=>{
       return;
     }
     if(key==='Escape'){choose('home');return;}
+    if(['m','ь'].includes(key.toLowerCase())){choose('atlas');return;}
     if(key.toLowerCase()==='p'||key.toLowerCase()==='з'){choose('lab-list');return;}
     if(/^[1-7]$/.test(key)){
       CityCamera.reveal(Number(key));draw();
@@ -420,11 +438,11 @@ function draw() {
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
     if(mode==='lobby'){
-      const viewport=ctx,{zoom,left,top}=CityCamera.view;
-      ctx=cityFrame.getContext('2d');ctx.drawImage(room,0,0);
+      const viewport=ctx,{zoom}=CityCamera.view;
+      ctx=cityFrame.getContext('2d');
       cityArt(reduced.matches?0:clock);
       ctx=viewport;ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(cityFrame,round(-left*zoom),round(-top*zoom),cityFrame.width*zoom,cityFrame.height*zoom);
+      ctx.drawImage(cityFrame,0,0,cityFrame.width*zoom,cityFrame.height*zoom);
     }else ctx.drawImage(room,0,0);
     const study=inTeaRoom();
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);

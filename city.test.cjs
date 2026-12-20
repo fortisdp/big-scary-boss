@@ -2,34 +2,61 @@ const test=require('node:test'),assert=require('node:assert/strict');
 global.Progress=require('./progress.js');
 global.companies=require('./content.js').companies;
 global.round=Math.round;
-test('The practice shortcut and zoom buttons leave the eleven map targets and ten secrets clear',()=>{
+test('The camera can show each of the twelve destinations without covering it with the HUD',()=>{
   const {cityLayout,blocks,practiceShortcut}=require('./city.js');
-  const Camera=require('./camera.js'),Secrets=require('./city-secrets.js');
+  const Camera=require('./camera.js');
   for(let i=440;i<=2420;i+=5){
     const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
-    const l=Camera.expand(cityLayout(w,h)),view=Camera.project(l);
-    const zoom={x:l.plan==='wide'?w-93:6,y:l.dock-30,w:87};
-    const hits=blocks(w,h,l,view);
-    for(const p of Secrets.places(l)){
-      const [x,y,width,height]=Secrets.bounds(p,l,view);
-      if(width>0&&height>0)hits.push({left:x,top:y,right:x+width,bottom:y+height});
+    const l=cityLayout(w,h),spots=blocks(w,h,l);
+    const controls=[{x:6,y:6,w:174,h:40},{x:w-93,y:6,w:87},practiceShortcut(w),
+      {x:6,y:l.dock-30,w:75},{x:w-93,y:l.dock-30,w:87}];
+    function visible(p){
+      assert.ok(p.top>=16&&p.bottom<l.dock&&p.left>0&&p.right<w);
+      for(const {x,y,w:width,h:height=25} of controls){
+        assert.ok(x>=p.right||x+width<=p.left||y>=p.bottom||y+height<=p.top,w+'x'+h);
+      }
     }
-    for(const control of [zoom,practiceShortcut(w)]){
-      const {x,y,w:width}=control;
-      for(const p of hits)assert.ok(x>=p.right||x+width<=p.left||y>=p.bottom||y+25<=p.top,w+'x'+h);
+    visible(spots[0]);visible(spots[1]);
+    for(const [n,place] of spots.entries())for(const z of [.75,1,2.5]){
+      const v=Camera.framed(l,Camera.project(l,z),n,place);
+      visible(blocks(w,h,l,v)[n]);
     }
   }
 });
-test('Map has eleven distinct locations and shows the prerequisite for each district',()=>{
-  const {blocks,mapInfo}=require('./city.js');
+test('Shared geography, separated employers, a central business tower and an active south bank',()=>{
+  const {blocks,mapInfo,cityLayout}=require('./city.js');
+  const base=blocks(480,300);
+  const coordinates=list=>list.map(p=>[p.px,p.py]);
   for(const [w,h] of [[480,300],[310,671],[310,336],[650,270]]){
-    const points=blocks(w,h);
-    assert.equal(new Set(points.map(p=>[p.x,p.y].join())).size,11);
-    assert.ok(points.every(p=>p.x>0&&p.x<w&&p.y>0&&p.y<h-61));
+    const points=blocks(w,h),l=cityLayout(w,h);
+    assert.equal(new Set(coordinates(points).map(p=>p.join())).size,12);
+    assert.deepEqual(coordinates(points),coordinates(base));
+    const onscreen=points.filter(p=>p.right>p.left&&p.bottom>p.top);
+    assert.ok(onscreen.length>=2&&onscreen.length<=5);
+    for(const [n,b] of points.entries()){
+      if(n>=4&&n<=7)assert.ok(b.px>l.ox&&b.py<l.oy);
+      if(n>=1&&n<=7)for(const a of points.slice(1,n))
+        assert.ok(Math.hypot(b.px-a.px,b.py-a.py)>245);
+      const quayside=l.oy+(l.river*l.pitch+l.ox-b.px)/2;
+      assert.ok(n<10?b.py<quayside:b.py>quayside+120);
+    }
+    assert.ok(points[5].px<points[7].px&&points[7].px<points[6].px);
+    assert.ok(points[7].height>Math.max(...points.filter(p=>p!==points[7]).map(p=>p.height)));
+    assert.ok(Math.hypot(points[0].px-points[1].px,points[0].py-points[1].py)<270);
   }
   const s=Progress.migrate();
   assert.equal(mapInfo(s,1).state,'lessons');
   for(let i=2;i<8;i++)assert.ok(mapInfo(s,i).description.includes(companies[i-2].company));
+  assert.equal(mapInfo(s,11).state,'ferry');
+});
+test('Ferry assignments compare actual reservations, passengers and attendance, with both channel orders',()=>{
+  const {contract}=require('./harbour.js');
+  for(const swap of [0,.75])for(let k=0;k<3;k++){
+    const {rows,winner}=contract(k,()=>swap);
+    const value=r=>[r.budget/r.reserved,r.budget/r.aboard,r.aboard/r.reserved][k];
+    assert.notEqual(value(rows[0]),value(rows[1]));
+    assert.equal(value(rows[winner]),(k===2?Math.max:Math.min)(...rows.map(value)));
+  }
 });
 test('A selected vacancy names its boss, career grade and the exact skill gate',()=>{
   const {mapInfo}=require('./city.js');

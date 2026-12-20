@@ -3,15 +3,11 @@
 // Small civic landmarks occupy ordinary blocks. Only workplaces and secrets
 // have hit areas. Keep the low roofs clear of the numbered office markers.
 const Districts=(()=>{
-  const sites={
-    wide:{museum:[1,-3],plaza:[-1,-1],garden:[-4,0],market:[3,-1],glass:[-4,-2],court:[-3,-3]},
-    square:{museum:[1,-3],plaza:[1,1],garden:[-3,1],market:[-3,5],glass:[3,-1],court:[-3,-3]},
-    narrow:{museum:[1,-5],plaza:[-2,0],garden:[-1,-5],market:[1,3],glass:[2,-4],court:[-2,-4]}
-  };
-  function site(plan,i,j){
-    for(const [name,[a,b]] of Object.entries(sites[plan]))if(a===i&&b===j)return name;
-    // Outlying districts repeat in small, staggered clusters.
-    if(Math.abs(i)<4&&j>-5&&j<4)return null;
+  const sites={museum:[-4,-8],plaza:[0,0],garden:[-6,-2],market:[-1,5],glass:[-8,2],court:[-2,2]};
+  function site(i,j){
+    for(const [name,[a,b]] of Object.entries(sites))if(a===i&&b===j)return name;
+    if(i>0&&j<0)return null;
+    if(i<1&&j< -2)return null;
     const k=((i*7+j*11)%23+23)%23;
     if(k===2||k===11||k===18)return 'orchard';
     if(k===6||k===13)return 'depot';

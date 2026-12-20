@@ -5,13 +5,6 @@
 const CityCamera=(()=>{
   const min=.75,max=2.5;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function expand(l){
-    const padX=Math.max(254,Math.ceil(l.width*.24)),padY=Math.max(178,Math.ceil(l.bottom*.25));
-    return {...l,padX,padY,viewWidth:l.width,viewBottom:l.bottom,
-      width:l.width+2*padX,height:l.height+2*padY+Math.ceil((l.height-l.bottom)/3),
-      bottom:l.bottom+2*padY,ox:l.ox+padX,oy:l.oy+padY,
-      bridgeX:l.bridgeX+padX,bridgeY:l.bridgeY+padY};
-  }
   function project(world,zoom=1,left=world.padX,top=world.padY){
     zoom=clamp(zoom,min,max);
     return {zoom,scale:world.scale/zoom,
@@ -25,27 +18,52 @@ const CityCamera=(()=>{
   let world,view;
   const pointers=new Map();
   let dragging=false,blockClick=false;
-  function prepare(layout){
-    const next=expand(layout);
-    if(!world||world.viewWidth!==next.viewWidth||world.viewBottom!==next.viewBottom||
-       world.plan!==next.plan||world.scale!==next.scale)view=project(next);
+  function prepare(next){
+    if(!world)view=project(next);
+    else if(world.viewWidth!==next.viewWidth||world.viewBottom!==next.viewBottom){
+      const x=view.left+world.viewWidth/(2*view.zoom),y=view.top+world.viewBottom/(2*view.zoom);
+      view=project(next,view.zoom,x-next.viewWidth/(2*view.zoom),y-next.viewBottom/(2*view.zoom));
+    }
     world=next;
     return world;
   }
   function move(factor,x=W/2,y=world.dock/2,dx=0,dy=0){
     view=around(world,view,factor,x,y,dx,dy);
+    // Once the current building has left the frame, let a nearby location
+    // take the card. Moving the camera never enters a building.
+    const spots=blocks(W,H,world,view);
+    const inFrame=b=>b.right>b.left&&b.bottom>b.top;
+    if(!inFrame(spots[selection])){
+      let best=Infinity;
+      for(const [n,b] of spots.entries()){
+        if(!inFrame(b)||b.x<20||b.x>W-20||b.bottom<53||b.top>world.dock-28)continue;
+        const d=Math.hypot(b.x-W/2,(b.bottom+b.top-world.dock)/2);
+        if(d<best){selection=n;best=d;}
+      }
+    }
     dirty=true;hover='';tapped=-1;
   }
-  function reveal(n){
+  function framed(l,v,n,point){
+    // Leave space for roof badges, the header and the bottom card at high zoom.
+    const zoom=Math.min(v.zoom,l.scale*(l.dock-92)/(point.height+30));
+    const s=l.scale/zoom;
+    return project(l,zoom,point.px-l.viewWidth/(2*zoom),
+      point.py-(point.height-19)/2-(l.dock+23)*s/2+(n===7&&zoom===1?49:0));
+  }
+  function reveal(n,always=false){
     const b=blocks(W,H,world,view)[n];
-    if(b.x<30||b.x>W-30||b.y>world.dock-6||b.top<34){
-      const middle=b.py-towerHeights[n]*.45;
-      view=project(world,view.zoom,b.px-W*.5*view.scale,middle-world.dock*.54*view.scale);
-      dirty=true;
+    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<52){
+      view=framed(world,view,n,b);
+      hover='';dirty=true;
     }
   }
+  function arrive(n){
+    view=project(world);
+    if(n>1)reveal(n,true);
+    dirty=true;
+  }
   function command(id){
-    if(id==='centerMap'){view=project(world);dirty=true;hover='';tapped=-1;}
+    if(id==='centerMap'){arrive(0);selection=0;hover='';tapped=-1;}
     else move(id==='zoomIn'?1.25:.8);
   }
   function key(key){
@@ -57,8 +75,20 @@ const CityCamera=(()=>{
     return true;
   }
   function controls(){
-    // On the square map the bridge runs along the lower right corner.
-    const y=world.dock-30,x=world.plan==='wide'?W-93:6;
+    const y=world.dock-30,x=W-93;
+    const point=blocks(W,H,world,view)[selection];
+    if(point.right<=point.left||point.bottom<=point.top){
+      const bearing=Math.atan2(point.y-point.height/(2*view.scale)-world.dock/2,point.x-W/2);
+      const a=round(W/2-43);
+      cityPanel(a,y,86,25,hover==='locate'?gold:'#bd9570');
+      at(a+14,y+12,()=>{
+        const dx=Math.cos(bearing),dy=Math.sin(bearing);
+        oval(0,0,9,9,ink);
+        poly(gold,8*dx,8*dy,-5*dx-4*dy,-5*dy+4*dx,-5*dx+4*dy,-5*dy-4*dx);
+      });
+      label('Показать',a+53,y+8,paper,1,'center',.5);
+      target('locate','Показать на карте · '+mapInfo(save,selection).title,a,y,86,25);
+    }
     cityPanel(x,y,87,25,'#7e92ba');
     for(const [id,name,dx,w] of [['zoomOut','Отдалить',0,25],['centerMap','Вернуть исходный вид',25,37],['zoomIn','Приблизить',62,25]]){
       const c=x+dx+round(w/2);
@@ -73,7 +103,7 @@ const CityCamera=(()=>{
       target(id,name,x+dx,y,w,25);
     }
   }
-  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Volume.open;}
+  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
   function point(e){
     const r=stage.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
@@ -132,7 +162,7 @@ const CityCamera=(()=>{
       if(blockClick&&e.detail>0){e.preventDefault();e.stopPropagation();}
     },true);
   }
-  return {expand,project,around,prepare,command,key,controls,bind,cancel,reveal,
+  return {arrive,framed,project,around,prepare,command,key,controls,bind,cancel,reveal,
     get world(){return world;},get view(){return view;},get moving(){return pointers.size>0;}};
 })();
 if(typeof module!=='undefined')module.exports=CityCamera;

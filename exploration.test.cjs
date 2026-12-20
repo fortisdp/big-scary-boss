@@ -10,7 +10,7 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<.00001,a+' != '+b);
 
 test('Camera preserves the pixel under the pointer, follows a pinch centre, and clamps at all edges',()=>{
   for(const [w,h] of screens){
-    const l=cityLayout(w,h),world=Camera.expand(l),v=Camera.project(world);
+    const l=cityLayout(w,h),world=l,v=Camera.project(world);
     const x=w*.7,y=l.dock*.41;
     const z=Camera.around(world,v,1.8,x,y,13,-8);
     close(z.left+(x+13)*z.scale,v.left+x*v.scale);
@@ -22,7 +22,7 @@ test('Camera preserves the pixel under the pointer, follows a pinch centre, and 
       assert.ok(end.zoom>=.75&&end.zoom<=2.5);
       close(end.left+world.viewWidth/end.zoom,world.width);
       close(end.top+world.viewBottom/end.zoom,world.bottom);
-      assert.ok(end.top+l.height/end.zoom<=world.height+.001);
+      assert.ok(end.top+l.viewHeight/end.zoom<=world.height+.001);
     }
     assert.deepEqual(blocks(w,h,l).map(b=>[b.x,b.y]),blocks(w,h,world,v).map(b=>[b.x,b.y]));
   }
@@ -31,7 +31,7 @@ test('Camera preserves the pixel under the pointer, follows a pinch centre, and 
 test('All ten secrets are reachable and their hits match the moving world across screen shapes',()=>{
   for(let i=440;i<=2420;i+=5){
     const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
-    const l=Camera.expand(cityLayout(w,h)),spots=Secrets.places(l);
+    const l=cityLayout(w,h),spots=Secrets.places(l);
     assert.equal(new Set(spots.map(p=>p.id)).size,10);
     for(const p of spots){
       if(p.id!=='bridge'){

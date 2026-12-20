@@ -475,7 +475,7 @@ const TitleScreen=(()=>{
       }
       selection=resume?Progress.ids.indexOf(save.current)+1:0;
       audio.tone(440,661,.22,.13,0,'triangle');audio.tone(880,880,.32,.094,.095);
-      changeMode('lobby');return;
+      changeMode('lobby');CityCamera.arrive(selection);return;
     }
     if(id==='settings'||id==='about'||id==='backTitle'){
       if(phase==='opening')showMenu(true);

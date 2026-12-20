@@ -4,40 +4,29 @@
 const CitySecrets=(()=>{
   const taps=new Map();
   // Each attraction shares one plot definition with its drawing and its hit area.
-  const sites={
-    wide:[[-4,4],[-2,-2],[-2,0],[0,2],[-2,4],[2,0],[-1,3]],
-    square:[[-2,0],[-2,-2],[0,2],[0,4],[-1,-3],[2,0],[-2,4]],
-    narrow:[[1,-3],[2,0],[-1,-1,0,-10],[0,6],[0,2],[1,-1],[-2,4]]
-  };
+  const sites=[[-8,6],[-5,-5],[-1,1],[1,3],[-5,7],[0,-2],[-3,1],[-9,5],[8,-10]];
   const attractions=[
     ['light','Прожектор',55,42,38],['cinema','Кинотеатр',35,58,36],
     ['pool','Фонтан',9,50,42],['coffee','Кафе 24/7',24,60,55],
     ['pizza','Пиццерия',24,46,36],['vinyl','Магазин пластинок',25,46,38],
-    ['press','Газетный киоск',21,46,36]
+    ['press','Газетный киоск',21,46,36],['wheel','Колесо обозрения',41,72,76],
+    ['stars','Обсерватория',26,70,67]
   ];
   function places(l){
-    const {ox,oy,pitch:p,plan,width,bridgeX:bx,bridgeY:by}=l;
-    const margin=(l.padX||0)+31;
-    const list=sites[plan].map(([i,j,dx=0,dy=0],k)=>{
+    const {ox,oy,pitch:p,width,bridgeX:bx,bridgeY:by}=l;
+    const list=sites.map(([i,j],k)=>{
       const [id,name,offset,w,h]=attractions[k];
-      const x=Math.max(margin,Math.min(width-margin,ox+i*p+dx)),base=oy+j*p/2+dy;
+      const x=ox+i*p,base=oy+j*p/2;
       return {id,name,i,j,width,x,y:base-offset,base,w,h};
     });
-    if(l.padX){
-      const west=plan==='wide'?-5:plan==='square'?-4:-3,j=plan==='square'?2:1;
-      const eastRow=plan==='wide'?-3:plan==='square'?-2:-1;
-      const wx=ox+west*p,wy=oy+j*p/2,ex=ox-west*p,ey=oy+eastRow*p/2;
-      list.push({id:'wheel',name:'Колесо обозрения',i:west,j,x:wx,base:wy,y:wy-41,w:72,h:76},
-        {id:'stars',name:'Обсерватория',i:-west,j:eastRow,x:ex,base:ey,y:ey-26,w:70,h:67});
-    }
-    list.push({id:'bridge',name:'Мост',x:bx,y:by,left:bx+3,top:by-35,w:Math.min(119,width-bx-4),h:82});
+    list.push({id:'bridge',name:'Мост',x:bx,y:by,left:bx+3,top:by-35,w:119,h:82});
     return list;
   }
   function bounds(p,l,view){
     const x=p.left??p.x-p.w/2,y=p.top??p.y-p.h/2;
-    const {scale,left,top}=view||{scale:l.scale,left:0,top:0};
+    const {scale,left,top}=view||{scale:l.scale,left:l.padX,top:l.padY};
     const a=Math.max(0,(x-left)/scale),b=Math.max(0,(y-top)/scale);
-    const right=Math.min(view?l.viewWidth/l.scale:Infinity,(x+p.w-left)/scale);
+    const right=Math.min(l.viewWidth/l.scale,(x+p.w-left)/scale);
     const bottom=Math.min(l.dock,(Math.min(l.bottom-1,y+p.h)-top)/scale);
     return [a,b,right-a,bottom-b];
   }
@@ -157,9 +146,10 @@ const CitySecrets=(()=>{
   }
   function beam(x,y,t,l){
     const reach=Math.min(1,t/510);
-    const wide=l.plan==='wide',dest=wide?Math.max(l.padX+l.scale*181+42,x-148):x-105;
+    const view=CityCamera.view;
+    const dest=x+(x-view.left<l.viewWidth/view.zoom*.4?116:-116);
     const u=round(x+(dest-x)*reach+Math.sin(t/440)*6);
-    const top=wide?l.padY+38:Math.max(l.padY+51*l.scale+20,y-100);
+    const top=y-106;
     const v=round(y+(top-y)*reach);
     const strength=Math.min(1,t/400);
     poly('#fff09737',x-8,y-5,u-29,v+16,u+17,v-18,x-6,y-9);
@@ -218,9 +208,9 @@ const CitySecrets=(()=>{
     const colors=['#ffc24e','#6af3ff','#fc6eac','#9affbc'];
     for(let i=0;i<6;i++){
       const dt=t-i*394;if(dt<0||dt>1050)continue;
-      const a=dt/1050,wide=l.plan==='wide';
-      const bx=wide?Math.max(l.padX+l.scale*184+28,x+97)+i*25:x+52+i*28;
-      const by=(wide?l.padY+34:Math.max(l.padY+54*l.scale+10,y-92))+(i%3)*18;
+      const a=dt/1050;
+      const bx=x-81+i*28;
+      const by=y-96+(i%3)*18;
       const c=colors[i%4];
       if(a<.2){line(x,y,bx*(a*5)+x*(1-a*5),y+(by-y)*a*5,c);continue;}
       CityPaint.halo(bx,by,45,c,.8*(1-a));

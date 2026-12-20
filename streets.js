@@ -2,7 +2,7 @@
 
 const CityWorld=(()=>{
   const {edge,cream,diamond,slab,halo,light,streetLamp,tree,tower,person}=CityPaint;
-  let layer,layout,points,lamps=[],steam=[],lanes=[],boatPath;
+  let ground,layer,layout,points,lamps=[],steam=[],lanes=[],boatPath;
   function road(x,y,p,rand){
     diamond(x,y,p-12,'#15192e');
     diamond(x,y+1,p-14,'#474d77');
@@ -186,7 +186,7 @@ const CityWorld=(()=>{
     for(let i=0;i<4;i++)tree(x-39-i*10,y+22-i*5,5+round(rand()*2));
   }
   function forecourt(x,y,p,n,rand){
-    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec'][n];
+    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec','#ff8665'][n];
     if(n===0){
       diamond(x,y,p-24,'#34635d');diamond(x,y,p-31,'#193955');
       diamond(x,y,65,'#dac086');diamond(x,y,63,'#524463');
@@ -254,6 +254,13 @@ const CityWorld=(()=>{
     }
     lots.sort((a,b)=>a.y-b.y);
     for(const {x,y,row,col} of lots){
+      const active=points.findIndex(b=>b.row===row&&b.col===col);
+      if(active>=0){
+        const {px,py}=points[active];
+        forecourt(px,py,112,active,rand);
+        streetFurniture(px,py,active,rng(732+active));continue;
+      }
+      if(Harbour.lot(x,y,row,col,lamps))continue;
       const a=(col+2*row+1000)%8;
       const kind=row===0?['market','row','garden','depot','row','depot','court','orchard'][a]:
         ['court','depot','towers','glass','towers','row','depot','towers'][a];
@@ -328,8 +335,13 @@ const CityWorld=(()=>{
     }
   }
   function build(){
-    layout=CityCamera.world;points=blocks(W,H,layout);
-    const {width,height,pitch:p,ox,oy,river,plan}=layout;
+    layout=CityCamera.world;
+    if(ground)return;
+    points=blocks(W,H,layout);
+    const {width,height,pitch:p,ox,oy,river}=layout;
+    const previous=ctx;
+    ground=document.createElement('canvas');ground.width=width;ground.height=height;
+    ctx=ground.getContext('2d');
     const rand=rng(3541),plots=[];
     lamps=[];steam=[];lanes=[];
     rect(0,0,width,height,'#272946');
@@ -346,9 +358,10 @@ const CityWorld=(()=>{
     boatPath={bridgeX,bridgeY};
     water(rand,bridgeX);
     bridge(bridgeX,bridgeY,true);
-    const bg=ctx;
     layer=document.createElement('canvas');layer.width=width;layer.height=height;
     ctx=layer.getContext('2d');
+    Townscape.station(layout,lamps);
+    Gardens.draw(layout);
     Townscape.walks(layout,lamps,rng(816));
     const attractions=CitySecrets.places(layout);
     for(const {x,y,i,j} of plots){
@@ -357,7 +370,7 @@ const CityWorld=(()=>{
         forecourt(points[n].px,points[n].py,p,n,rand);
         streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
       }
-      if(Townscape.grove(plan,i,j))continue;
+      if(Gardens.contains(i,j)||Townscape.grove(i,j))continue;
       const spot=attractions.find(q=>q.i===i&&q.j===j);
       if(spot){
         const a=spot.x,b=spot.base;
@@ -375,12 +388,12 @@ const CityWorld=(()=>{
         if(spot.id==='pool')park(a,b,Math.min(p,106),rand);
         else if(spot.id==='coffee')arcade(a,b);
         else if(spot.id==='cinema'){
-          if(plan==='wide')crane(a-33,b-10);
+          crane(a-33,b-10);
           billboard(a,b);
         }else CitySecrets.kiosk(spot);
       }else if(j+i===river-1&&i>2&&i%2===1)port(x,y,rand);
       else{
-        const district=Districts.site(plan,i,j);
+        const district=Districts.site(i,j);
         if(district)Districts.draw(district,x,y,lamps);
         else Townscape.neighbourhood(i,j,x,y,rand,lamps,cottage);
       }
@@ -400,17 +413,17 @@ const CityWorld=(()=>{
       else halo(x-43,y+18,37,'#fa795e',.23,.6);
       if(j<-1)halo(x,y-44,73,j%2?'#805ab7':'#326bcc',.31);
     }
-    ctx=bg;
+    ctx=previous;
   }
-  function traffic(t){
+  function traffic(t,visible){
     const {width,bottom}=layout;
     const colors=['#e56159','#56bcde','#ffd36f','#e8d6cb','#ee8870'];
     for(const {x,y,s,dir,kind,lane} of MotorPool.traffic(layout,lanes,t)){
-      MotorPool.draw(x,y,s,dir,kind,t+639*lane);
+      if(visible(x,y))MotorPool.draw(x,y,s,dir,kind,t+639*lane);
     }
     for(const [i,[s,b,k]] of lanes.entries()){
       const x=(k*width+t/130)%(width+14)-7,y=b+x*s/2-10;
-      if(y<quayLine(x)-14&&y<bottom+15)person(x,y,t,colors[i%5]);
+      if(visible(x,y)&&y<quayLine(x)-14&&y<bottom+15)person(x,y,t,colors[i%5]);
     }
     const rand=rng(511);
     for(let k=0;k<148;k++){
@@ -428,11 +441,16 @@ const CityWorld=(()=>{
     });
   }
   function draw(t){
-    const {width,height}=layout;
-    ctx.imageSmoothingEnabled=false;
-    traffic(t);ctx.drawImage(layer,0,0);
+    const cityView=CityCamera.view;
+    const x0=round(cityView.left),y0=round(cityView.top);
+    const w=Math.ceil(layout.viewWidth/cityView.zoom),h=Math.ceil(layout.viewHeight/cityView.zoom);
+    const visible=(x,y,r=60)=>x>x0-r&&x<x0+w+r&&y>y0-r&&y<y0+h+r;
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.translate(-x0,-y0);
+    ctx.drawImage(ground,0,0);traffic(t,visible);ctx.drawImage(layer,0,0);
+
     for(const [i,[x,y,c]] of lamps.entries()){
-      if((t+377*i)%2240<1290)light(x,y,c,7);
+      if(visible(x,y,9)&&(t+377*i)%2240<1290)light(x,y,c,7);
     }
     for(const {i,j,px,py} of points){
       const cycle=round(t/840)+i*89+j*19;
@@ -446,12 +464,18 @@ const CityWorld=(()=>{
       oval(round(x+Math.sin(d*.31)*3+d*.46),round(y-d),round(3+d/4),round(3+d/6),'#c7b3e030');
     }
     for(const [n,b] of points.entries()){
-      const {px:x,py:y}=b,state=districtStatus(save,n);
+      const {px:x,py:y}=b;
+      if(!visible(x,y,towerHeights[n]+66))continue;
+      if(n===11){Harbour.terminal(x,y,t,selection===n);continue;}
+      const state=districtStatus(save,n);
       Landmarks.paint(n,x,y,state,selection===n,t);
     }
-    const vignette=ctx.createRadialGradient(width/2,layout.bottom/2,layout.bottom*.22,width/2,layout.bottom/2,Math.hypot(width,layout.bottom)/2);
-    vignette.addColorStop(0,'#14123b00');vignette.addColorStop(.68,'#1519420c');vignette.addColorStop(1,'#110f35a0');
-    rect(0,0,width,height,vignette);
+    if(visible(layout.ox-277,layout.oy-280,190))Townscape.tram(layout,t);
+    Gardens.animate(layout,t);
+    Harbour.sailing(points[11],t);
+    const vignette=ctx.createRadialGradient(x0+w/2,y0+h*.4,h*.21,x0+w/2,y0+h*.4,Math.hypot(w,h)/2);
+    vignette.addColorStop(0,'#14123b00');vignette.addColorStop(.72,'#15194206');vignette.addColorStop(1,'#110f3566');
+    rect(x0,y0,w,h,vignette);
     const current=points[Progress.ids.indexOf(save.current)+1];
     const x=current.px-25,y=current.py+25;
     halo(x,y,28,'#00d9ff',.82,.56);
@@ -459,6 +483,7 @@ const CityWorld=(()=>{
     at(x,y-1,()=>{ctx.scale(1.35,1.35);miniPerson(0,0,true,0);});
     if(t%1860<735)spark(x-10,y-7,'#8dfeff',2);
     CitySecrets.draw(layout);
+    ctx.restore();
   }
   return {build,draw};
 })();

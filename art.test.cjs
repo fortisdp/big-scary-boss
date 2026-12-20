@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const {cityLayout,blocks}=require('./city.js');
-const {expand}=require('./camera.js'),{places}=require('./city-secrets.js');
+const {places}=require('./city-secrets.js');
 const Districts=require('./districts.js');
 global.round=Math.round;
 const src=file=>fs.readFileSync(require.resolve('./'+file+'.js'),'utf8');
@@ -10,11 +10,11 @@ const src=file=>fs.readFileSync(require.resolve('./'+file+'.js'),'utf8');
 test('Civic buildings use free plots on every street plan and stay on the near bank',()=>{
   const seen=new Set();
   for(const [w,h] of [[480,300],[310,671],[310,336],[410,349],[653,270],[310,480]]){
-    const world=expand(cityLayout(w,h)),plan=world.plan;
+    const world=cityLayout(w,h),plan=world.plan;
     seen.add(plan);
     const occupied=[...blocks(w,h,world),...places(world)];
-    for(const [kind,[i,j]] of Object.entries(Districts.sites[plan])){
-      assert.equal(Districts.site(plan,i,j),kind);
+    for(const [kind,[i,j]] of Object.entries(Districts.sites)){
+      assert.equal(Districts.site(i,j),kind);
       assert.ok((i+j)%2===0&&i+j<world.river);
       assert.ok(!occupied.some(point=>point.i===i&&point.j===j),plan+' '+kind);
       const x=world.ox+i*world.pitch,y=world.oy+j*world.pitch/2;

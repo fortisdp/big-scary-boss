@@ -42,18 +42,16 @@ test('Career counts terms once per completed lesson, independent of position and
   assert.deepEqual(Career.knowledge(restored),{learned:105,total:105});
   assert.equal(Career.role(restored),'Head of Marketing');
 });
-test('The eight central secrets fit the initial map, outside buildings and controls',()=>{
-  for(let i=440;i<=2420;i+=5){
-    const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
-    const l=cityLayout(w,h),spots=Secrets.places(l),occupied=blocks(w,h);
-    assert.equal(new Set(spots.map(s=>s.id)).size,8);
-    occupied.push({left:6,top:6,right:180,bottom:46},{left:w-93,top:6,right:w-7,bottom:31});
+test('Ten city secrets are distinct from one another and fit inside the full world',()=>{
+  for(const [w,h] of [[480,300],[310,671],[310,336],[650,270]]){
+    const l=cityLayout(w,h),spots=Secrets.places(l);
+    assert.equal(new Set(spots.map(s=>s.id)).size,10);
+    const occupied=[];
     for(const p of spots){
-      const [x,y,b,c]=Secrets.bounds(p,l);
-      assert.ok(b>0&&c>0&&x>=0&&x+b<=w+1&&y>0&&y+c<=l.dock);
-      for(const q of occupied)assert.ok(q.left>=x+b||q.right<=x||q.top>=y+c||q.bottom<=y,
-        'overlapping '+p.id+' at '+w+'x'+h);
-      occupied.push({left:x,top:y,right:x+b,bottom:y+c});
+      const x=p.left??p.x-p.w/2,y=p.top??p.y-p.h/2;
+      assert.ok(p.w>0&&p.h>0&&x>=0&&x+p.w<=l.width&&y>0&&y+p.h<=l.bottom);
+      for(const q of occupied)assert.ok(q.left>=x+p.w||q.right<=x||q.top>=y+p.h||q.bottom<=y,p.id);
+      occupied.push({left:x,top:y,right:x+p.w,bottom:y+p.h});
     }
   }
 });

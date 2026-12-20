@@ -2,52 +2,52 @@
 
 let tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
-// Centre of each plot on the street lattice, then offset within its square.
-const citySites={
-  // Tea house, seven employers, then the three practice rooms.
-  wide:[[-4,2,0,3],[-2,2,0,5],[2,-2,0,7],[-3,-1,0,3],
-        [1,3,0,5],[-1,1,0,1],[4,0,0,9],[0,0,0,-4],
-        [-3,3,0,4],[1,-1,0,3],[3,1,0,-3]],
-  square:[[-3,3,0,5],[-1,3,0,4],[2,-2,0,6],[-3,-1,0,6],
-          [1,3,0,5],[-1,1,0,5],[3,1,0,-2],[0,0,0,-5],
-          [-2,2,0,7],[1,-1,0,2],[2,2,0,4]],
-  narrow:[[-1,5,0,3],[1,5,0,2],[-1,-3,0,8],[-2,2,0,6],
-          [2,2,0,7],[-2,-2,0,8],[2,-2,0,6],[0,0,0,-6],
-          [0,4,0,2],[1,1,0,-4],[-1,1,0,12]]
-};
-// Roof and entry bounds, in the same units as the painted street grid.
-const towerHeights=[78,49,73,94,111,130,151,196,80,89,105];
+// All platforms share the same streets. Only the camera changes with the screen.
+const citySites=[
+  [-5,3,0,3],[-3,5,0,5],[-8,-2,0,7],[-3,-3,0,3],
+  [5,-1,0,4],[1,-5,0,1],[7,-5,0,6],[4,-6,0,-4],
+  [-7,9,0,3],[-2,-8,0,2]
+];
+// The streets across the river are offset by the width of the quay.
+function quayLot(l,row,col){
+  const u=213+112*row,v=56+112*col;
+  return {px:l.bridgeX+u-v,py:round(l.bridgeY+(u+v)/2),row,col};
+}
+const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101];
 function practiceShortcut(w){
   return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
 }
 function cityLayout(w,h){
   const tall=h>=410,dock=h-(tall?112:68);
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
-  const [mw,mh]=plan==='wide'?[1160,610]:plan==='square'?[875,692]:[610,930];
-  const scale=Math.max(mw/w,mh/dock);
-  const width=round(w*scale),height=round(h*scale),bottom=round(dock*scale);
-  const pitch=112;
-  const ox=round(width/2),oy=round(bottom*.5)+(plan==='narrow'?22:plan==='wide'?42:28);
-  const river=plan==='narrow'?7:5;
-  const lane=plan==='narrow'?5:-1;
-  const bridgeX=ox+(river-lane)*pitch/2,bridgeY=oy+(river+lane)*pitch/4;
-  return {width,height,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY};
+  const scale=Math.max(1.52,Math.min(2.18,480/dock,1160/w));
+  const viewWidth=round(w*scale),viewHeight=round(h*scale),viewBottom=round(dock*scale);
+  const pitch=112,ox=12*pitch,oy=8*pitch,river=5;
+  const width=2*ox,bottom=2*oy;
+  const bridgeX=ox+pitch*3,bridgeY=oy+pitch;
+  const padX=round(ox-4.24*pitch-viewWidth/2),padY=round(oy+1.83*pitch-viewBottom/2);
+  return {width,height:bottom+332,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY,
+    viewWidth,viewHeight,viewBottom,padX,padY};
 }
 function blocks(w,h,l=cityLayout(w,h),view={}){
-  const {ox,oy,pitch,plan,dock}=l;
-  const {scale=l.scale,left:x0=0,top:y0=0}=view;
-  return citySites[plan].map(([i,j,sx,sy],n)=>{
-    const px=ox+i*pitch+sx,py=oy+j*pitch/2+sy;
+  const {ox,oy,pitch,dock}=l;
+  const {scale=l.scale,left:x0=l.padX,top:y0=l.padY}=view;
+  const sites=citySites.map(([i,j,sx,sy])=>({i,j,px:ox+i*pitch+sx,py:oy+j*pitch/2+sy}));
+  sites.push(quayLot(l,1,4),quayLot(l,0,1));
+  return sites.map((site,n)=>{
+    const {px,py}=site;
     const x=round((px-x0)/scale),y=round((py-y0)/scale);
-    const half=(n===1?35:n===7?52:47)/scale;
-    const left=Math.max(0,x-(n>=8?half:Math.max(half,Math.min(60/scale,32/scale+12)))),right=Math.min(w,x+half);
-    const top=Math.max(0,(py-y0-towerHeights[n])/scale),bottom=Math.min(dock,(py-y0+18)/scale);
-    return {i,j,x,y,px,py,left,right,top,bottom};
+    const half=(n===1?37:n===7?56:49)/scale;
+    const left=Math.max(0,Math.min(w,x-half)),right=Math.min(w,Math.max(0,x+half));
+    const top=Math.max(0,Math.min(dock,(py-y0-towerHeights[n])/scale));
+    const bottom=Math.min(dock,Math.max(0,(py-y0+20)/scale));
+    return {...site,x,y,left,right,top,bottom,height:towerHeights[n]};
   });
 }
 const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
-function districtStatus(s,n){return n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
+function districtStatus(s,n){return n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
+  if(n===11)return {title:'Речной вокзал',description:'Выбери рекламу для парома',state:'ferry',action:'К заданию'};
   if(n>=8)return PracticeRules.info(save,n-8);
   const state=districtStatus(save,n),job=companies[n-1],study=companies[Progress.ids.indexOf(save.current)];
   const title=n?job.company:'Чайная Мастера Ли';
@@ -71,6 +71,7 @@ function enterCompany(job){
 }
 function visit(n){
   selection=n;
+  if(n===11){Harbour.start();return;}
   if(n>=8){
     if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
     Workshop.enter(n-8);return;
@@ -78,7 +79,7 @@ function visit(n){
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,quayLot};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -138,6 +139,7 @@ function mapMarker(n,b,state,s){
   }
 }
 function vacancyCard(info,layout){
+  if(info.state==='ferry'){Harbour.card(layout);return;}
   if(info.practice!=null){Workshop.card(info,layout);return;}
   const {title,boss,skill,status,description,grade,state,action:cta}=info;
   const tall=layout.tall,mentor=state==='mentor',locked=state==='locked';
@@ -203,18 +205,21 @@ function vacancyCard(info,layout){
 function cityUI(){
   if(careerOpen){Career.card();return;}
   if(Workshop.directory){Workshop.list();return;}
+  if(Atlas.open){Atlas.draw();return;}
+  if(Harbour.open){Harbour.draw();return;}
   const {world:layout,view}=CityCamera;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
   for(const [n,b] of blocks(W,H,layout,view).entries()){
     if(b.left>=b.right||b.top>=b.bottom)continue;
     const info=mapInfo(save,n);
     mapMarker(n,b,info.state,view.scale);
-    const accessible=info.practice!=null?[info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
+    const accessible=info.state==='ferry'?[info.title,info.description]:info.practice!=null?[info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
   }
   ctx.restore();
   CitySecrets.controls(layout,view);
   CityCamera.controls();
+  Atlas.shortcut(layout);
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();

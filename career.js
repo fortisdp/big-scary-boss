@@ -64,18 +64,23 @@ const Career=(()=>{
     if(senior)both(()=>path('#ba866b',2,-42,-22,-40,-14,-38,-11));
     if(n===7)path('#ffcb84',2,-18,-46,-5,-51,5,-51);
   }
-  function face(n){
+  function face(n,blink=false,look=0){
     if(!n){candidateFace(0,2,1,0);bedHead();sweatDrop(46,-8,1);return;}
     const tired=n<3;
     candidateFace(0,0,0,0);
     poly('#ffc184',-30,12,30,12,27,22,12,35,5,38,-8,38,-25,26);
-    both(()=>{
+    both(side=>{
       poly('#ffc184',-33,-14,-7,-21,-5,-14,-4,14,-24,20,-32,12);
       if(tired)poly('#cb6b59',-29,6,-6,4,-8,14,-16,17,-24,15);
       const y=n===1?1:-2;
-      poly(ink,-30,y+2,-25,y-2,-16,y-3,-10,y-2,-6,y+1,-8,9,-15,12,-24,11,-29,8);
-      poly('#fff4d6',-28,y+3,-24,y,-15,y-1,-9,y+2,-10,8,-15,10,-24,9);
-      oval(-17,4,5,tired?5:7,ink);rect(-19,1,3,3,paper);rect(-18,7,4,2,'#99474a');
+      if(blink)path(ink,2,-29,6,-24,8,-13,8,-8,5);
+      else{
+        poly(ink,-30,y+2,-25,y-2,-16,y-3,-10,y-2,-6,y+1,-8,9,-15,12,-24,11,-29,8);
+        poly('#fff4d6',-28,y+3,-24,y,-15,y-1,-9,y+2,-10,8,-15,10,-24,9);
+        at(-look*side,0,()=>{
+          oval(-17,4,5,tired?5:7,ink);rect(-19,1,3,3,paper);rect(-18,7,4,2,'#99474a');
+        });
+      }
       path(ink,3,-32,-8,-26,-12,-17,-13,-9,tired?-16:-11);
       rect(-29,13,7,2,tired?'#b85f59':'#ff936b');
       if(n<3)for(const [a,b] of [[-22,26],[-17,29],[-12,33],[-7,36]])rect(a,b,2,2,'#be6253');
@@ -143,6 +148,6 @@ const Career=(()=>{
     label(r===7?'Все повышения получены':'Дальше · '+companies[r].role,x+144,y+168,gold,1,'center',.5);
     action('closeCareer','Карта',x+14,y+187,260,true);
   }
-  return {image,rank,role,knowledge,card};
+  return {image,rank,role,knowledge,card,suit,face};
 })();
 if(typeof module!=='undefined')module.exports=Career;

@@ -281,7 +281,7 @@ const Landmarks=(()=>{
     const image=layer();ctx=image.getContext('2d');
     at(68,202,[pagoda,media,cat,salon,data,market,bank,nexus][n]);
     const shapes={image};
-    for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['mist','#34375d',0]]){
+    for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
       for(let x=-d;x<=d;x++)for(let y=-d;y<=d;y++)ctx.drawImage(image,x,y);
       ctx.globalCompositeOperation='source-in';rect(0,0,136,240,color);
@@ -313,7 +313,17 @@ const Landmarks=(()=>{
       spark(round(a),round(b),k%3?cream:gold,round(intensity*(k%2?2:3)));
     }
   }
-  function paint(n,x,y,state,active,time,fog=0){
+  // The keyhole and shackle sit on the building's own pixel grid.
+  function lock(){
+    box(-9,-15,19,20,7,edge);box(-7,-13,15,17,5,'#96a3c4');
+    path('#e1e8fc',2,-7,-4,-7,-9,-3,-13,3,-13,5,-11);
+    box(-4,-10,9,12,3,edge);
+    box(-13,-6,27,21,4,edge);box(-11,-4,23,16,3,'#7181aa');
+    box(-11,-4,22,13,2,'#c2cdea');rect(-9,-4,17,2,'#edf1ff');
+    rect(-10,-2,2,8,'#dee8fc');rect(7,0,2,7,'#a7b6d6');
+    oval(0,2,3,3,edge);rect(-1,4,3,4,edge);
+  }
+  function paint(n,x,y,state,active,time){
     const b=spriteFor(n),color=palettes[n][3];
     const locked=state==='locked';
     if(!n){
@@ -329,14 +339,12 @@ const Landmarks=(()=>{
       ctx.drawImage(b[glow],x-68,y-202);
     }
     ctx.drawImage(b.image,x-68,y-202);
-    if(fog){
-      ctx.save();
-      ctx.globalAlpha=(active && locked ? .59 : .74)*fog;
-      ctx.drawImage(b.mist,x-68,y-202);ctx.restore();
+    if(locked){
+      ctx.save();ctx.globalAlpha=.74;ctx.drawImage(b.dim,x-68,y-202);ctx.restore();
+      at(x,y-round(towerHeights[n]*.4),lock);
+      return;
     }
-    if(locked)return;
     at(x,y,()=>{
-      ctx.globalAlpha*=1-fog;
       if(!n){
         studyLight(time);
         for(const s of [-1,1]){

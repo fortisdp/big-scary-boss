@@ -1,14 +1,56 @@
 'use strict';
 
-const arrivalStory=[
-  ['nerves',2450,'Только бы не забыть английский...'],
-  ['lift',1750,'Лифт едет. Пульс тоже.'],
-  ['room',1650,'А где же начальник?'],
-  ['dark',1760,'Вы пришли...'],
-  ['hello',2300,'Рады видеть вас сегодня.'],
-  ['work',2200,'Приступим сразу к делу!']
+// The two trips share a route, with a different pace, outfit and reason to go.
+const interviewNotes=[
+  ['Только бы не забыть английский...', 'Клик и показ стоят по-разному. За что платим?', 'Чай? Кофе? Рекламный бюджет?'],
+  ['Резюме есть. А валик для шерсти?', 'Один человек может увидеть пост трижды. Помни об охвате.', 'Коробку можете занять. Ту, что поменьше.'],
+  ['Она уже знает, чем всё кончится?', 'У каждой воронки есть узкое место. Ищи, где уходят люди.', 'Я знала, что вы придёте.'],
+  ['Пересчитал остановки. На всякий случай.', 'Сначала выбери, что с чем сравниваешь. Потом дели.', 'Пунктуально. Ровно до секунды.'],
+  ['Пульс растёт быстрее ставок.', 'У каждого показа есть цена. Кто её назначает?', 'Две минуты до торгов. Успеем!'],
+  ['Надеюсь, граф уже проснулся...', 'Выручка ещё не прибыль. Вспомни про расходы.', 'Садитесь. За стул процентов не беру.'],
+  ['Последний этаж. А ладони всё те же.', 'Начни с цели. Как поймёшь, что её достиг?', 'Человек обнаружен. Добро пожаловать!']
 ];
-let storyboard=arrivalStory;
+function arrivalStory(job){
+  const [worry,advice,hello]=interviewNotes[job.index];
+  return [
+    ['nerves',2260,worry,'КАНДИДАТ'],
+    ['walk',2600,'Вот и '+job.company+'.','КАНДИДАТ'],
+    ['lift',2000,'Лифт замер. Я тоже. Что там говорил Ли?','КАНДИДАТ'],
+    ['memory',3540,advice,'МАСТЕР ЛИ · ВОСПОМИНАНИЕ'],
+    ['dark',1990,'Здесь кто-нибудь есть?..','КАНДИДАТ'],
+    ['hello',2210,hello,job.name],
+    ['work',1800,'Приступим сразу к делу!',job.name]
+  ];
+}
+function careerStory(job,all){
+  const next=all[job.index+1];
+  const gifts=[
+    'Вместо ручки мне вручили ракетку.',
+    'Кот подарил коробку. Свою лучшую!',
+    'Шар предсказал мой первый оклад.',
+    'Мой первый отчёт. И график пошёл вверх!',
+    'Колокол звенит в мою честь!',
+    'Считаю прибыль при свечах.',
+    'Есть контакт с серверной!'
+  ];
+  const frames=[
+    ['shake',2140,job.company+'. Вы приняты!',job.name],
+    ['badge',2100,'Моя новая должность — '+job.role+'.','СОТРУДНИК'],
+    ['firstDay',2560,'Сегодня я здесь работаю!','ПЕРВЫЙ РАБОЧИЙ ДЕНЬ'],
+    ['desk',2600,gifts[job.index],'СОТРУДНИК'],
+    ['salary',2130,'Первая зарплата! Угощаю чаем.','СОТРУДНИК']
+  ];
+  if(next)frames.push(
+    ['vacancy',2780,next.company+' · '+next.role,'НОВАЯ ВАКАНСИЯ'],
+    ['call',2640,'Ставлю чайник. Приходи, разберёмся.','МАСТЕР ЛИ']
+  );
+  else frames.push(
+    ['teacher',3800,'Теперь твоя очередь учить. Нальёшь мне чаю?','МАСТЕР ЛИ'],
+    ['credits',4500,'Спасибо за игру!','BIG SCARY BOSS']
+  );
+  return frames;
+}
+let storyboard=[],afterInterview=false;
 const stageColors=['#ffb449','#fe81a3','#ba98ff','#57ecdd','#ee86de','#8deff2','#f58e87'];
 
 function sweatDrop(x,y,s=1){
@@ -137,23 +179,30 @@ function paperFolder(){
   path('#ffdb82',1,-55,11,11,11,16,-2,34,-2,38,5,54,5);
   rect(-56,12,2,82,'#ffce68');
 }
-function candidate(t){
-  const shake=round(Math.sin(t/27)),breath=round(2*Math.sin(t/128));
+function filmSuit(n){
+  if(n>=2){
+    box(-88,68,176,97,14,ink);box(-84,69,168,94,13,'#263c5d');
+    both(()=>path('#426489',3,-79,95,-64,104,-78,130));
+  }
+  Career.suit(n);
+}
+function candidate(t,n){
+  const shake=round(Math.sin(t/87)),breath=round(2*Math.sin(t/179));
   const blink=pulse(t,651,732,815,900)+pulse(t,1450,1500,1510,1590);
   const look=round(-3+7*between(t,388,465)-5*between(t,850,950)+2*between(t,1550,1600));
-  at(240,93,()=>{
-    rumpledSuit();
+  at(0,0,()=>{
+    filmSuit(n);
     at(shake,breath,()=>{
-      candidateFace(blink,look,breath,shake);
-      bedHead();
-      sweatDrop(-44,-15+(t/71)%32,.82);sweatDrop(43,3+(t/49)%24,.62);
-      sweatDrop(-67,-6+breath);sweatDrop(65,-32-breath,.75);
-      for(const x of [-83,77]){
+      if(n)Career.face(n,blink>.55,Math.sign(look)*2);
+      else {candidateFace(blink,look,breath,shake);bedHead();}
+      sweatDrop(-44,-12+(t/84)%30,.75);
+      if(n<3)sweatDrop(44,2+(t/70)%24,.62);
+      if(t<510)for(const x of [-83,77]){
         path('#fff1a5',2,x,-27+breath,x+5,-19+breath);
         path('#ffe480',2,x-8,-16+breath,x,-13+breath);
       }
     });
-    at(-shake,72+2*shake-breath,()=>{
+    at(-shake,70+shake-breath-7*pulse(t,940,1210,1670,1940),()=>{
       paperFolder();
       both(()=>{
         box(-74,10,23,50,8,ink);box(-71,13,19,46,7,'#d15d4b');
@@ -166,8 +215,8 @@ function candidate(t){
     });
   });
 }
-function elevator(t,id){
-  const n=game.job.index+1,open=round(Math.max(0,Math.min(1,(t-1290)/350))*85);
+function elevator(t,job){
+  const n=job.index+1,open=round(between(t,880,1360)*85);
   rect(-160,-280,850,880,'#323456');
   for(let x=-161;x<680;x+=26) {
     rect(x,-210,3,700,'#262645');rect(x+3,-210,1,700,'#6a6082');
@@ -177,7 +226,7 @@ function elevator(t,id){
   rect(138,31,204,400,ink);
   box(203,37,74,26,3,'#50243c');box(206,39,68,21,2,'#23142f');
   poly('#fd7841',214,54,222,44,230,54);
-  label('0'+Math.min(n,Math.floor(t/1160*(n+1))),249,43,red,2,'center',.5);
+  label('0'+Math.min(n,Math.floor(t/850*(n+1))),249,43,red,2,'center',.5);
   rect(143,67,194,500,'#fc9857');
   for(let i=0;i<8;i++)rect(154+i*24,68,2,460,'#ce5b42');
   rect(145,72,190,32,'#ffe9ad');rect(145,104,190,4,'#783549');
@@ -192,6 +241,10 @@ function elevator(t,id){
     rect(x-8,43,16,21,'#ffe892');rect(x-6,45,12,17,paper);
     for(const v of [43,59])rect(x-15,v,30,3,'#9c534f');
     poly('#ffc76924',x-12,70,x+10,70,x+21,119,x-20,119);
+  }
+  if(open){
+    CityPaint.halo(240,104,99,'#ffce71',.52);
+    StoryFilm.actor(240,131+2*Math.sin(t/177),.65,()=>candidate(t,job.index));
   }
   at(240,0,()=>both(()=>{
     rect(-97,67,97-open,420,'#58577c');
@@ -215,42 +268,6 @@ function elevator(t,id){
   box(425,104,72,40,4,'#442c48');label('HR',449,111,paper,2,'center',1);
   path(gold,2,460,133,438,133);poly(gold,441,128,431,134,441,140);
 }
-function introBackdrop(idx,id){
-  if(idx===0){
-    busInterior();
-  }else if(idx!==1){
-    floorArt(id);
-    if(idx===2)at(245,0,()=>chair(id===1||id===2));
-    if(idx===3){
-      character(1000,{id});
-      rect(-170,-255,840,850,'#08081cea');
-      // The only lights left are in the chair.
-      box(189,45,111,98,25,'#08091a');
-    }
-  }
-}
-function introScene(idx,id,t) {
-  if(idx===0){busMotion(t);candidate(t);}
-  if(idx===1)elevator(t,id);
-  if(idx===2)floorDetail(id,t);
-  if(idx===3){
-    at(245,99,()=>both(()=>{
-      const size=round(Math.min(1,t/420)*7);
-      if(size){
-        oval(-20,0,24,size+9,'#ec093023');
-        oval(-20,0,19,size+5,'#ff112633');
-        poly('#ff1739',-38,-size-4,-7,0,-10,size,-25,size+1);
-        rect(-25,-1,12,3,'#ff8261');rect(-20,-3,3,7,'#fff4be');
-        rect(-36,-1,31,1,'#ff2536');
-      }
-    }));
-  }
-  if(idx>=4){
-    floorDetail(id,t);
-    character(t,{id,talking:audio.muted?t<1530&&t%224<122:audio.speaking()});
-  }
-}
-
 function storyMatte(w,h,top,bottom,id){
   // On tall displays keep the illustration between two strips of film.
   const tint=stageColors[id],mid=round(w/2);
@@ -276,11 +293,10 @@ function storyCaption(W,H,idx,elapsed){
   const bottom=Math.min(H-77,storyTop()+223);
   if(H>=410)storyMatte(W,H,storyTop(),bottom,game.id);
   panel(mid-w/2,bottom,w,65,true);
-  const who=storyboard[idx][3]||(idx<3?'КАНДИДАТ':bossName);
-  label(who,mid-w/2+13,bottom+10,idx<3?gold:'#ff8872',1,'left',.5);
-  if(storyboard===arrivalStory&&idx===5)label('Ответы на английском',mid+w/2-13,bottom+10,ice,1,'right',.5);
-  const subtitle=storyboard[idx][2];
-  centerText(subtitle,mid,bottom+21,w-20,26);
+  const [kind,,subtitle,who]=storyboard[idx];
+  label(who,mid-w/2+13,bottom+9,who===game.job.name?'#ff8872':who.startsWith('МАСТЕР')?mint:gold,1,'left',.5);
+  if(kind==='work')label('Ответы на английском',mid+w/2-13,bottom+9,ice,1,'right',.5);
+  centerText(subtitle,mid,bottom+18,w-20,30);
   for(let i=0;i<storyboard.length;i++){
     const x=mid-w/2+14+i*13;
     rect(x,bottom+51,10,3,i<idx?gold:'#525978');
@@ -292,64 +308,24 @@ function storyCaption(W,H,idx,elapsed){
   action('skip','Пропустить',W-118,9,108);
 }
 
-// Career scenes use the same timed frames, caption and skip controls as the bus ride.
-function careerStory(job,all){
-  const next=all[job.index+1];
-  const gifts=[
-    'Вместо ручки мне вручили ракетку.',
-    'Кот подарил коробку. Свою лучшую!',
-    'Шар предсказал мой первый оклад.',
-    'Мой первый отчёт уже на столе.',
-    'Колокол звенит в мою честь!',
-    'Пропуск выдали при свечах.',
-    'Доступ к серверной разрешён.'
-  ];
-  const frames=[
-    ['shake',2400,job.company+'. Вы приняты!',job.name],
-    ['badge',2550,'Моя новая должность — '+job.role+'.','СОТРУДНИК'],
-    ['desk',2500,gifts[job.index],'СОТРУДНИК'],
-    ['salary',2400,'Первая зарплата! Угощаю чаем.','СОТРУДНИК']
-  ];
-  if(next)frames.push(
-    ['vacancy',2900,next.company+' ищет '+next.role+'!','НОВАЯ ВАКАНСИЯ'],
-    ['call',2600,'Ставлю чайник. Приходи, разберёмся.','МАСТЕР ЛИ']
-  );
-  else frames.push(
-    ['teacher',4200,'Теперь ты учитель.','МАСТЕР ЛИ'],
-    ['credits',4900,'Спасибо за игру!','BIG SCARY BOSS']
-  );
-  return frames;
-}
-function employed(t){
-  rumpledSuit();
-  at(0,round(Math.sin(t/230)),()=>{
-    candidateFace(t%2200<120?1:0,2,0,0);bedHead();
-    rect(-13,22,27,10,'#ffc184');
-    path(ink,2,-12,23,-7,28,3,29,10,25,12,22);
-    path('#fff6c6',1,-7,26,1,27,8,25);
+function employed(t,job,look=2){
+  const rank=job.index+1;
+  filmSuit(rank);
+  at(0,round(1.6*Math.sin(t/230)+3*pulse(t,590,745,778,971)),()=>{
+    Career.face(rank,t%2100>1600&&t%2100<1725,look);
   });
 }
-function careerRoom(kind,job){
-  if(kind==='call'){
-    at(240,103,TeaRoom.backdrop);
-  }else if(['vacancy','teacher','credits'].includes(kind)){
-    rect(-200,-300,900,800,'#201938');
-    at(0,10,()=>highRises(123));
-    for(let x=-62;x<650;x+=106){
-      rect(x,-260,7,447,ink);rect(x+6,-260,2,447,'#664262');
-    }
-    rect(-180,163,860,300,'#613552');rect(-160,164,830,4,'#e7985e');
-  }else floorArt(job.art);
-}
-function employeeSprite(t,scale){
-  const art=document.createElement('canvas'),previous=ctx;
-  art.width=200;art.height=240;ctx=art.getContext('2d');
-  at(100,80,()=>employed(t));
-  ctx=previous;ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(art,round(-100*scale),round(-80*scale),round(200*scale),round(240*scale));
+function eveningOffice(){
+  rect(-200,-300,900,800,'#201938');
+  at(0,10,()=>highRises(123));
+  for(let x=-62;x<650;x+=106){
+    rect(x,-260,7,447,ink);rect(x+6,-260,2,447,'#664262');
+  }
+  rect(-180,163,860,300,'#613552');rect(-160,164,830,4,'#e7985e');
 }
 function badge(job,t){
-  const x=240,y=111+round(3*Math.sin(t/340));
+  const x=240+round(12*Math.sin(t/132)*Math.exp(-t/760));
+  const y=110+round(3*Math.sin(t/340)-170*(1-between(t,0,370))+10*pulse(t,280,425,430,640));
   at(x,y,()=>{
     both(()=>{
       path(ink,14,-74,-140,-13,-47);path('#a8304b',10,-72,-140,-11,-47);
@@ -359,64 +335,98 @@ function badge(job,t){
     box(-116,-62,232,132,11,ink);box(-112,-58,224,124,8,paper);
     rect(-112,-41,224,24,stageColors[job.art]);rect(-112,-17,224,2,ink);
     box(-18,-55,36,8,3,ink);rect(-8,-69,16,19,'#656181');rect(-6,-68,8,17,ice);
-    label(job.company,0,-35,ink,1.5,'center',.5);
+    const size=measure(job.company,1.5,.5)>208?1:1.5;
+    label(job.company,0,size===1?-33:-35,ink,size,'center',.5);
     box(-104,-9,70,68,5,ink);box(-101,-6,64,62,3,'#5984a4');
-    ctx.save();ctx.beginPath();ctx.rect(-101,-6,64,62);ctx.clip();
-    at(-69,25,()=>employeeSprite(t,.37));
-    ctx.restore();
+    ctx.drawImage(Career.image(job.index+1),-101,-6,64,62);
     label('СОТРУДНИК',36,-2,'#84404d',1,'center',.5);
     centerText(job.role,36,10,129,26,ink);
     for(let i=0;i<31;i++)rect(-24+4*i,42,1+i%3,12,ink);
-    spark(108,-53,paper,6);spark(-108,52,gold,5);
+    const shine=round(-146+313*between(t,560,1460));
+    ctx.save();ctx.beginPath();ctx.rect(-111,-57,222,122);ctx.clip();
+    poly('#ffffff4d',shine,-57,shine+26,-57,shine-13,65,shine-39,65);
+    poly('#ffffff47',shine+31,-57,shine+35,-57,shine-4,65,shine-8,65);
+    ctx.restore();
+    spark(108,-53,paper,round(4+3*Math.sin(t/94)));spark(-108,52,gold,round(4+2*Math.cos(t/132)));
     if(job.art===6){candlestick(-132,64,t);candlestick(132,64,t);}
   });
 }
-function careerArt(kind,job,t){
-  const id=job.art,ts=Math.sin(t/190);
+// Elbows stay planted while the cuffs follow the shared grip.
+function handshake(job,t){
+  const id=job.art;
+  const settle=1-between(t,0,415);
+  const y=round(151+12*settle+7*Math.sin(t/96)*pulse(t,230,430,1090,1370));
+  at(240,0,()=>{
+    both(side=>{
+      const suit=side===1?id:job.index<4?2:0;
+      const ex=round(-76-8*settle),ey=round(163+3*settle);
+      oval(ex,176,31,5,'#25162f8f');
+      shoulder(suit,round(-108-8*settle),side===1?122:137,ex,ey);
+      sleeve(suit,ex,ey,-22,y);
+    });
+  });
+  at(240,y,()=>{
+    const [hi,skin,shade,deep]=materials[id];
+    // The employee's thumb hooks over the far side of the grip.
+    poly(ink,-27,-11,-15,-13,-7,-20,-1,-20,6,-15,23,-10,27,6,14,16,8,20,0,19,-17,11,-26,10);
+    poly('#d67250',-24,-9,-14,-10,-6,-17,-2,-17,4,-12,18,-6,19,8,9,17,-4,15,-16,8,-24,7);
+    poly('#ffad70',-24,-9,-14,-10,-6,-17,-2,-17,3,-11,17,2,14,11,8,15,-12,5,-24,5);
+    poly('#ffe1a0',-23,-9,-14,-10,-7,-16,-3,-16,-10,-6,-21,-6);
+    // The near thumb crosses the knuckles, with the fingers curled below.
+    poly(ink,-16,-5,-4,-16,4,-17,19,-12,26,-12,26,10,20,11,12,15,-1,3,-8,5,-14,2);
+    poly(shade,-13,-4,-2,-14,4,-14,18,-10,24,-9,23,7,17,8,13,12,0,0,-9,2);
+    poly(skin,-13,-4,-3,-14,4,-14,19,-9,23,-9,23,3,13,6,1,-4,-5,-1,-10,0);
+    poly(hi,-12,-5,-2,-14,4,-14,18,-9,9,-9,1,-11,-6,-5);
+    path(deep,1,-3,1,1,-2,13,9);
+    for(let i=0;i<3;i++){
+      const x=-16+i*7,v=5+i*3;
+      box(x,v,11,10,4,ink);box(x+2,v+2,7,6,2,shade);box(x+2,v+2,6,4,2,skin);
+    }
+    if(id===1)for(const x of [9,14,19])line(x,-8,x-3,-4,'#e48139',2);
+    if(id===3)path('#407196',2,18,-9,15,-3,18,6);
+    if(id===5)poly('#482c36',13,-9,23,-8,23,4,16,5,10,1);
+    const flash=pulse(t,220,440,613,960);
+    if(flash)for(let i=-1;i<2;i++)line(i*8,-24,i*(8+7*flash),-24-9*flash,paper,2);
+  });
+}
+function careerArt(kind,job,t,talking){
+  const id=job.art;
   if(kind==='badge'){rect(-160,-260,850,820,'#1c103b80');badge(job,t);return;}
   if(kind==='shake'){
-    at(315,91,()=>{jacket(id===1);bossHead(id,3,false,false,true,t%380<180,t);});
-    at(161,102,()=>employeeSprite(t,.75));
-    rect(-160,164,840,51,'#5c3748');rect(-160,163,840,4,'#efae6c');
-    const y=round(150+6*ts);
-    at(240,y,()=>{
-      both(side=>{
-        path(ink,30,-98,1,-52,-17,-15,-11);
-        path(side<0?'#326488':suits[id][1],24,-94,4,-50,-14,-16,-8);
-        rect(-39,-15,10,22,side<0?'#77b6c2':paper);
-      });
-      poly(ink,-34,-17,-16,-17,-8,-22,12,-17,34,-17,34,11,24,14,12,25,-1,22,-19,12,-34,10);
-      poly('#ffac72',-31,-14,-12,-14,18,6,7,21,-14,11,-31,7);
-      const [,skin,shade]=materials[id];
-      poly(shade,-22,-5,-8,-18,8,-16,29,-13,29,9,19,10,9,17,-6,3,-14,5);
-      poly(skin,-18,-6,-7,-16,10,-12,30,-12,29,4,17,6,2,-5,-11,1);
-      path(ink,2,-19,-4,-12,2,-2,-2,14,12);
-      for(let j=0;j<3;j++){
-        const x=-19+j*7,v=6+j*4;box(x,v,11,9,3,ink);box(x+2,v+1,7,6,2,skin);
-      }
-      for(let i=0;i<3;i++)line(0+9*i,-28,(-1+i)*16+6,-42,paper,2);
+    const nod=4*pulse(t,400,574,598,771);
+    at(313+9*(1-between(t,0,456)),89+nod,()=>{
+      torso(id,89+nod,3,t,talking);
+      if(id>=4)costume(id,t,3);
+      bossHead(id,3,t>960&&t<1080,false,true,talking,t);
     });
+    StoryFilm.actor(165-12*(1-between(t,0,465)),100,.77,()=>employed(t,job));
+    rect(-160,164,840,145,'#603749');rect(-160,163,840,4,'#efae6c');
+    rect(-160,167,840,20,'#925254');rect(-160,187,840,2,'#39243c');
+    handshake(job,t);
+    for(let i=0;i<26;i++){
+      const y=(i*59+t/11)%230-18,x=240+(i%2?1:-1)*(100+i*23%120)+9*Math.sin(i+t/130);
+      rect(x,y,round(3+2*Math.cos(t/103+i)),4,[gold,mint,'#fb7b7f'][i%3]);
+    }
     return;
   }
   if(kind==='salary'){
     rect(-180,-240,830,800,'#180e2bb8');
     at(240,129,()=>{
-      const lift=round(43*between(t,50,670));
+      const lift=round(43*between(t,50,670)+6*pulse(t,411,650,704,1040));
       poly(ink,-86,-19,0,-78,86,-19,86,60,-86,60);
       poly('#e49348',-82,-17,0,-74,82,-17,82,56,-82,56);
       box(-65,-31-lift,130,76,4,ink);box(-62,-28-lift,124,70,3,mint);
       box(-56,-22-lift,112,56,5,'#27906c');oval(0,6-lift,24,24,mint);label('$',0,-6-lift,ink,3,'center',1);
+      for(const side of [-1,1]){
+        rect(43*side-6,-13-lift,12,2,'#64dd93');rect(40*side-6,-9-lift,12,2,'#64dd93');
+        at(42*side,12-lift,()=>spark(0,0,'#68e09e',6));
+      }
       poly(ink,-86,-20,0,13,86,-20,86,64,-86,64);
       poly(gold,-82,-14,0,18,82,-14,82,59,-82,59);
       path('#d56836',3,-79,55,-24,13,0,22,24,13,79,55);
       oval(0,25,12,12,'#bc3a37');oval(0,23,10,10,red);spark(0,22,gold,6);
       for(let j=0;j<10;j++)spark((j%2?1:-1)*(93+12*(j%3)),-55+j*10,paper,3+round(2*Math.sin(t/140+j)));
     });return;
-  }
-  if(kind==='call'){
-    at(226,102,()=>masterLi(t,{nod:true}));
-    TeaRoom.pot(345,159,t);
-    phone(124,166);return;
   }
   if(kind==='credits'){
     rect(-170,-245,850,850,'#1613309e');
@@ -426,32 +436,86 @@ function careerArt(kind,job,t){
     label('Главная роль   Ты',240,175,paper,1.5,'center',.5);
     return;
   }
-  const evening=kind==='vacancy',final=kind==='teacher';
-  if(!evening&&!final)floorDetail(id,t);
-  at(final?173:evening?164:239,102,()=>employeeSprite(t,.78));
-  if(final)at(314,100,()=>masterLi(t+740));
-  rect(-160,165,840,66,'#743f4b');rect(-160,165,840,4,'#e7985e');
-  if(final){
-    at(308,201,()=>{ctx.scale(.6,.6);TeaRoom.pot(0,0,t);});
-    box(117,174,172,25,3,ink);label(job.role,203,181,gold,1.5,'center',.5);
-  }else{
-    const x=evening?212:164,y=evening?128:140;
-    box(x,y,159,62,5,ink);rect(x+5,y+5,149,50,'#334875');box(x-9,y+59,177,8,2,ink);rect(x-7,y+60,173,3,ice);
-    if(evening){
-      label('ВАКАНСИЯ',x+79,y+11,mint,1,'center',.5);
-      centerText(companies[job.index+1].company,x+79,y+22,141,26,paper,1);
-      mug(140,180,false);TeaRoom.vapor(141,151,t);
-    }else{
-      label(job.topic.toUpperCase(),x+80,y+18,paper,1.5,'center',.5);
-      for(let i=0;i<14;i++)rect(x+13+i*10,y+38,7,5,mint);
-      if(id===1){
-        box(341,143,46,39,3,ink);rect(344,146,40,33,'#e68c4d');rect(359,146,9,29,gold);
-        poly('#ffbc75',341,143,355,132,391,132,387,144);label('MEOW',364,158,ink,1,'center',.5);
-      }
-      if(id===0){line(135,164,160,191,ink,8);oval(134,161,21,21,ink);oval(134,161,18,18,red);oval(118,141,7,7,paper);}
-      if(id===5)spark(359,123,gold,6);
-      if(id===6)candlestick(356,187,t);
-    }
+  const evening=kind==='vacancy';
+  if(!evening)floorDetail(id,t);
+  const x=evening?212:162,y=evening?128:134;
+  const look=evening?2:round(2*Math.sin(t/513));
+  StoryFilm.actor(evening?164:239,101,.83,()=>employed(t,job,look));
+  rect(-160,165,840,116,'#60374a');rect(-160,165,840,4,'#e7985e');
+  rect(-160,169,840,32,'#86505a');rect(-160,192,840,3,'#442a42');
+  oval(x+76,191,107,7,'#38213a');
+  if(!evening){
+    // Fingers tap either side of the screen.
+    at(241,170,()=>both(side=>{
+      const tap=round(3*Math.sin(t/62+side*2));
+      box(-89,tap,22,14,5,ink);box(-87,tap+2,18,10,4,'#de7352');
+      for(let j=0;j<3;j++)box(-87+j*5,tap+2,4,7,1,'#ffbd76');
+    }));
   }
+  box(x,y,159,62,5,ink);box(x+3,y+3,153,56,3,'#637b9c');rect(x+5,y+5,149,51,'#283654');
+  box(x-9,y+59,177,8,2,ink);rect(x-7,y+60,173,3,ice);rect(x+62,y+60,35,2,'#53628a');
+  if(evening){
+    mug(140,180,false);TeaRoom.vapor(141,151,t);
+    const color=stageColors[companies[job.index+1].art];
+    CityPaint.halo(x+79,y+30,78,color,.17,.57);
+    at(x+80,y+round(32-9*pulse(t,150,365,420,677)),()=>{
+      box(-70,-19,140,38,4,ink);box(-68,-17,136,34,3,'#314267');
+      label('ВАКАНСИЯ',0,-12,mint,1,'center',.5);
+      centerText(companies[job.index+1].company,0,-2,134,18,paper,1);
+      oval(62,-16,7,7,ink);oval(62,-16,5,5,red);rect(61,-19,2,4,paper);rect(61,-14,2,1,paper);
+    });
+    return;
+  }
+  label(job.topic.toUpperCase(),x+80,y+12,paper,1.5,'center',.5);
+  for(let i=0;i<14;i++){
+    const height=id===2?5+round((i*1.3+4*Math.sin(i*2))*between(t,200,1620)):6;
+    rect(x+11+i*10,y+49-height,7,height,i<t/137?mint:'#607196');
+  }
+  deskGift(id,t);
 }
-if(typeof module!=='undefined')module.exports={careerStory};
+function deskGift(id,t){
+  const bob=round(3*Math.sin(t/151));
+  at(356,184,()=>{
+    oval(0,0,24,5,'#39253e');
+    if(id===0){
+      line(-3,-15,-23,0,ink,10);line(-5,-15,-23,0,'#db8747',5);
+      oval(2,-18,25,11,ink);oval(2,-20,22,7,'#e0484a');oval(2,-22,21,5,'#ff6a43');
+      const y=-29-round(35*Math.abs(Math.sin(t/216)));
+      oval(2,y,8,8,ink);oval(2,y,6,6,'#edb780');oval(1,y-1,5,5,paper);
+    }
+    if(id===1){
+      poly(ink,-21,-21,-19,-53+bob,-8,-46+bob,6,-46+bob,18,-53+bob,21,-20);
+      oval(0,-30+bob,18,14,'#f79e4e');
+      for(const x of [-9,9])oval(x,-33+bob,2,3,ink);
+      box(-23,-26,46,29,3,ink);rect(-20,-23,40,23,'#d47742');rect(-3,-22,7,20,'#ffcb75');
+      rect(-22,-23,44,4,'#ffbc75');rect(-19,-29,7,8,paper);rect(12,-29,7,8,paper);
+    }
+    if(id===4){
+      box(-19,-10,38,12,4,ink);rect(-15,-7,30,5,gold);
+      oval(0,-28+bob,21,21,ink);oval(0,-28+bob,18,18,'#684c9d');
+      oval(-3,-31+bob,14,13,'#a87bea');spark(-4,-33+bob,paper,6);
+      CityPaint.halo(0,-29,44,'#b676ea',.52);
+    }
+    if(id===2){
+      mug(0,0,false);TeaRoom.vapor(0,-31,t);
+    }
+    if(id===5){
+      line(-21,-1,20,-1,ink,7);line(-20,-2,20,-2,gold,2);
+      oval(bob,-35,5,5,ink);
+      oval(bob,-18,16,15,ink);oval(bob,-18,13,13,'#ed9839');
+      rect(-9+bob,-22,5,8,'#ffe093');rect(-17+bob,-13,34,5,gold);spark(15,-29+bob,paper,4);
+    }
+    if(id===6)candlestick(0,0,t);
+    if(id===3){
+      box(-20,-8,40,9,3,ink);rect(-14,-6,28,2,mint);
+      at(0,-29+bob,()=>{
+        poly(ink,-16,-9,0,-17,16,-9,16,9,0,17,-16,9);
+        poly('#33e0ee',-14,-8,0,-14,14,-8,0,-1);
+        poly('#4974bd',-14,-6,-1,1,-1,14,-14,7);
+        poly('#37aecb',14,-6,1,1,1,14,14,7);
+        CityPaint.halo(0,0,34,'#38e7f4',.44);
+      });
+    }
+  });
+}
+if(typeof module!=='undefined')module.exports={careerStory,arrivalStory};

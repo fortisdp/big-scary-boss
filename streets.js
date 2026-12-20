@@ -421,47 +421,6 @@ const CityWorld=(()=>{
       slab(-1,0,7,6,['#ffdfb4','#c36b66','#684360']);light(4,-7,cream,8);
     });
   }
-  // The lock stays over the facade even when the job card is selected.
-  // Use the same world grid as the building so fog travels with the camera.
-  function fog(x,y,n,t,strength,locked){
-    const drift=Math.sin(t/1760+n*1.7),lift=round(1.5*Math.sin(t/1120+n));
-    const clear=1-strength;
-    at(x,y,()=>{
-      ctx.globalAlpha*=strength;
-      // Low banks drift towards the edges as the district opens.
-      for(const s of [-1,1]){
-        const dx=s*(19+clear*32)+round(drift*5);
-        const dy=s*4+lift;
-        box(dx-34,dy-6,66,12,6,'#9aaada66');
-        box(dx-27,dy-10,44,11,5,'#b7c8ed54');
-        rect(dx-19,dy+8,35,2,'#c0d5ff87');
-        rect(dx-28,dy+11,22,1,'#d3deff88');
-      }
-      const middle=round(towerHeights[n]*.39);
-      at(round(drift*2),-middle+lift,()=>{
-        // Two-tone cloud rim, with short translucent wisps on each side.
-        for(const s of [-1,1]){
-          const u=round(s*(37+clear*26)+drift*4);
-          box(u-14,s*3,29,5,2,'#aebfe987');
-          rect(u-8,-5+s*5,18,2,'#d0dfff98');
-        }
-        for(const [dy,c] of [[3,'#141a39ad'],[1,'#526393'],[-1,'#a0b1de'],[-3,'#c3cfed']]){
-          box(-31,dy-3,63,15,7,c);
-          oval(-17,dy,11,10,c);oval(-3,dy-4,15,14,c);oval(14,dy,11,11,c);
-        }
-        path('#edf4ff',2,-17,-9,-13,-15,-8,-18,-2,-19,3,-18);
-        path('#dfeaff',1,10,-11,16,-12,20,-10);
-        rect(-25,4,9,2,'#e1eaff');rect(14,1,10,1,'#ebf2ff');
-        if(locked){
-          // The shackle is open to the cloud colour so it reads at 75% zoom.
-          box(-7,-13,15,15,5,'#222440');box(-4,-10,9,10,3,'#c3cfed');
-          box(-10,-5,21,16,3,'#222440');
-          box(-8,-3,17,12,2,'#454e7e');rect(-6,-3,13,1,'#6a77a1');
-          oval(0,1,2,2,paper);rect(-1,2,3,5,paper);
-        }
-      });
-    });
-  }
   function draw(t){
     const {width,height}=layout;
     ctx.imageSmoothingEnabled=false;
@@ -482,9 +441,7 @@ const CityWorld=(()=>{
     }
     for(const [n,b] of points.entries()){
       const {px:x,py:y}=b,state=districtStatus(save,n);
-      const mist=state==='locked'?1:n===revealDistrict&&!reduced.matches?Math.max(0,1-(clock-cityArrival)/1750):0;
-      Landmarks.paint(n,x,y,state,selection===n,t,mist);
-      if(mist)fog(x,y,n,t,mist,state==='locked');
+      Landmarks.paint(n,x,y,state,selection===n,t);
     }
     const vignette=ctx.createRadialGradient(width/2,layout.bottom/2,layout.bottom*.22,width/2,layout.bottom/2,Math.hypot(width,layout.bottom)/2);
     vignette.addColorStop(0,'#14123b00');vignette.addColorStop(.68,'#1519420c');vignette.addColorStop(1,'#110f35a0');

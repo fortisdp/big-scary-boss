@@ -1,6 +1,6 @@
 'use strict';
 
-let revealDistrict=-1,cityArrival=-5000,tapped=-1;
+let revealDistrict=-1,tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
 // Centre of each plot on the street lattice, then offset within its square.
 const citySites={

@@ -13,6 +13,17 @@
 
 Пояснения и задачи v2 написаны для этой игры. Старого файла `terms.js`, указанного в ТЗ, в проекте нет. В дополнение к исходному словарю использованы материалы о [цикле HADI](https://lectera.com/magazine/articles/what-are-hadi-cycles-and-how-can-they-benefit-a-business), [поисковом маркетинге](https://searchengineland.com/guide/glossary), [метриках видеорекламы](https://help.ads.roku.com/en/articles/7143045-glossary-of-ad-terms-acronyms) и [финансовых коэффициентах](https://cdn.corporatefinanceinstitute.com/assets/financial-ratios-definitive-guide.pdf). Для задач с несколькими способами расчёта условия уточняют базу. ER здесь считается по охвату, ROAS в процентах, VTR по полным просмотрам от показов.
 
+## Курс Ли
+
+Сюжет, задачи, варианты ответов и разборы созданы для игры. Примеры используют условные суммы, а правила расчёта уточняются внутри конкретной задачи.
+
+- Главы 1 и 3. Для разбора потребностей и действий покупателей использовано [определение маркетинга AMA](https://www.ama.org/the-definition-of-marketing-what-is-marketing/). Формулы взяты из справки Google Ads о [цене конверсии](https://support.google.com/google-ads/answer/6396841?hl=ru) и [доле кликов](https://support.google.com/google-ads/answer/2615875?hl=ru).
+- Глава 2. На точность измерения открытий влияют особенности [почтовых приложений](https://mailchimp.com/help/about-open-tracking/). Для разделения ответивших на три группы используем [методику расчёта NPS от Bain](https://www.netpromotersystem.com/about/measuring-your-net-promoter-score/).
+- Глава 4. Показатели подписки и удержание выручки проверены по материалам Stripe о [метриках SaaS](https://stripe.com/resources/more/essential-saas-metrics) и [NRR](https://stripe.com/en-sg/resources/more/net-revenue-retention).
+- Глава 5. Пример разметки внешней ссылки опирается на [руководство Google Analytics по параметрам кампании](https://support.google.com/analytics/answer/10917952?hl=ru).
+- Глава 6. Для киоска с одним продуктом использована модель [калькулятора точки безубыточности SBA](https://www.sba.gov/counseling/plan-your-business/break-even-point-calculator/).
+- Глава 7. В кейсе с бронями применяется [принцип минимизации данных из разъяснений Европейской комиссии](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en).
+
 ## Звук
 
 - Звук клавиш записал G.M_Isaac. Использованы [Retro Keyboard Keystroke](https://freesound.org/s/860241/) и [Retro Enter Key](https://freesound.org/s/860239/) в [обрезанной версии для DOS-клавиатуры](https://github.com/BrennenJohnston/openscad-assistive-forge/blob/main/THIRD_PARTY_NOTICES.md), файлы d1.wav и d2.wav. Лицензия [CC0](https://creativecommons.org/publicdomain/zero/1.0/).

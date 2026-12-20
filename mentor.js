@@ -166,10 +166,11 @@ let lesson,studyJob,studyTime=0;
 const checkDuration=2130;
 const lessonTitles={explain:'Знакомство',check:'Проверка',drill:'Закрепление',mock:'Репетиция',done:'Итоги'};
 function studyLayout(){
-  if(mode==='school'){
-    const side=W>=407;
+  if(mode==='school'||mode==='course'){
+    const course=mode==='course',side=W>=407;
     const width=side?Math.min(420,Math.max(293,round(W*.707))):W-14;
-    const height=side?Math.min(H-53,241):Math.min(294,Math.max(215,H-134));
+    const height=course?(side?Math.min(H-46,300):Math.min(325,Math.max(222,H-123))):
+      side?Math.min(H-53,241):Math.min(294,Math.max(215,H-134));
     const top=side?round((H+29-height)/2):H-height-7;
     const cy=side?round(H*.55):round((top+32)/2);
     const scale=side?Math.min(1.48,(W-width-13)/140):Math.min(W/195,1.75,(top-34)/125);
@@ -205,7 +206,8 @@ function studyArt(t){
       bright:teaching&&lesson.streak>=12||checking,studying:checking||teaching&&lesson.step==='drill',
       arrival:age,talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking(),
       age:reduced.matches?800:clock-cardTime,
-      success:teaching&&lesson.phase==='correct'&&!reduced.matches?clock-studyTime:-1
+      success:teaching&&lesson.phase==='correct'&&!reduced.matches?clock-studyTime:-1,
+      ...(mode==='course'?LiCourse.pose():{})
     }));
     if(checking&&age>590&&age<1480){
       const u=between(age,590,1480);
@@ -325,10 +327,12 @@ function studyUI(){
   else if(l.step==='drill'&&l.canReview)action('backCard','Назад',7,7,58);
   else if(l.step!=='done')action('catalogue','Уроки',7,7,58);
   soundControl(W-34,6,audio.muted);
-  const header=book?'МАСТЕР ЛИ':('УРОК '+(l.number+1)+' · '+lessonTitles[l.step].toUpperCase());
-  const hw=Math.min(W-142,measure(header,1.5,.5)+24);
-  panel(cx-round(hw/2),5,hw,26);centerText(header,cx,6,hw-12,23,gold);
-  if(book){catalogue();return;}
+  if(book){LiCourse.tabs(false);catalogue();return;}
+  const link=l.step==='explain';
+  if(link)action('teaCourse','Кейс',W-92,6,54,false,'Разобрать кейс по этому уроку');
+  const header='УРОК '+(l.number+1)+' · '+lessonTitles[l.step].toUpperCase();
+  const hw=Math.min(W-(link?175:142),measure(header,1.5,.5)+24),mid=link?cx-14:cx;
+  panel(mid-round(hw/2),5,hw,26);centerText(header,mid,6,hw-12,23,gold);
   if(y>430&&l.step!=='check'){
     const saying=l.step==='done'?'Знаниям тоже нужно настояться.':
       ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
@@ -360,8 +364,9 @@ function studyUI(){
       const rows=wrap(full,w-68,1,0);
       rows.forEach((row,r)=>label(row,cx+16,lineY+8*r-(rows.length>1?4:0),paper,1,'center'));
     });
-    action('menu','На карту',cx-120,y+115,106);
-    action('catalogue','К урокам',cx+5,y+115,115,true);
+    action('menu','На карту',cx-136,y+115,84);
+    action('catalogue','К урокам',cx-47,y+115,84);
+    action('teaCourse','Кейс',cx+42,y+115,94,true,'Разобрать кейс по этому уроку');
   }else if(l.step==='explain'){
     const t=l.term;
     label(l.preview?'ОБЗОР':'МАСТЕР ЛИ',x+13,y+10,gold,1,'left',.5);
@@ -458,7 +463,7 @@ function studyKey(key){
   live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
 }
 function studyAnnouncement(){
-  if(mode==='school')return 'Мастер Ли. '+studyJob.company+'. '+(Progress.status(save,studyJob.id)==='locked'?'Доступен только просмотр.':'Выбери урок или термин.');
+  if(mode==='school')return 'Мастер Ли. Термины и курс. '+studyJob.company+'. '+(Progress.status(save,studyJob.id)==='locked'?'Доступен только просмотр.':'Выбери урок или термин.');
   if(lesson.step==='check')return 'Время проверки. Вспомни пять терминов. Время не ограничено.';
   if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ');
   const t=lesson.term;

@@ -75,6 +75,7 @@ function target(id,caption,x,y,w,h) {
 }
 
 function storyTop(){return round((H-270)*.53);}
+function inTeaRoom(){return mode==='school'||mode==='lesson'||mode==='course';}
 function makeRoom(){
   // The city uses a denser pixel grid than the close-up interview scenes.
   const city=mode==='lobby';
@@ -95,7 +96,7 @@ function makeRoom(){
   rect(0,0,width,height,ink);
   if(mode==='title')TitleScreen.skyline();
   else if(mode==='lobby')cityBackground();
-  else if(mode==='school'||mode==='lesson'){
+  else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
   }
@@ -126,7 +127,7 @@ function resize(){
 function announce(){
   keys.lang='en';
   if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':'Настройки музыки, эффектов и анимации.';
-  else if(mode==='school'||mode==='lesson')live.textContent=studyAnnouncement();
+  else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Выберите чайную или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
@@ -190,6 +191,8 @@ function choose(id) {
     audio.stopVoice();changeMode('lobby');
     if(hired)CityCamera.reveal(selection);
   }
+  else if(mode==='course')LiCourse.chooseItem(id);
+  else if(id==='teaCourse'&&inTeaRoom())LiCourse.open(mode==='lesson');
   else if(mode==='school'){
     if(id.startsWith('topic'))openSchool(companies[Number(id.at(-1))]);
     if(id.startsWith('study'))startLesson(Number(id.at(-1)));
@@ -298,6 +301,10 @@ document.addEventListener('keydown',e=>{
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='title'){
     if(TitleScreen.keypress(key))e.preventDefault();
+    return;
+  }
+  if(mode==='course'){
+    if(LiCourse.keypress(key))e.preventDefault();
     return;
   }
   if(mode==='school'||mode==='lesson'){
@@ -411,7 +418,7 @@ function draw() {
       ctx=viewport;ctx.imageSmoothingEnabled=false;
       ctx.drawImage(cityFrame,round(-left*zoom),round(-top*zoom),cityFrame.width*zoom,cityFrame.height*zoom);
     }else ctx.drawImage(room,0,0);
-    const study=mode==='school'||mode==='lesson';
+    const study=inTeaRoom();
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);
     if(study)studyArt(reduced.matches?600:clock);
     if(intro)at(W/2-240,storyTop(),()=>{
@@ -422,6 +429,7 @@ function draw() {
     if(intro&&!reduced.matches)StoryFilm.transition(age,storyboard[slide][0]);
     ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
     if(mode==='title')TitleScreen.ui(clock);
+    else if(mode==='course')LiCourse.draw();
     else if(study)studyUI();
     else if(intro){
       storyCaption(W,H,slide,age);
@@ -500,7 +508,7 @@ function frame(now) {
   }
   TitleScreen.update();
   audio.cityMusic(!document.hidden&&mode==='lobby');
-  audio.studyMusic(!document.hidden&&(mode==='school'||mode==='lesson'),
+  audio.studyMusic(!document.hidden&&inTeaRoom(),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();

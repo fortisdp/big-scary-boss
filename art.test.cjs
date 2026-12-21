@@ -43,6 +43,62 @@ test('Tea room framing keeps a valid tabletop and a visible master on phones and
   }
 });
 
+test('The ginger cat stays on the tea table, clear of the book controls and lesson panel',()=>{
+  const env=vm.createContext({round:Math.round});
+  vm.runInContext(['hands','mentor','tea-room','tea-cat'].map(src).join('\n'),env);
+  for(const [W,H] of [[310,705],[310,480],[310,336],[374,336],[410,349],[480,300],[480,270],[653,270]]){
+    Object.assign(env,{W,H,touchKeys:H>=480});
+    for(const step of ['school','course','explain','drill','check','mock','done']){
+      env.mode=['school','course'].includes(step)?step:'lesson';
+      const [room,spot]=vm.runInContext('lesson={step:"'+step+'"};[TeaRoom.layout(),TeaCat.spot(TeaRoom.layout())]',env);
+      const {x,y,size}=spot;
+      assert.ok(size>=.8&&x-35*size>=0);
+      assert.ok(x+35*size<=room.span*2);
+      assert.ok(y-41*size>=34);
+      assert.ok(y+9*size<=room.cy+room.height);
+    }
+  }
+});
+
+test('Petting produces a stretch followed by a nap and a quiet wake-up',()=>{
+  const cat=vm.runInNewContext(src('hands')+'\n'+src('tea-cat')+'\nTeaCat');
+  for(const ms of [Infinity,0,260,1160,1720,2430,3100,10900]){
+    const pose=cat.pose(531,ms,true,false);
+    for(const key of ['lift','stretch','curl','breath','sway'])assert.ok(Number.isFinite(pose[key]));
+  }
+  assert.ok(cat.pose(0,320,false,false).lift>4);
+  assert.equal(cat.pose(0,1510,false,false).stretch,1);
+  assert.equal(cat.pose(0,4900,false,false).curl,1);
+  assert.equal(cat.pose(0,11000,false,false).curl,0);
+  const calm=cat.pose(0,1510,false,true);
+  assert.ok(calm.blink&&!calm.stretch&&!calm.sway);
+});
+
+test('The purr uses the effects channel without taking over the mentor voice',()=>{
+  const env=vm.createContext({});
+  const sound=vm.runInContext(['pixels','voices','sound'].map(src).join('\n')+'\nnew OfficeAudio()',env);
+  const voice=sound.voice={},effects=sound.effects={};
+  let stopped=0;
+  sound.ctx={
+    currentTime:1,
+    createBuffer(n,len,rate){
+      assert.equal(n,1);assert.equal(len/rate,3.8);
+      const data=new Float32Array(len);
+      return {getChannelData:()=>data};
+    },
+    createBufferSource:()=>({start(){},connect(){},stop(){stopped++;}}),
+    createGain:()=>({gain:{setTargetAtTime(){}},connect(destination){assert.equal(destination,effects);}})
+  };
+  sound.muted=true;sound.purr();assert.ok(!sound.cat);
+  sound.muted=false;sound.effectVolume=0;sound.purr();assert.ok(!sound.cat);
+  sound.effectVolume=8;sound.purr();
+  const data=sound.cat.source.buffer.getChannelData(0);
+  assert.ok(data.every(x=>Math.abs(x)<1)&&data.some(x=>Math.abs(x)>.1));
+  assert.ok(data[0]===0&&Math.abs(data.at(-1))<.001);
+  sound.purr();assert.equal(stopped,1);
+  sound.stopPurr();assert.equal(stopped,2);assert.equal(sound.voice,voice);
+});
+
 test('Li only sips at rest, raises a hand for the glasses, blinks and nods for a correct answer',()=>{
   const pose=vm.runInNewContext(src('hands')+'\n'+src('mentor')+'\nmentorPose',{round:Math.round});
   assert.equal(pose(4000).drink,1);assert.equal(pose(0).sip,0);

@@ -157,6 +157,7 @@ const DayComic=(()=>{
       ctx.globalAlpha=1-between(age,0,145);rect(0,top,W,space,ink);
     }
     ctx.restore();
+    if(exercise)TeaCat.draw({x:Math.max(39,round(W/2-135*scale)),y:y-14,size:.94});
     if(tall){
       rect(0,top-2,W,2,'#867797');rect(0,top+space,W,2,'#867797');
     }
@@ -219,5 +220,5 @@ const DayComic=(()=>{
       if(i===position())rect(u,y+h-7,(unit-2)*(auto&&!reduced.matches?Math.min(1,elapsed()/duration):1),2,paper);
     }
   }
-  return {start,exercise,tea,description,backdrop,art,ui,update,reveal,chooseItem,keypress,medal:DayFilm.medal};
+  return {start,exercise,quiz,tea,description,backdrop,art,ui,update,reveal,chooseItem,keypress,medal:DayFilm.medal};
 })();

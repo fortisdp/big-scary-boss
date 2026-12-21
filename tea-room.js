@@ -1,7 +1,7 @@
 'use strict';
 
 // Painted in study coordinates, with the desk and the cup on the same plane.
-// Only steam, reflected lights, drizzle and the sleeping cat change each frame.
+// The animated cat is painted in front of Li, clear of the lesson panel.
 const TeaRoom=(()=>{
   const edge='#151729',wood='#4b3040',lit='#995958',jade='#487a77';
   function layout(){
@@ -169,9 +169,9 @@ const TeaRoom=(()=>{
         for(let k=0;k<6;k++)rect(s*(5+k*7),depth+4,2,5,'#946056');
       }
       oval(1,2,round(l.scale*54),7,'#18172b8c');
-      if(depth>=53){
+      if(depth>=53&&(!side||span>=67)){
         // A bound notebook and red ribbon on the woven runner.
-        at(side?-6:0,31,()=>{
+        at(side?span-40:0,31,()=>{
           for(const s of [-1,1])at(0,0,()=>{
             poly(edge,0,-13,27,-14,32,9,0,15);
             poly('#ae795b',0,-11,25,-12,29,8,0,12);
@@ -217,7 +217,8 @@ const TeaRoom=(()=>{
     }
     for(const x of lamps)lantern(x,side?-round(cy*.55):round(Math.min(-46,sky*.4)));
     table(l);
-    if(!side)bonsai(-Math.min(span-29,round(74*l.scale)+33),desk+1);
+    // Leave the left corner free when the cat and tree would share a spot.
+    if(!side&&(l.height-desk>=64||span>=round(74*l.scale)+139))bonsai(-Math.min(span-29,round(74*l.scale)+33),desk+1);
     // Shade the edges, keeping the face and lesson text clear.
     const vignette=ctx.createRadialGradient(0,-8,57,0,-2,Math.max(190,span+26));
     vignette.addColorStop(0,'#1e173000');vignette.addColorStop(1,'#100e25a0');
@@ -263,7 +264,7 @@ const TeaRoom=(()=>{
     });
   }
   function animate(t,props=true){
-    const {desk:d,r,sky,sill,scale,side,span,height}=layout();
+    const {desk:d,r,sky,sill,scale,side,span}=layout();
     const rand=rng(907);
     for(let i=0;i<46;i++){
       const a=round((r*2-12)*rand()-r+6);
@@ -281,7 +282,6 @@ const TeaRoom=(()=>{
     if(props&&!side){
       const a=Math.min(span-28,round(scale*79)+28);
       pot(a,d,t);
-      if(height-d>=62)kitten(-Math.min(90,span-37),d+40,t);
     }
   }
   return {layout,backdrop,animate,vapor,pot,kitten};

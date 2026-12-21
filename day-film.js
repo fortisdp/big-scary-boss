@@ -27,21 +27,7 @@ const DayFilm=(()=>{
     blit(c,x,y,k,245,104);ctx.restore();
   }
   const talk=t=>t>180&&t<2820&&Math.sin(t/87)>.06;
-  function cat(blink=false){
-    poly(ink,-15,-15,-6,-10,5,-10,15,-15,14,3,11,10,5,13,-6,13,-12,10,-15,4);
-    poly('#f69341',-13,-12,-6,-8,6,-8,13,-12,12,3,9,8,4,11,-5,11,-11,8,-13,3);
-    both(()=>{
-      poly('#bf5353',-11,-9,-6,-6,-11,-3);
-      rect(-12,-1,4,2,'#bb4e2d');rect(-12,3,3,2,'#bb4e2d');
-      oval(-5,5,5,4,paper);
-      if(blink)path(ink,2,-8,1,-6,-1,-4,1);
-      else{oval(-6,0,2,3,ink);rect(-6,-2,1,2,paper);}
-      rect(-11,3,3,1,'#f56d62');line(-10,5,-16,4,ink);line(-10,7,-15,8,ink);
-    });
-    poly('#bf5353',-3,-8,2,-8,0,-3);rect(-2,3,4,2,'#c24949');
-    path(ink,1,-3,6,-2,7,0,5,2,7,3,6);
-    rect(-5,11,11,2,'#d73c58');oval(0,13,2,2,gold);rect(0,12,1,1,paper);
-  }
+  const cat=TeaCat.face;
   // Scale finished sprites, never their individual one-pixel scanlines.
   const sprites=new Map();
   function icon(key,draw,x,y,scale){

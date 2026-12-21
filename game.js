@@ -155,6 +155,7 @@ function announce(){
 function changeMode(next){
   CityCamera.cancel();
   mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
+  if(!inTeaRoom()&&!(mode==='prologue'&&DayComic.quiz()))TeaCat.leave();
   makeRoom();
   if(next==='lobby')CityCamera.reveal(selection);
   announce();
@@ -190,7 +191,8 @@ function pause(){
 function choose(id) {
   audio.start();
   if(Volume.handle(id))return;
-  if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
+  if(id==='petCat'&&used.has(id))TeaCat.pet();
+  else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
   else if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
@@ -463,8 +465,8 @@ function draw() {
   if(Volume.open&&!dirty)return;
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&(mode==='title'||mode==='prologue'||mode==='lobby'&&!CitySecrets.active())&&reduced.matches)return;
-    if(!dirty&&clock-prevArt<(mode==='title'||StudyFX.active()?33:intro||mode==='prologue'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&clock-prevArt<(mode==='title'||StudyFX.active()||TeaCat.active()?33:intro||mode==='prologue'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
     if(mode==='lobby'){
@@ -480,6 +482,7 @@ function draw() {
     if(mode==='practice')Workshop.art(reduced.matches?800:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
+      TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
       const {sx=W/2,cy,scale}=studyLayout();
       StudyFX.draw(sx,cy,scale);
     }

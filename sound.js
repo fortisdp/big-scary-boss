@@ -91,6 +91,22 @@ class OfficeAudio {
       this.tone(f*2.004,f*2,.135,.031,offset+.006);
     });
   }
+  purr(){
+    if(!this.ctx||this.muted||!this.effectVolume)return;
+    this.stopPurr();
+    const a=this.ctx,source=a.createBufferSource(),gain=a.createGain();
+    this.purrBuffer??=catPurr(a);
+    source.buffer=this.purrBuffer;source.connect(gain);gain.connect(this.effects);
+    this.cat={source,gain};
+    source.onended=()=>{if(this.cat?.source===source)this.cat=null;};
+    source.start();
+  }
+  stopPurr(){
+    if(!this.cat)return;
+    const now=this.ctx.currentTime;
+    this.cat.gain.gain.setTargetAtTime(0,now,.012);
+    this.cat.source.stop(now+.07);this.cat=null;
+  }
   stopVoice(){
     if(this.voice){
       this.voice.source.stop();

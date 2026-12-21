@@ -6766,6 +6766,35 @@ const voices=[
   {pitch:171,size:1.07,pace:.94,syllables:[0,4,3,0,1,5,0],rise:1.26}
 ];
 
+// Soft, uneven glottal pulses alternate with the inhale and exhale.
+// A little filtered air keeps the low rumble audible on phone speakers.
+function catPurr(context){
+  const rate=24000,sound=context.createBuffer(1,rate*3.8,rate);
+  const data=sound.getChannelData(0),random=rng(7482),tau=Math.PI*2;
+  let phase=1,age=0,level=1,air=0,pitch=1,trill=0;
+  for(let i=0;i<data.length;i++){
+    const t=i/rate,breath=Math.sin(tau*(.83*t+.03*Math.sin(6*t)));
+    phase+=(25+1.4*breath+.6*Math.sin(8*t))/rate;
+    if(phase>=1){
+      phase--;age=0;
+      level=.76+.24*random();
+      pitch=1+.045*breath+.09*(random()-.5);
+    }
+    const v=tau*age*pitch;
+    const voice=Math.sin(v*109)+.49*Math.sin(v*196)+.26*Math.sin(v*317);
+    air=.82*air+.18*(2*random()-1);
+    // A short, rising "mrr" fades into the much lower purr.
+    trill+=tau*(259+99*Math.sin(Math.min(1,t/.42)*Math.PI)+10*Math.sin(t*62)+9*breath)/rate;
+    const hum=Math.sin(trill)+.38*Math.sin(2*trill+.4)+.23*Math.sin(3*trill)+.14*Math.sin(4*trill);
+    const greeting=Math.max(0,Math.min(1,t/.085,(.52-t)/.36));
+    const envelope=Math.min(1,t/.18,(3.8-t)/.68)*(.14+.86*Math.abs(breath));
+    const pulse=level*Math.exp(-age*82);
+    data[i]=envelope*(pulse*voice*.34+(.08+.24*pulse)*air)+greeting*hum*(.032+.075*pulse);
+    age+=1/rate;
+  }
+  return sound;
+}
+
 // A short voiced pulse drives three damped resonators. Nasal onsets,
 // breath, pitch bends and little rests make a phrase instead of a beep.
 function babble(context,id,count,feeling,seed){
@@ -7495,6 +7524,22 @@ class OfficeAudio {
       this.tone(f,f,major?.51:.27,major?.115:.082,offset);
       this.tone(f*2.004,f*2,.135,.031,offset+.006);
     });
+  }
+  purr(){
+    if(!this.ctx||this.muted||!this.effectVolume)return;
+    this.stopPurr();
+    const a=this.ctx,source=a.createBufferSource(),gain=a.createGain();
+    this.purrBuffer??=catPurr(a);
+    source.buffer=this.purrBuffer;source.connect(gain);gain.connect(this.effects);
+    this.cat={source,gain};
+    source.onended=()=>{if(this.cat?.source===source)this.cat=null;};
+    source.start();
+  }
+  stopPurr(){
+    if(!this.cat)return;
+    const now=this.ctx.currentTime;
+    this.cat.gain.gain.setTargetAtTime(0,now,.012);
+    this.cat.source.stop(now+.07);this.cat=null;
   }
   stopVoice(){
     if(this.voice){
@@ -8291,8 +8336,149 @@ function exitSign(w,top,ms){
 <script>
 'use strict';
 
+// The window cat from First Day, now curled up on Li's reading table.
+const TeaCat=(()=>{
+  let touched=-Infinity,canvas;
+  const edge='#1e172c',fur='#f48b3b',stripe='#bc4e2f',cream='#fff0c7';
+  function face(blink=false,asleep=false){
+    poly(ink,-15,-15,-6,-10,5,-10,15,-15,14,3,11,10,5,13,-6,13,-12,10,-15,4);
+    poly('#f69341',-13,-12,-6,-8,6,-8,13,-12,12,3,9,8,4,11,-5,11,-11,8,-13,3);
+    both(()=>{
+      poly('#bf5353',-11,-9,-6,-6,-11,-3);
+      rect(-12,-1,4,2,'#bb4e2d');rect(-12,3,3,2,'#bb4e2d');
+      oval(-5,5,5,4,paper);
+      if(asleep)path(ink,1,-9,0,-7,1,-5,1,-3,0);
+      else if(blink)path(ink,2,-8,1,-6,-1,-4,1);
+      else{oval(-6,0,2,3,ink);rect(-6,-2,1,2,paper);}
+      rect(-11,3,3,1,'#f56d62');line(-10,5,-16,4,ink);line(-10,7,-15,8,ink);
+    });
+    poly('#bf5353',-3,-8,2,-8,0,-3);rect(-2,3,4,2,'#c24949');
+    path(ink,1,-3,6,-2,7,0,5,2,7,3,6);
+    rect(-5,11,11,2,'#d73c58');oval(0,13,2,2,gold);rect(0,12,1,1,paper);
+  }
+
+  // Coordinates are relative to the middle of the cushion.
+  function spot({side,span,desk,cy,height}){
+    const gap=height-desk;
+    const size=side?Math.min(1.09,span/64,gap/44):Math.min(1.18,.94+Math.max(0,gap)/300);
+    const x=side?round(span*.56+6):round(Math.max(span-159,40*size));
+    const y=cy+Math.min(height-11,desk+44);
+    return {x,y,size};
+  }
+  function pose(t,age,hot,still){
+    const stroke=age<1100?pulse(age,0,210,600,1100)*(6+1.5*Math.sin(age/62)):0;
+    const stretch=pulse(age,620,1480,1840,2610);
+    const curl=pulse(age,2120,3140,9900,10800);
+    if(still)return {lift:0,stretch:0,curl:0,blink:age<2300,breath:0,sway:0};
+    return {
+      lift:stroke+(hot&&age>10800?2:0),
+      stretch,curl,blink:age<2850||t%4270<123,
+      breath:Math.sin(t/472)*(1-curl)+Math.sin(t/725)*curl,sway:Math.sin(t/370)
+    };
+  }
+  function cushion(){
+    oval(0,5,34,5,'#170f27aa');
+    oval(0,1,33,7,edge);oval(0,0,31,6,'#853649');
+    oval(0,0,30,4,'#e48a55');oval(0,-1,30,4,'#bc5157');
+    rect(-12,3,21,1,'#ffbf77');rect(-17,2,3,1,'#ffa86c');
+    oval(0,-1,24,4,'#6c3045');
+  }
+  // One striped tail bends up on the stretch and wraps around the paws at rest.
+  function tail({sway,stretch:s,curl:c}){
+    const start=[17+2*s,-10-9*s],end=[25+sway*3-36*c*c,-20-s*14+sway*2+18*ease(1.7*c)];
+    const points=[];
+    for(let i=0;i<=28;i++){
+      const u=i/28,v=1-u;
+      const x=start[0]*v*v*v+3*v*v*u*34+3*v*u*u*(32-19*c)+end[0]*u*u*u;
+      const y=start[1]*v*v*v+3*v*v*u*(-3-12*s)+3*v*u*u*(-21-20*s+25*c)+end[1]*u*u*u;
+      points.push([round(x),round(y)]);
+    }
+    for(const r of [4,3])points.forEach(([x,y],i)=>{
+      oval(x,y,r,r,r===4?edge:i>23?cream:Math.floor(i/5)%2?stripe:fur);
+    });
+  }
+  function body(p){
+    const {stretch:s,curl:c,breath:b,lift}=p;
+    const x=round(7+3*s-4*c),y=round(-12-8*s+b);
+    const headX=round(-9-5*s+3*c),headY=round(-20-lift+4*s+6*c+b);
+    cushion();
+    if(c<.35)tail(p);
+    // The spine slopes down to the shoulders as the haunches rise.
+    const shoulder=-8-4*s;
+    for(const [r,col] of [[11,edge],[9,fur]]){
+      poly(col,shoulder-4,-10-r,x-2,y-r,x+6,y+7,shoulder+1,0);
+      oval(x,y,r+6,r+1,col);
+      oval(shoulder,-10,r,r,col);
+    }
+    oval(x-2,y-3,12,6,'#ffa349');
+    for(const i of [-5,0,5])path(stripe,2,x+i,y-9,x+i+2,y-6,x+i,y-4);
+    const hip=round(x+6);
+    // Keep a continuous rear leg between the hip and the planted paw.
+    for(const [r,col] of [[8,edge],[6,'#dd6832']]){
+      oval(hip,y+4,r,r,col);
+      poly(col,hip-r,y+4,hip+r,y+4,hip+r-1,-3,hip-r,-3);
+      oval(hip-1,-4,r-1,2+r/3,col);
+    }
+    oval(hip-1,y+4,5,4,'#fb963c');rect(hip-1,y+1,6,2,stripe);
+    oval(hip-3,-3,5,3,cream);
+    for(const i of [-1,1]){
+      const reach=s*(i<0?12:10),a=round(shoulder+5*i),to=round(a-reach);
+      const foot=i<0?-2:0;
+      path(edge,10,a-5,-15,to-5,foot-7);
+      oval(to,foot,6,4,edge);
+      path(fur,7,a-3,-14,to-3,foot-6);
+      oval(to,foot,4,2,cream);
+      rect(to-1,foot,1,2,'#d9925d');
+    }
+    oval(headX,-12,7,6,cream);
+    at(headX,headY,()=>face(p.blink,c>.55));
+    if(c>=.35)tail(p);
+  }
+  function heart(x,y){
+    at(x,y,()=>{
+      poly(edge,-6,-3,-4,-5,-2,-5,0,-3,2,-5,4,-5,6,-3,6,0,0,6,-6,0);
+      poly('#ff6272',-5,-3,-3,-4,0,-1,3,-4,5,-3,5,0,0,5,-5,0);
+      rect(-4,-3,2,2,paper);
+    });
+  }
+  function pet(){
+    if(clock-touched<230)return;
+    touched=clock;
+    audio.purr();
+    live.textContent='Рыжий кот довольно щурится и сворачивается клубочком.';
+  }
+  function leave(){
+    touched=-Infinity;audio.stopPurr();
+  }
+  const active=()=>clock-touched<3160;
+  function draw({x,y,size}){
+    const still=reduced.matches,t=still?1060:clock,age=clock-touched;
+    const hot=hover==='petCat',p=pose(t,age,hot,still);
+    if(!canvas)canvas=Object.assign(document.createElement('canvas'),{width:80,height:80});
+    const prev=ctx;
+    ctx=canvas.getContext('2d');ctx.clearRect(0,0,80,80);
+    at(40,68,()=>{
+      body(p);
+      if(age<1680){
+        const f=still?0:between(age,120,1680);
+        heart(10+round(6*f),-40-round(16*f));
+        if(!still&&age>340&&age<1290)spark(17,-37-17*f,gold,3);
+      }else if(hot)spark(-25,-32,paper,3);
+    });
+    ctx=prev;ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(canvas,round(x-40*size),round(y-68*size),round(80*size),round(80*size));
+    target('petCat','Погладить рыжего кота',round(x-35*size),round(y-41*size),
+      round(70*size),round(50*size));
+  }
+  return {face,spot,pose,draw,active,pet,leave};
+})();
+
+</script>
+<script>
+'use strict';
+
 // Painted in study coordinates, with the desk and the cup on the same plane.
-// Only steam, reflected lights, drizzle and the sleeping cat change each frame.
+// The animated cat is painted in front of Li, clear of the lesson panel.
 const TeaRoom=(()=>{
   const edge='#151729',wood='#4b3040',lit='#995958',jade='#487a77';
   function layout(){
@@ -8460,9 +8646,9 @@ const TeaRoom=(()=>{
         for(let k=0;k<6;k++)rect(s*(5+k*7),depth+4,2,5,'#946056');
       }
       oval(1,2,round(l.scale*54),7,'#18172b8c');
-      if(depth>=53){
+      if(depth>=53&&(!side||span>=67)){
         // A bound notebook and red ribbon on the woven runner.
-        at(side?-6:0,31,()=>{
+        at(side?span-40:0,31,()=>{
           for(const s of [-1,1])at(0,0,()=>{
             poly(edge,0,-13,27,-14,32,9,0,15);
             poly('#ae795b',0,-11,25,-12,29,8,0,12);
@@ -8508,7 +8694,8 @@ const TeaRoom=(()=>{
     }
     for(const x of lamps)lantern(x,side?-round(cy*.55):round(Math.min(-46,sky*.4)));
     table(l);
-    if(!side)bonsai(-Math.min(span-29,round(74*l.scale)+33),desk+1);
+    // Leave the left corner free when the cat and tree would share a spot.
+    if(!side&&(l.height-desk>=64||span>=round(74*l.scale)+139))bonsai(-Math.min(span-29,round(74*l.scale)+33),desk+1);
     // Shade the edges, keeping the face and lesson text clear.
     const vignette=ctx.createRadialGradient(0,-8,57,0,-2,Math.max(190,span+26));
     vignette.addColorStop(0,'#1e173000');vignette.addColorStop(1,'#100e25a0');
@@ -8554,7 +8741,7 @@ const TeaRoom=(()=>{
     });
   }
   function animate(t,props=true){
-    const {desk:d,r,sky,sill,scale,side,span,height}=layout();
+    const {desk:d,r,sky,sill,scale,side,span}=layout();
     const rand=rng(907);
     for(let i=0;i<46;i++){
       const a=round((r*2-12)*rand()-r+6);
@@ -8572,7 +8759,6 @@ const TeaRoom=(()=>{
     if(props&&!side){
       const a=Math.min(span-28,round(scale*79)+28);
       pot(a,d,t);
-      if(height-d>=62)kitten(-Math.min(90,span-37),d+40,t);
     }
   }
   return {layout,backdrop,animate,vapor,pot,kitten};
@@ -12153,21 +12339,7 @@ const DayFilm=(()=>{
     blit(c,x,y,k,245,104);ctx.restore();
   }
   const talk=t=>t>180&&t<2820&&Math.sin(t/87)>.06;
-  function cat(blink=false){
-    poly(ink,-15,-15,-6,-10,5,-10,15,-15,14,3,11,10,5,13,-6,13,-12,10,-15,4);
-    poly('#f69341',-13,-12,-6,-8,6,-8,13,-12,12,3,9,8,4,11,-5,11,-11,8,-13,3);
-    both(()=>{
-      poly('#bf5353',-11,-9,-6,-6,-11,-3);
-      rect(-12,-1,4,2,'#bb4e2d');rect(-12,3,3,2,'#bb4e2d');
-      oval(-5,5,5,4,paper);
-      if(blink)path(ink,2,-8,1,-6,-1,-4,1);
-      else{oval(-6,0,2,3,ink);rect(-6,-2,1,2,paper);}
-      rect(-11,3,3,1,'#f56d62');line(-10,5,-16,4,ink);line(-10,7,-15,8,ink);
-    });
-    poly('#bf5353',-3,-8,2,-8,0,-3);rect(-2,3,4,2,'#c24949');
-    path(ink,1,-3,6,-2,7,0,5,2,7,3,6);
-    rect(-5,11,11,2,'#d73c58');oval(0,13,2,2,gold);rect(0,12,1,1,paper);
-  }
+  const cat=TeaCat.face;
   // Scale finished sprites, never their individual one-pixel scanlines.
   const sprites=new Map();
   function icon(key,draw,x,y,scale){
@@ -12953,6 +13125,7 @@ const DayComic=(()=>{
       ctx.globalAlpha=1-between(age,0,145);rect(0,top,W,space,ink);
     }
     ctx.restore();
+    if(exercise)TeaCat.draw({x:Math.max(39,round(W/2-135*scale)),y:y-14,size:.94});
     if(tall){
       rect(0,top-2,W,2,'#867797');rect(0,top+space,W,2,'#867797');
     }
@@ -13015,7 +13188,7 @@ const DayComic=(()=>{
       if(i===position())rect(u,y+h-7,(unit-2)*(auto&&!reduced.matches?Math.min(1,elapsed()/duration):1),2,paper);
     }
   }
-  return {start,exercise,tea,description,backdrop,art,ui,update,reveal,chooseItem,keypress,medal:DayFilm.medal};
+  return {start,exercise,quiz,tea,description,backdrop,art,ui,update,reveal,chooseItem,keypress,medal:DayFilm.medal};
 })();
 
 </script>
@@ -13177,6 +13350,7 @@ function announce(){
 function changeMode(next){
   CityCamera.cancel();
   mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
+  if(!inTeaRoom()&&!(mode==='prologue'&&DayComic.quiz()))TeaCat.leave();
   makeRoom();
   if(next==='lobby')CityCamera.reveal(selection);
   announce();
@@ -13212,7 +13386,8 @@ function pause(){
 function choose(id) {
   audio.start();
   if(Volume.handle(id))return;
-  if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
+  if(id==='petCat'&&used.has(id))TeaCat.pet();
+  else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
   else if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
@@ -13485,8 +13660,8 @@ function draw() {
   if(Volume.open&&!dirty)return;
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&(mode==='title'||mode==='prologue'||mode==='lobby'&&!CitySecrets.active())&&reduced.matches)return;
-    if(!dirty&&clock-prevArt<(mode==='title'||StudyFX.active()?33:intro||mode==='prologue'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&clock-prevArt<(mode==='title'||StudyFX.active()||TeaCat.active()?33:intro||mode==='prologue'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
     if(mode==='lobby'){
@@ -13502,6 +13677,7 @@ function draw() {
     if(mode==='practice')Workshop.art(reduced.matches?800:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
+      TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
       const {sx=W/2,cy,scale}=studyLayout();
       StudyFX.draw(sx,cy,scale);
     }

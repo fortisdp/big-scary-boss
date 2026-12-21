@@ -32,11 +32,10 @@ const CityCamera=(()=>{
     // Once the current building has left the frame, let a nearby location
     // take the card. Moving the camera never enters a building.
     const spots=blocks(W,H,world,view);
-    const inFrame=b=>b.right>b.left&&b.bottom>b.top;
-    if(!inFrame(spots[selection])){
+    if(!mapTargetVisible(spots[selection])){
       let best=Infinity;
       for(const [n,b] of spots.entries()){
-        if(!inFrame(b)||b.x<20||b.x>W-20||b.bottom<53||b.top>world.dock-28)continue;
+        if(!mapTargetVisible(b)||b.x<20||b.x>W-20||b.bottom<53||b.top>world.dock-28)continue;
         const d=Math.hypot(b.x-W/2,(b.bottom+b.top-world.dock)/2);
         if(d<best){selection=n;best=d;}
       }
@@ -80,7 +79,7 @@ const CityCamera=(()=>{
   function controls(){
     const y=world.dock-30,x=W-93;
     const point=blocks(W,H,world,view)[selection];
-    if(point.right<=point.left||point.bottom<=point.top){
+    if(!mapTargetVisible(point)){
       const bearing=Math.atan2(point.y-point.height/(2*view.scale)-world.dock/2,point.x-W/2);
       const a=round(W/2-43);
       cityPanel(a,y,86,25,hover==='locate'?gold:'#bd9570');

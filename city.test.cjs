@@ -24,14 +24,14 @@ test('The camera can show each of the twelve destinations without covering it wi
   }
 });
 test('Shared geography, separated employers, a central business tower and an active south bank',()=>{
-  const {blocks,mapInfo,cityLayout}=require('./city.js');
+  const {blocks,mapInfo,cityLayout,mapTargetVisible}=require('./city.js');
   const base=blocks(480,300);
   const coordinates=list=>list.map(p=>[p.px,p.py]);
   for(const [w,h] of [[480,300],[310,671],[310,336],[650,270]]){
     const points=blocks(w,h),l=cityLayout(w,h);
     assert.equal(new Set(coordinates(points).map(p=>p.join())).size,12);
     assert.deepEqual(coordinates(points),coordinates(base));
-    const onscreen=points.filter(p=>p.right>p.left&&p.bottom>p.top);
+    const onscreen=points.filter(mapTargetVisible);
     assert.ok(onscreen.length>=3&&onscreen.length<=7);
     // A new player can start a lesson, an interview or a practice without panning.
     for(const n of [0,1,8])assert.ok(onscreen.includes(points[n]));
@@ -90,6 +90,14 @@ test('Map targets fit above the job card, including phone and landscape sizes',(
       for(const b of spots)if(a!==b)assert.ok(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom,JSON.stringify({w,h,a,b}));
     }
   }
+});
+
+test('Slivers at the phone edge do not catch clicks or move the career selection',()=>{
+  const {blocks,mapTargetVisible}=require('./city.js');
+  const spots=blocks(310,671);
+  assert.equal(mapTargetVisible(spots[9]),false);
+  assert.ok(!spots.some(b=>mapTargetVisible(b)&&b.left===0&&b.top===0));
+  for(const n of [0,1,8])assert.ok(mapTargetVisible(spots[n]));
 });
 
 test('The starting view and camera presets keep the classroom signs legible at every aspect ratio',()=>{

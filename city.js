@@ -47,6 +47,11 @@ function blocks(w,h,l=cityLayout(w,h),view={}){
     return {...site,x,y,left,right,top,bottom,height:towerHeights[n]};
   });
 }
+// Skip thin slices of a cropped building. Its transparent hit box can
+// otherwise change the selection when the pointer reaches a screen edge.
+function mapTargetVisible(b){
+  return b.right-b.left>=14&&b.bottom-b.top>=14;
+}
 const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
 function districtStatus(s,n){return n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
@@ -82,7 +87,7 @@ function visit(n){
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -264,7 +269,7 @@ function cityUI(){
   const {world:layout,view}=CityCamera;
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
   for(const [n,b] of blocks(W,H,layout,view).entries()){
-    if(b.left>=b.right||b.top>=b.bottom)continue;
+    if(!mapTargetVisible(b))continue;
     const info=mapInfo(save,n);
     const badge=info.practice!=null?practiceBadge(n,b,view.scale,W,layout.dock):null;
     mapMarker(n,b,info.state,view.scale,badge);

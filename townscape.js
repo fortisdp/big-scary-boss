@@ -8,7 +8,55 @@ const Townscape=(()=>{
   function lane(l,s,b){
     const [i,j]=gardens;
     const d=round((2*(b-l.oy)+s*l.ox)/l.pitch);
-    return s===1?[-7,1,7,9,17].includes(d):[i+j+1,-3,-1].includes(d);
+    // Through streets stop at the continuous park, lake and public squares.
+    const diagonal=([u,v])=>v-s*u;
+    return Math.abs(d-diagonal(l.tea))===1||d===diagonal(l.lake)||
+      (s===1?d===diagonal(Districts.sites.plaza)+1||d===-7:d===i+j+1);
+  }
+  // The lower end of the clock square is a small open-air stage.
+  function bandstand(){
+    for(const [r,c] of [[30,'#583f59'],[28,'#ecad70'],[26,'#63405d'],[23,'#8f5260']])
+      oval(-5,1,r,round(r/2),c);
+    for(let n=0;n<13;n++)rect(-6+25*Math.cos(n*.48),1+12*Math.sin(n*.48),2,1,cream);
+    for(const side of [-1,1]){
+      box(-9+side*17,-10,9,14,1,edge);
+      rect(-8+side*17,-9,7,11,'#42395d');
+      oval(-5+side*17,-2,3,3,edge);oval(-5+side*17,-2,1,1,'#a8909c');
+      rect(-6+side*17,-8,3,1,gold);
+      const a=side*39-8;
+      slab(a,5,9,6,['#489581','#994958','#613959']);
+      for(let k=-5;k<=5;k+=2)oval(a+k,-4-(k%3),2,2,k%3?'#ff8b82':'#ffe68a');
+    }
+    for(const [a,b,c] of [[-26,16,'#ff946f'],[-18,20,'#55bdcb'],[3,23,'#f9b2cf'],[15,18,'#7fb4ed'],[18,20,'#f5c872']])
+      person(a,b,0,c);
+    CityPaint.halo(-6,-6,32,'#ff9654',.47);
+  }
+  function busker(l,t){
+    const [i,j]=Districts.sites.plaza;
+    at(l.ox+(i-1)*l.pitch-5,l.oy+(j+1)*l.pitch/2,()=>{
+      // Small jazz cat, double bass and a syncopated bow stroke.
+      const beat=round(Math.sin(t/205));
+      oval(0,2,10,3,'#3a274c');
+      rect(-6,-4,3,6,edge);rect(-1,-4,3,6,edge);
+      box(-7,-10,10,9,2,'#2d3053');rect(-4,-10,3,6,cream);
+      at(-2,-12+beat,()=>{
+        poly(edge,-6,-9,0,-4,6,-9,6,1,2,4,-4,3,-6,0);
+        rect(-4,-2,3,2,gold);rect(2,-2,3,2,gold);
+        rect(-1,0,2,1,'#ff96a8');rect(-4,3,7,2,'#ff6b54');
+      });
+      line(6,-7,10,-21,edge,3);rect(9,-22,5,3,'#ffab60');
+      for(const [y,r] of [[-9,4],[-4,5]]){
+        oval(6,y,r+1,r+1,edge);oval(6,y,r,r,'#d76441');oval(5,y-1,r-2,r-1,'#ffaf57');
+      }
+      line(9,-18,6,-2,cream);line(-4,-3,12,-9+beat*2,'#ffdf9d',2);
+      for(let k=0;k<2;k++){
+        const q=(t/1600+k*.5)%1;
+        const x=round(14+8*q+Math.sin(q*7)*3),y=round(-12-19*q);
+        const color=k?'#79efdf':'#ffda85';
+        if(q>.88)continue;
+        oval(x,y,2,1,color);rect(x+1,y-5,1,5,color);rect(x+1,y-6,3,2,color);
+      }
+    });
   }
   function walks(l,lights,rand){
     const [a,b]=gardens,start=Districts.sites.plaza;
@@ -56,6 +104,7 @@ const Townscape=(()=>{
               oval(z,h-9,7,4,edge);oval(z,h-10,6,3,k%2?'#f7bf78':'#e66e75');rect(z-1,h-12,2,4,cream);
             }
           }
+          bandstand();
           person(49,-21,0,'#ff7f68');person(66,-28,1,'#78dfdd');
           for(const s of [-1,1]){
             const a=56+27*s,b=-28+14*s;
@@ -75,7 +124,8 @@ const Townscape=(()=>{
   }
   function grove(i,j){
     const [u,v]=gardens;
-    return i===u+1&&j===v+1||i===-3&&j===-9||i===-2&&j===-10;
+    const [a,b]=Districts.sites.plaza;
+    return i===u+1&&j===v+1||i===a-1&&j===b+1||i===-3&&j===-9||i===-2&&j===-10;
   }
   // Five-storey courtyard apartments with stepped roofs, balconies and awnings.
   function flats(x,y,rand){
@@ -296,5 +346,5 @@ const Townscape=(()=>{
     }else if(k%3===0)quarter(x,y,rand);
     else flats(x,y,rand);
   }
-  return {walks,lane,neighbourhood,grove,station,tram};
+  return {walks,lane,neighbourhood,grove,station,tram,busker};
 })();

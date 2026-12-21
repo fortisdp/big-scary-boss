@@ -554,7 +554,7 @@ function studyKey(key){
   const result=lesson.type(key);
   if(!result)return;
   audio.start();pressedKey=letterFor(key);keyUntil=clock+104;
-  audio.key(result==='correct');
+  if(result!=='hint')audio.key(result==='correct');
   if(result==='correct'||result==='bonus')StudyFX.earn();
   if(result==='correct')audio.mentor(2,true);
   if(result==='hint'&&lesson.misses===2)audio.mentor(2);

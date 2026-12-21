@@ -52,14 +52,16 @@ const Atlas=(()=>{
     ctx.save();ctx.beginPath();ctx.rect(a,b,u,v);ctx.clip();
     rect(a,b,u,v,'#313b60');
     const random=rng(5512);
-    for(let j=-16;j<=16;j++)for(let i=-12;i<13;i++){
+    // Use the street pitch and park footprints of the live city.
+    const columns=Math.ceil(l.width/l.pitch/2),rows=Math.ceil(l.bottom/l.pitch);
+    for(let j=-rows;j<=rows;j++)for(let i=-columns;i<=columns;i++){
       if((i+j)%2)continue;
-      const X=px(l.ox+i*l.pitch),Y=py(l.oy+j*56);
-      const w=u/25,h=v/34;
-      const sea=i+j>5,park=i<-2&&j>=0;
+      const X=px(l.ox+i*l.pitch),Y=py(l.oy+j*l.pitch/2);
+      const w=u*l.pitch/l.width-1,h=v*l.pitch/(2*l.bottom)-1;
+      const sea=i+j>l.river,park=Gardens.contains(i,j,l);
       poly(sea?'#664966':park?'#226455':'#4a5583',X-w,Y,X,Y-h,X+w,Y,X,Y+h);
       const d=round(1+random()*4);
-      if(i>=0&&j<0){
+      if(i>=1&&j<0){
         const height=round(d*2+random()*9);
         rect(X-3,Y-height,6,height,'#222c53');rect(X-2,Y-height,4,2,'#82b9d7');
         for(let m=4;m<height;m+=3)rect(X-1,Y-m,2,1,m%2?gold:'#98bae6');
@@ -83,7 +85,7 @@ const Atlas=(()=>{
       const p=points[n],id='district-'+i,on=hover===id;
       const bw=measure(name,1,.5)+15;
       const x=round(Math.max(a+2,Math.min(a+u-bw-2,px(p.px)-bw/2-(i===1?24:0))));
-      const y=round(py(p.py)-10),xc=px(p.px);
+      const y=round(py(p.py)-10+(i===3?6:i===0?-3:0)),xc=px(p.px);
       box(x,y+2,bw,19,3,ink);box(x,y,bw,19,3,on?paper:c);
       box(x+1,y+1,bw-2,17,2,on?'#45527d':'#151b39');
       label(name,x+bw/2,y+6,on?paper:c,1,'center',.5);

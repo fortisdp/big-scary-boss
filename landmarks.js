@@ -404,9 +404,36 @@ const Landmarks=(()=>{
     rect(-10,-2,2,8,'#dee8fc');rect(7,0,2,7,'#a7b6d6');
     oval(0,2,3,3,edge);rect(-1,4,3,4,edge);
   }
+  // Illuminated lesson platforms share the same turquoise trim and beacons.
+  function classroom(t,active,locked){
+    const rim=locked?'#7985ab':active?'#ffe895':'#63ffdd';
+    const glow=locked?'#47516b':'#27bfb9';
+    if(!locked)halo(0,4,87,'#2eead8',active?.76:.56,.50);
+    slab(0,6,61,6,['#163049','#24375b','#172644']);
+    ribbon(0,4,61,glow,2);
+    diamond(0,0,61,rim);diamond(0,0,58,'#18324a');
+    diamond(0,0,53,glow);diamond(0,0,50,'#35516a');
+    for(let i=0;i<4;i++){
+      const w=9+i*2;
+      rect(-w,25+i*3-1,w*2+1,3,'#20304c');
+      rect(-w,25+i*3,w*2+1,1,i%2?rim:'#7894b4');
+    }
+    for(const side of [-1,1]){
+      const x=side*56;
+      box(x-4,-15,9,18,2,edge);
+      rect(x-2,-14,5,13,glow);rect(x-1,-13,3,9,rim);
+      if(!locked){
+        halo(x,-11,21,'#4fffe4',.64);
+        const u=(t%2400)/2400;
+        const dx=side*round(54-u*36);
+        light(dx,round(4+(61-Math.abs(dx))/2),rim,11);
+      }
+    }
+  }
   function paint(n,x,y,state,active,time){
     const b=spriteFor(n),color=palettes[n][3];
     const locked=state==='locked';
+    if(n>=8)at(x,y,()=>classroom(time,active,locked));
     if(!n){
       const pulse=.72+.09*Math.sin(time/1050);
       halo(x,y-24,94,'#ffb549',pulse);

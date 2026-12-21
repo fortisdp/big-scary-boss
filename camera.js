@@ -45,14 +45,17 @@ const CityCamera=(()=>{
   }
   function framed(l,v,n,point){
     // Leave space for roof badges, the header and the bottom card at high zoom.
-    const zoom=Math.min(v.zoom,l.scale*(l.dock-92)/(point.height+30));
+    // A classroom has a second click target above its roof. Keep the sign
+    // below the profile and the entrance clear of the zoom controls.
+    const lab=n>=8&&n<=10;
+    const zoom=Math.min(v.zoom,lab?l.scale*(l.dock-108)/(point.height+20):l.scale*(l.dock-92)/(point.height+30));
     const s=l.scale/zoom;
     return project(l,zoom,point.px-l.viewWidth/(2*zoom),
-      point.py-(point.height-19)/2-(l.dock+23)*s/2+(n===7&&zoom===1?49:0));
+      point.py-(point.height-19)/2-(l.dock+(lab?40:23))*s/2+(n===7&&zoom===1?49:0));
   }
   function reveal(n,always=false){
     const b=blocks(W,H,world,view)[n];
-    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<52){
+    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(n>=8&&n<=10?74:52)){
       view=framed(world,view,n,b);
       hover='';dirty=true;
     }

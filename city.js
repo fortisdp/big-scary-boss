@@ -4,9 +4,9 @@ let tapped=-1;
 const cityBosses=['Мастер Ли','Усач','Кот','Мадам Воронка','Аналитик','Брокер Бык','Граф Деньгулов','Робот'];
 // All platforms share the same streets. Only the camera changes with the screen.
 const citySites=[
-  [-5,3,0,3],[-3,5,0,5],[-8,-2,0,7],[-3,-3,0,3],
-  [5,-1,0,4],[1,-5,0,1],[7,-5,0,6],[4,-6,0,-4],
-  [-7,9,0,3],[-2,-8,0,2]
+  [-3,1,0,3],[-1,3,0,5],[-6,2,0,7],[-2,-4,0,3],
+  [2,0,0,-4],[1,-7,0,1],[5,-3,0,6],[3,-5,0,-4],
+  [-4,4,0,3],[-5,-5,0,2]
 ];
 // The streets across the river are offset by the width of the quay.
 function quayLot(l,row,col){
@@ -22,18 +22,21 @@ function cityLayout(w,h){
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
   const scale=Math.max(1.52,Math.min(2.18,480/dock,1160/w));
   const viewWidth=round(w*scale),viewHeight=round(h*scale),viewBottom=round(dock*scale);
-  const pitch=112,ox=12*pitch,oy=8*pitch,river=5;
-  const width=2*ox,bottom=2*oy;
+  // Keep the 2:1 street grid and the original sprite sizes. The shorter
+  // outskirts leave enough space for the entire viewport at minimum zoom.
+  const pitch=112,ox=7.5*pitch,oy=6*pitch,river=5;
+  const width=2*ox,bottom=11.5*pitch;
+  const tea=citySites[0],lake=[-5,6];
   const bridgeX=ox+pitch*3,bridgeY=oy+pitch;
-  const padX=round(ox-4.24*pitch-viewWidth/2),padY=round(oy+1.83*pitch-viewBottom/2);
-  return {width,height:bottom+332,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY,
+  const padX=Math.max(0,round(ox-2.55*pitch-viewWidth/2)),padY=round(oy+.90*pitch-viewBottom/2);
+  return {width,height:bottom+332,bottom,dock,tall,plan,ox,oy,pitch,river,scale,bridgeX,bridgeY,tea,lake,
     viewWidth,viewHeight,viewBottom,padX,padY};
 }
 function blocks(w,h,l=cityLayout(w,h),view={}){
   const {ox,oy,pitch,dock}=l;
   const {scale=l.scale,left:x0=l.padX,top:y0=l.padY}=view;
   const sites=citySites.map(([i,j,sx,sy])=>({i,j,px:ox+i*pitch+sx,py:oy+j*pitch/2+sy}));
-  sites.push(quayLot(l,1,4),quayLot(l,0,1));
+  sites.push(quayLot(l,1,1),quayLot(l,0,3));
   return sites.map((site,n)=>{
     const {px,py}=site;
     const x=round((px-x0)/scale),y=round((py-y0)/scale);
@@ -79,7 +82,7 @@ function visit(n){
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,quayLot};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -122,7 +125,57 @@ function mapHeader(){
   action('home','В меню',W-93,6,53);
   soundControl(W-33,6,audio.muted);
 }
-function mapMarker(n,b,state,s){
+// The roof label stays on the UI pixel grid while the building zooms below it.
+function practiceBadge(n,b,s,w,dock){
+  const text=['Метрики','Расчёт','Графики'][n-8];
+  if(!text||b.x<8||b.x>w-8)return null;
+  const width=76,h=s>2.68?17:18,roof=round(b.y-b.height/s);
+  const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2)));
+  const shortcut=practiceShortcut(w);
+  let ceiling=2;
+  if(x<182)ceiling=49;
+  if(x+width>w-96)ceiling=Math.max(ceiling,35);
+  if(x<shortcut.x+shortcut.w&&x+width>shortcut.x)ceiling=Math.max(ceiling,shortcut.y+28);
+  // At the widest view the metrics sign sits just below the tea garden.
+  const y=roof-h-(s>2.68?3:5);
+  if(y<ceiling||y+h>dock-3)return null;
+  return {text,x,y,w:width,h};
+}
+function trainingCap(x,y,c){
+  at(x,y,()=>{
+    // Mortarboard, tassel and folded satin band.
+    poly(c,-5,0,0,2,5,0,5,3,0,5,-5,3);
+    poly(c,-9,-2,0,-6,9,-2,0,1);
+    rect(6,-2,1,6,gold);rect(6,3,2,2,gold);
+    rect(-1,-3,3,1,paper);
+  });
+}
+function drawPracticeBadge(b,badge,active,locked){
+  const {x,y,w,h,text}=badge;
+  const c=active?gold:locked?'#acb9da':'#68ffe2';
+  const fill=locked?'#303652':'#113847',center=Math.max(x+10,Math.min(x+w-10,b.x));
+  box(x-1,y,w+2,h+2,4,ink);
+  poly(ink,center-7,y+h-1,center+7,y+h-1,center,y+h+6);
+  box(x,y,w,h,4,c);
+  box(x+1,y+1,w-2,h-2,3,fill);
+  poly(c,center-4,y+h-1,center+4,y+h-1,center,y+h+3);
+  trainingCap(x+13,y+9,c);
+  label(text,x+48,y+6,active?gold:locked?'#d3d9ea':'#f3fff3',1,'center',.5);
+}
+// Extend the same button to the label, without stealing clicks on adjacent lots.
+function bindPracticeBadge(button,b,badge){
+  let tab=button.firstElementChild;
+  if(!badge){if(tab)tab.hidden=true;return;}
+  if(!tab){
+    tab=document.createElement('span');tab.className='city-target';
+    button.append(tab);
+  }
+  const {x,y,w,h}=badge,dx=100/(b.right-b.left),dy=100/(b.bottom-b.top);
+  const css='position:absolute;left:'+(x-b.left)*dx+'%;top:'+(y-b.top)*dy+'%;width:'+w*dx+'%;height:'+(h+3)*dy+'%';
+  if(tab.dataset.pos!==css){tab.style.cssText=css;tab.dataset.pos=css;}
+  tab.hidden=false;
+}
+function mapMarker(n,b,state,s,badge){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
@@ -132,6 +185,7 @@ function mapMarker(n,b,state,s){
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
+  if(badge){drawPracticeBadge(b,badge,on,locked);return;}
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
@@ -212,9 +266,11 @@ function cityUI(){
   for(const [n,b] of blocks(W,H,layout,view).entries()){
     if(b.left>=b.right||b.top>=b.bottom)continue;
     const info=mapInfo(save,n);
-    mapMarker(n,b,info.state,view.scale);
-    const accessible=info.state==='ferry'?[info.title,info.description]:info.practice!=null?[info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
+    const badge=info.practice!=null?practiceBadge(n,b,view.scale,W,layout.dock):null;
+    mapMarker(n,b,info.state,view.scale,badge);
+    const accessible=info.state==='ferry'?[info.title,info.description]:info.practice!=null?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
+    if(info.practice!=null)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
   ctx.restore();
   CitySecrets.controls(layout,view);

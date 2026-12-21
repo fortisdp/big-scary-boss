@@ -100,24 +100,16 @@ test('Lesson, glossary, quiz, classroom and ferry controls fit phone, square and
   }
 });
 
-test('Keystrokes have six distinct damped timbres and a quieter return',()=>{
-  const OfficeAudio=vm.runInNewContext(js('pixels')+'\n'+js('sound')+'\nOfficeAudio');
-  const engine=new OfficeAudio();
-  for(const sampleRate of [24000,44100,48000]){
-    engine.ctx={sampleRate,createBuffer(channels,n){
-      const data=new Float32Array(n);
-      return {getChannelData:()=>data};
-    }};
-    const variants=new Set();
-    for(let k=0;k<6;k++){
-      const values=engine.keystroke(k).getChannelData(0);
-      const peak=(from,to)=>values.slice(sampleRate*from,sampleRate*to).reduce((m,v)=>Math.max(m,Math.abs(v)),0);
-      const click=peak(0,.035),release=peak(.035,.08);
-      assert.ok(values.every(Number.isFinite));
-      assert.ok(click<1&&click>release&&release>.005);
-      assert.ok(peak(.09,.116)<.001);
-      variants.add(click);
-    }
-    assert.equal(variants.size,6);
-  }
+test('Typing uses the original key, enter and loading fallback samples',()=>{
+  const engine=vm.runInNewContext(js('sound')+'\nnew OfficeAudio()');
+  const samples=[],tones=[];
+  engine.clip=(...opts)=>{samples.push(opts);return true;};
+  engine.tone=(...opts)=>tones.push(opts);
+  engine.key();engine.key(true);
+  assert.deepEqual(samples.map(([id,gain])=>[id,gain]),[['key',.64],['enter',.64]]);
+  assert.ok(samples.every(([,,rate])=>rate>=.86&&rate<=1));
+  assert.deepEqual(tones,[[330,132,.073,.155,0,'triangle'],[230,132,.073,.155,0,'triangle']]);
+  engine.clip=(...opts)=>{samples.push(opts);return false;};
+  engine.key();
+  assert.deepEqual(samples.at(-1),['tick',.38]);
 });

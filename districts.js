@@ -3,7 +3,7 @@
 // Small civic landmarks occupy ordinary blocks. Only workplaces and secrets
 // have hit areas. Keep the low roofs clear of the numbered office markers.
 const Districts=(()=>{
-  const sites={museum:[-4,-8],plaza:[0,0],garden:[-6,-2],market:[-1,5],glass:[-8,2],court:[-2,2]};
+  const sites={museum:[-4,-8],plaza:[1,1],garden:[-6,-2],market:[-1,5],glass:[-6,0],court:[-2,4]};
   function site(i,j){
     for(const [name,[a,b]] of Object.entries(sites))if(a===i&&b===j)return name;
     if(i>0&&j<0)return null;

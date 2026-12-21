@@ -4,7 +4,7 @@
 const CitySecrets=(()=>{
   const taps=new Map();
   // Each attraction shares one plot definition with its drawing and its hit area.
-  const sites=[[-8,6],[-5,-5],[-1,1],[1,3],[-5,7],[0,-2],[-3,1],[-9,5],[8,-10]];
+  const sites=[[-6,-4],[-6,-8],[0,0],[1,3],[-3,7],[0,-2],[-1,-1],[-6,8],[5,-7]];
   const attractions=[
     ['light','Прожектор',55,42,38],['cinema','Кинотеатр',35,58,36],
     ['pool','Фонтан',9,50,42],['coffee','Кафе 24/7',24,60,55],

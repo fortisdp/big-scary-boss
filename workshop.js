@@ -23,10 +23,9 @@ const Workshop=(()=>{
   }
   function shortcut(){
     const {x,y,w}=practiceShortcut(W);
-    const id='lab-list',c=hover===id?gold:mint;
+    const id='lab-list',c=hover===id?gold:'#68ffe2';
     cityPanel(x,y,w,25,c);
-    box(x+5,y+5,14,15,2,'#141a36');
-    for(let i=0;i<3;i++)rect(x+7+i*4,y+14-i*3,3,4+i*3,[mint,gold,'#6defff'][i]);
+    trainingCap(x+14,y+12,c);
     label('Практика',x+round((w+21)/2),y+9,c,1,'center',.5);
     target(id,'Практика с мастером Ли. Три здания',x,y,w,25);
   }
@@ -39,11 +38,15 @@ const Workshop=(()=>{
     label(info.title,tx,y+8,c,1.5,'left',.5);
     const sub=info.grade+' · Мастер Ли';
     label(measure(sub,1,.5)<end-tx?sub:info.grade,tx,y+24,paper,1,'left',.5);
+    if(l.tall||w>=406){
+      trainingCap(x+w-49,y+10,locked?ice:'#68ffe2');
+      label('Тренажёр',x+w-49,y+18,locked?ice:'#68ffe2',1,'center',.5);
+    }
     const help=locked?info.description:save.practice[k].runs?'Рекорд '+save.practice[k].best+'/5 · '+save.practice[k].score+' очков':info.description;
     const lines=wrap(help,end-tx,1);
     lines.forEach((s,i)=>label(s,tx,y+36+i*11,locked?'#ffb79e':ice,1,'left',.5));
     action(locked?'lab-list':'lab-go-'+k,locked?'Условия':'Начать',
-      l.tall?x+9:x+w-83,l.tall?y+h-33:y+18,l.tall?w-18:75,!locked);
+      l.tall?x+9:x+w-83,l.tall?y+h-33:y+(w>=406?30:18),l.tall?w-18:75,!locked);
   }
   function list(){
     const w=Math.min(380,W-14),h=Math.min(320,H-12),x=round((W-w)/2),y=round((H-h)/2);

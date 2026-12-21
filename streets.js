@@ -370,7 +370,7 @@ const CityWorld=(()=>{
         forecourt(points[n].px,points[n].py,p,n,rand);
         streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
       }
-      if(Gardens.contains(i,j)||Townscape.grove(i,j))continue;
+      if(Gardens.contains(i,j,layout)||Townscape.grove(i,j))continue;
       const spot=attractions.find(q=>q.i===i&&q.j===j);
       if(spot){
         const a=spot.x,b=spot.base;
@@ -470,7 +470,8 @@ const CityWorld=(()=>{
       const state=districtStatus(save,n);
       Landmarks.paint(n,x,y,state,selection===n,t);
     }
-    if(visible(layout.ox-277,layout.oy-280,190))Townscape.tram(layout,t);
+    if(visible(layout.ox-277,layout.oy-532,190))Townscape.tram(layout,t);
+    Townscape.busker(layout,t);
     Gardens.animate(layout,t);
     Harbour.sailing(points[11],t);
     const vignette=ctx.createRadialGradient(x0+w/2,y0+h*.4,h*.21,x0+w/2,y0+h*.4,Math.hypot(w,h)/2);

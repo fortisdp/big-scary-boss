@@ -4,8 +4,12 @@
 // cross the former block boundaries, so the street grid stops at the gates.
 const Gardens=(()=>{
   const {diamond,tree,halo,light,edge,cream,person,streetLamp}=CityPaint;
-  function contains(i,j){
-    return Math.abs(i+5)+Math.abs(j-3)<=2||Math.abs(i+9)+Math.abs(j-8)===1;
+  function contains(i,j,{tea,lake}){
+    const distance=([x,y])=>Math.abs(i-x)+Math.abs(j-y);
+    return distance(tea)<=2||distance(lake)===1;
+  }
+  function site(l,[i,j],draw){
+    at(l.ox+i*l.pitch,l.oy+j*l.pitch/2,draw);
   }
   function footpath(points,w){
     for(const [radius,c] of [[w+2,'#172e45'],[w+1,'#a78877'],[w,'#796573']]){
@@ -107,6 +111,21 @@ const Gardens=(()=>{
       if(Math.abs(Math.abs(x)-150)>25&&i!==10)tree(x,y,7+round(r()*6),i%5===1);
     }
     for(const [u,v] of [[-195,35],[-88,57],[22,96],[48,-40],[87,22],[-94,-56],[-37,-89],[211,5],[172,47],[-30,34]])lamp(u,v);
+    // Small gravel beds and stepping stones break up the two open lawns.
+    for(const [u,v] of [[27,-94],[9,65]]){
+      oval(u,v,28,11,'#193f4f');oval(u,v-1,26,10,'#658078');
+      oval(u,v-2,22,8,'#b0967d');oval(u,v-2,18,6,'#887675');
+      oval(u,v-2,15,5,'#c8a880');oval(u,v-3,10,3,'#867475');
+      for(const a of [-8,0,7]){
+        const h=round(8-Math.abs(a)*.5);
+        oval(u+a,v-h,h-1,h,'#35415a');oval(u+a-1,v-h-3,h-2,h-3,'#68888d');
+      }
+      tree(u+17,v-5,8,true);tree(u-19,v+1,6);
+    }
+    for(let j=0;j<8;j++){
+      const a=round(-6+j*7),b=round(-69+j*3.5);
+      oval(a,b,3,2,'#142e41');oval(a,b-1,3,1,'#a98d7e');
+    }
     gate(127,62);
     person(75,35,0,'#ffbc7f');person(71,38,0,'#80bbec');person(-185,-35,0,'#ff8b81');
   }
@@ -126,11 +145,11 @@ const Gardens=(()=>{
     });
   }
   function draw(l){
-    at(l.ox-5*l.pitch,l.oy+1.5*l.pitch,park);
-    at(l.ox-9*l.pitch,l.oy+4*l.pitch,lake);
+    site(l,l.tea,park);
+    site(l,l.lake,lake);
   }
   function animate(l,t){
-    at(l.ox-5*l.pitch,l.oy+1.5*l.pitch,()=>{
+    site(l,l.tea,()=>{
       for(let j=0;j<12;j++){
         const angle=j*1.73+t/2300,x=round(-144+77*Math.sin(angle)),y=round(-14+Math.cos(angle*.54)*27);
         if(Math.sin(angle*4)>.3)light(x,y,'#fdda83',7);
@@ -141,7 +160,7 @@ const Gardens=(()=>{
         rect(x,round(u*64-61+k%3*57),3,2,k%2?'#ffa8a4':'#e47297');
       }
     });
-    at(l.ox-9*l.pitch,l.oy+4*l.pitch,()=>{
+    site(l,l.lake,()=>{
       for(let i=0;i<23;i++){
         const v=round(3+Math.sin(i*24+t/357)*2);
         rect(i*11-116+v,i*29%23-12,v,1,'#86e3eeab');

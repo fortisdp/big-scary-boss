@@ -204,7 +204,7 @@ function typingPanel(W,y,game,miss,bonus,age,aside,kind) {
   const timeColor=urgent?red:game.seconds<8?gold:'#59e3e2';
   const scoreColor=done&&game.clean?mint:gold;
   at((W-w)/2+(miss?Math.sin(age*.09)*2:0),y,()=>{
-    panel(0,0,w,70,true);
+    Learn.frame(0,0,w,70,done?mint:gold);
     if(miss||done){
       const color=miss?red:scoreColor;
       rect(8,2,w-16,2,color);rect(8,66,w-16,2,color);
@@ -251,19 +251,14 @@ function keypad(W,H,answerY,game,pressed,miss) {
   const step=Math.floor((W-10)/rows[0].length);
   const dy=Math.min(42,Math.floor((H-answerY-75)/rows.length));
   const y=round((answerY+72+H-rows.length*dy)/2);
-  box(3,y-5,W-6,dy*rows.length+10,6,'#17182d');
+  box(3,y-3,W-6,dy*rows.length+6,6,Learn.base);
   rows.forEach((row,j)=>{
     const dx=step;
     const x=round((W-dx*row.length)/2);
     for(let i=0;i<row.length;i++){
       const ch=row[i],caption=ch.toUpperCase();
       const down=pressed===ch;
-      at(x+dx*i,y+dy*j,()=>{
-        box(1,1,dx-2,dy-2,3,down?ink:'#353454');
-        box(1,down?4:1,dx-2,dy-5,3,down?(miss?red:mint):'#525c82');
-        label(caption,round(dx/2),round(dy/2)-8+(down?3:0),down?ink:paper,1.5,'center',.5);
-      });
-      target('key-'+ch,caption,x+dx*i,y+dy*j,dx,dy);
+      Learn.keyCap('key-'+ch,caption,x+dx*i+1,y+dy*j,dx-2,dy-2,down,miss);
     }
   });
 }
@@ -297,17 +292,18 @@ function pauseCard(W,H,game) {
 function resultCard(W,y,game) {
   const w=Math.min(W-18,404),x=round((W-w)/2),mid=round(W/2);
   const hired=game.phase==='hired';
-  panel(x,y,w,76,true);
+  Learn.frame(x,y,w,76,hired?mint:Learn.coral);
   if(hired){
     label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
-    label('Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id],mid,y+26,ice,1,'center',.5);
-    action('menu','На карту',mid-80,y+43,160,true);
+    const summary=game.promoted?'Повышение · '+Career.role(save)+' · Серия '+game.bestChain:'Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id];
+    Learn.title(summary,mid,y+30,w-14,game.promoted?gold:ice,1);
+    Learn.button('menu','На карту',mid-80,y+43,160,25,true);
   }else{
     label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
     centerText(game.solution,mid,y+15,w-25,26);
     const third=Math.floor((w-26)/3);
-    action('menu','Карта',x+8,y+43,third-7);
-    action('review','К наставнику',x+third+5,y+43,third+10,true);
-    action('again','Ещё раз',x+third*2+19,y+43,third-2);
+    Learn.button('menu','Карта',x+8,y+43,third-7);
+    Learn.button('review','К наставнику',x+third+5,y+43,third+10,25,true);
+    Learn.button('again','Ещё раз',x+third*2+19,y+43,third-2);
   }
 }

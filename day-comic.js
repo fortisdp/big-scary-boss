@@ -105,10 +105,10 @@ const DayComic=(()=>{
     if(next.step===day.step){
       day=next;hitTime=clock;wrong=feedback='';hover='';
       audio.key(day.typed===DayStory.code.length);
-      if(day.typed===DayStory.code.length){audio.play('bonus',0);audio.mentor(4,true);}
+      if(day.typed===DayStory.code.length){StudyFX.earn();audio.mentor(4,true);}
       savePoint();announce();return;
     }
-    if(next.step==='sign')audio.play('bonus',0);
+    if(next.step==='sign'||next.step==='orders')StudyFX.earn();
     enter(next);
   }
   function keypress(key){
@@ -456,6 +456,7 @@ const DayComic=(()=>{
     const l=layout(),{x,y,w,h}=l,step=day.step;
     const [stamp,where,who,text,button]=page();
     header(l,stamp,where);
+    StudyFX.draw(l.panel.x+l.panel.w/2,l.panel.y+l.panel.h/2,Math.min(l.panel.h,l.panel.w)/178);
     const top=talk(l,who,feedback||text);
     const ids=DayStory.options(day),bottom=y+h;
     if(step==='interview'||step==='return'){
@@ -465,7 +466,7 @@ const DayComic=(()=>{
     }
     const buttonH=!l.wide&&H>=480?35:25;
     function control(move,caption,left,width,primary=false,atY=bottom-buttonH){
-      action('day-'+move,caption,left,atY,width,primary,caption,buttonH);
+      Learn.button('day-'+move,caption,left,atY,width,buttonH,primary,caption,primary?1:0);
     }
     if(step==='orders'){
       const gap=Math.min(43,Math.floor((bottom-top)/2));

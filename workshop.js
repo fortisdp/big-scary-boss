@@ -46,28 +46,32 @@ const Workshop=(()=>{
       l.tall?x+9:x+w-83,l.tall?y+h-33:y+18,l.tall?w-18:75,!locked);
   }
   function list(){
-    const w=Math.min(397,W-14),h=Math.min(301,H-10),x=round((W-w)/2),y=round((H-h)/2);
-    rect(0,0,W,H,'#0b0f29bd');cityPanel(x,y,w,h,'#98b7d1');
-    label('ПРАКТИКА',W/2,y+11,gold,2,'center',1);
-    label('Мастер Ли · 5 задач без таймера',W/2,y+33,ice,1,'center',.5);
-    const step=Math.floor((h-87)/3);
+    const w=Math.min(380,W-14),h=Math.min(320,H-12),x=round((W-w)/2),y=round((H-h)/2);
+    const {frame,note,title,button,bar}=Learn;
+    rect(0,0,W,H,'#0b0f29bd');frame(x,y,w,h,Learn.jade);
+    note(x+10,y+9,w-20,45);
+    Learn.hills(x+w-118,y+10,104,40,reduced.matches?0:clock);
+    title('Практика',x+21,y+23,w-130,ink,2,'left');
+    title('5 задач без таймера',x+21,y+40,w-126,Learn.berry,1,'left');
+    const bh=h>=300?34:26,step=(h-72-bh)/3;
     rooms.forEach((room,k)=>{
-      const info=Practice.info(save,k),lock=info.state==='locked',c=lock?ice:room.color;
-      const id='lab-go-'+k,v=y+50+step*k,a=x+57;
-      box(x+10,v,w-20,step-4,4,hover===id?gold:lock?'#484f71':c);
-      box(x+11,v+1,w-22,step-6,3,hover===id?'#454d78':lock?'#222640':'#303958');
-      at(x+34,v+step/2-2,()=>{if(lock)ctx.globalAlpha=.45;WorkshopArt.emblem(k,0,0);});
-      label(room.title,a,v+7,c,1.5,'left',.5);
-      label(room.task,a,v+23,paper,1,'left',.5);
+      const info=Practice.info(save,k),lock=info.state==='locked',c=lock?Learn.text:room.color;
+      const id='lab-go-'+k,v=y+59+step*k,a=x+58,hot=id===hover;
+      Learn.row(id,x+10,v,w-20,step-4,c);
+      at(x+34,v+step/2-3,()=>{if(lock)ctx.globalAlpha=.55;WorkshopArt.emblem(k,0,0);});
+      title(room.title,a,v+12,w-97,c,1.5,'left');
+      title(room.task,a,v+27,w-92,paper,1,'left');
       const r=save.practice[k];
       const text=lock?info.description:r.runs?'Рекорд '+r.best+'/5 · '+r.score+' очков':'Начать тренировку';
-      const rows=wrap(text,w-74,1,.25);
-      rows.forEach((row,i)=>label(row,a,v+step-11-(rows.length-i)*11,lock?'#ffb490':c,1,'left',.25));
-      if(!lock)poly(c,x+w-29,v+13,x+w-22,v+19,x+w-29,v+25);
-      else at(x+w-28,v+15,()=>{ctx.scale(.52,.52);Landmarks.lock();});
+      if(!lock&&r.runs){
+        bar(a,v+step-17,48,r.best,5,c);
+        title(text,a+56,v+step-15,w-137,c,1,'left');
+      }else title(text,a,v+step-15,w-77,lock?Learn.coral:c,1,'left');
+      if(!lock)Learn.arrow(x+w-26,v+17,hot?gold:c);
+      else at(x+w-28,v+15,()=>{ctx.scale(.5,.5);Landmarks.lock();});
       target(id,[room.title,room.task,info.status,text,lock?'Показать на карте':'Начать'].join('. '),x+10,v,w-20,step-4);
     });
-    action('lab-map','Карта',x+11,y+h-34,w-22);
+    button('lab-map','Карта',x+11,y+h-bh-8,w-22,bh);
   }
   function enter(k){
     session=new Practice.Session(k,save.practice[k].runs);
@@ -92,7 +96,7 @@ const Workshop=(()=>{
     }
     audio.mentor(s.good?3:2,s.good);
     if(s.good){
-      for(const [i,n] of [523,659,784].entries())audio.tone(n,n,.17,.092,.082*i,'triangle');
+      StudyFX.earn();
     }else audio.tone(360,262,.25,.1,0,'triangle');
   }
   function chooseItem(id){
@@ -113,12 +117,14 @@ const Workshop=(()=>{
     else if(id==='lab-help'&&!s.checked){
       hint=s.help=true;changed=clock;audio.mentor(4);
     }else if(id.startsWith('lab-key-')){
-      s.digit(id.slice(8));invalid=false;audio.key();
+      const key=id.slice(8);
+      s.digit(key);invalid=false;audio.key();
+      pressedKey=key==='.'?',':key;keyUntil=clock+125;
     }else if(id==='lab-check')mark();
     else if(id.startsWith('lab-pick-'))mark((s.task.items||Practice.days)[Number(id.slice(9))]);
     else if(id==='lab-next'&&s.checked&&!s.finished){
       s.advance();changed=clock;invalid=false;
-      if(s.finished&&s.right>=3)audio.flourish();else audio.mentor(3);
+      if(s.finished&&s.right>=3)StudyFX.earn(true);else audio.mentor(3);
     }
     announce();
   }
@@ -158,133 +164,191 @@ const Workshop=(()=>{
     return s.right===5?'Отличная работа! Все пять ответов верны.':s.right>=3?'Хорошая работа! Попробуй другую тренировку.':'Ещё один подход? Теперь ты знаешь, на что смотреть.';
   }
   function results(x,y,w,h){
-    const s=session,c=x+w/2;
-    label('ТРЕНИРОВКА ЗАВЕРШЕНА',c,y+14,ice,1.5,'center',.5);
-    label(s.right+' / 5',c,y+round(h*.24),rooms[s.kind].color,3,'center',1);
-    label(s.score+' очков',c,y+round(h*.24)+31,gold,1.5,'center',.5);
-    centerText(resultText(),c,y+round(h*.24)+47,w-34,h-round(h*.24)-122,paper);
+    const s=session,c=x+w/2,pass=s.right>=3,large=h>286,bh=large?34:26;
+    const bottom=y+h-10-bh,next=bottom-bh-5;
+    const {title,button,note,jade}=Learn;
+    const heading=unlocked?'Новое здание!':s.right===5?'Без ошибок!':pass?'Отличная работа!':'Итоги тренировки';
+    const pageH=round((next-y)*.55);
+    note(x+10,y+10,w-20,pageH,pass?jade:gold);
+    title(heading,c,y+26,w-64,ink,2);
+    const cy=y+round(pageH*.63)+8;
+    if(pass){
+      Learn.star(c-71,cy-2);Learn.star(c+71,cy-2);
+    }
+    title(s.right+' / 5',c,cy,w-50,Learn.berry,3);
+    if(pass)StudyFX.sweep(x+10,y+10,w-20,pageH);
+    coin(c-41,y+pageH+23);
+    title(s.score+' очков',c+8,y+pageH+23,150,gold);
+    centerText(resultText(),c,y+pageH+33,w-29,next-y-pageH-35,paper);
     const more=s.kind<2&&Practice.status(save,s.kind+1)!=='locked';
-    action(more?'lab-go-'+(s.kind+1):'lab-list',more?'Дальше · '+rooms[s.kind+1].title:'Все тренировки',x+10,y+h-65,w-20,true);
+    button(more?'lab-go-'+(s.kind+1):'lab-list',more?'Дальше · '+rooms[s.kind+1].title:'Все тренировки',x+10,next,w-20,bh,true,undefined,1);
     const half=round((w-26)/2);
-    action('lab-go-'+s.kind,'Ещё раз',x+10,y+h-34,half);
-    action(more?'lab-list':'lab-exit',more?'Практика':'Карта',x+16+half,y+h-34,half);
+    button('lab-go-'+s.kind,'Ещё раз',x+10,bottom,half,bh);
+    button(more?'lab-list':'lab-exit',more?'Практика':'Карта',x+16+half,bottom,half,bh);
   }
   function header(x,y,w,k){
     const s=session,c=rooms[k].color;
-    label((s.index+1)+' / 5',x+11,y+14,c,1,'left',.5);
-    for(let i=0;i<5;i++)box(x+49+i*10,y+14,8,7,1,i<s.index||s.checked&&i===s.index?s.tasks[i].correct?mint:'#ff8970':i===s.index?c:'#50577c');
-    label(s.score+' очков',x+108,y+14,gold,1,'left',.5);
-    if(!s.checked&&!hint)action('lab-help',s.help?'Подсказка':'Помощь',x+w-89,y+6,81);
-    else label('МАСТЕР ЛИ',x+w-12,y+14,ice,1,'right',.5);
-    rect(x+11,y+35,w-22,1,'#495274');
+    label((s.index+1)+' / 5',x+11,y+15,paper,1,'left',.5);
+    for(let i=0;i<5;i++){
+      const a=x+53+i*12;
+      if(i<s.index||s.checked&&i===s.index){
+        if(s.tasks[i].correct)Learn.tick(a,y+18);
+        else{line(a-3,y+15,a+2,y+20,Learn.coral,2);line(a-3,y+20,a+2,y+15,Learn.coral,2);}
+      }else{
+        box(a-4,y+14,9,9,2,i===s.index?c:'#554c71');
+        if(i===s.index)rect(a-1,y+17,3,3,ink);
+      }
+    }
+    coin(x+123,y+19);
+    Learn.title(s.score+' очков',x+134,y+19,w-231,gold,1,'left');
+    if(!s.checked&&!hint)Learn.button('lab-help','Подсказка',x+w-90,y+7,81,25);
+    else Learn.title('Мастер Ли',x+w-12,y+18,81,Learn.text,1,'right');
   }
-  function option(id,value,x,y,w,h,c,aria){
-    const on=id===hover;
-    box(x,y+2,w,h,3,ink);box(x,y,w,h,3,on?gold:'#63769e');
-    box(x+1,y+1,w-2,h-3,2,on?'#4c5883':'#303a61');
-    centerText(value,x+w/2,y,w-8,h,on?gold:c,h>=32?2:1.5);
-    target(id,aria||value,x,y,w,h);
+  function option(id,value,x,y,w,h,c,index){
+    Learn.row(id,x,y,w,h,c);
+    const cy=y+round(h/2)-1,on=hover===id;
+    if(w>=143){
+      const r=Math.min(10,Math.floor((h-5)/2));
+      box(x+16-r,cy-r,2*r,2*r,3,on?gold:Learn.edge);
+      Learn.title(String(index+1),x+16,cy,15,on?ink:c,1);
+      Learn.arrow(x+w-15,cy,on?gold:c);
+    }
+    const max=h>=36?2:1.5;
+    Learn.title(value,x+w/2,cy,w-(w>=143?60:8),on?gold:paper,max);
+    target(id,value,x,y,w,h);
   }
   function pad(x,y,w,h){
     const s=session,q=s.task;
-    const field=w-105;
-    box(x,y,field,26,3,ink);
-    label(invalid?'Число?':s.input||'Ответ',x+9,y+7,invalid?'#ff937d':s.input?paper:ice,1.5,'left',.5);
-    label(q.unit,x+field-10,y+7,gold,1.5,'right',.5);
-    action('lab-check','Проверить',x+field+6,y+1,99,true);
-    const dy=(h-29)/4;
+    const field=w-110,bh=h>=152?34:27;
+    box(x,y,field,bh-1,4,invalid?Learn.coral:'#708080');
+    box(x+1,y+1,field-2,bh-3,3,'#172737');
+    const size=(field>=155&&bh>30)?2:1.5;
+    const str=invalid?'Число?':s.input||'Ответ';
+    Learn.title(str,x+10,y+bh/2-1,field-58,invalid?Learn.coral:s.input?Learn.jade:Learn.text,size,'left');
+    Learn.title(q.unit,x+field-9,y+bh/2-1,43,gold,1.5,'right');
+    Learn.button('lab-check','Проверить',x+field+6,y,104,bh,true);
+    const dy=(h-bh-5)/4;
     buttonKeys.forEach((key,i)=>{
-      const erase=key==='Backspace',step=(w+5)/(i<9?3:4);
-      option('lab-key-'+key,erase?'<':key,x+(i<9?i%3:i-9)*step,y+32+Math.min(3,Math.floor(i/3))*dy,step-5,dy-4,erase?gold:paper,erase?'Стереть цифру':key==='-'?'Сменить знак':key);
+      const row=Math.min(3,Math.floor(i/3)),step=(w+4)/(i<9?3:4);
+      const a=x+round((i<9?i%3:i-9)*step),v=y+bh+5+round(row*dy);
+      Learn.keyCap('lab-key-'+key,key,a,v,Math.floor(step)-4,Math.floor(dy)-2,
+        clock<keyUntil&&pressedKey===key,false,key==='Backspace'||key==='-'||key===',');
     });
   }
   function plot(x,y,w,h,answering){
-    const s=session,q=s.task,step=w/5,bottom=y+h-19,high=Math.max(...q.values);
-    box(x,y,w,h,3,'#151e38');
-    label(q.unit,x+8,y+5,ice,1,'left',.5);
-    for(let j=0;j<=3;j++)rect(x+7,bottom-(h-45)*j/3,w-14,1,'#323d62');
-    const plots=q.values.map((value,i)=>{
-      const day=Practice.days[i],a=x+step*(i+.5),b=bottom-round((h-46)*value/high);
+    const s=session,q=s.task,step=w/5,bottom=y+h-18,high=Math.max(...q.values);
+    const rise=Math.max(13,h-(h>112?56:52));
+    box(x,y,w,h,5,'#141830');
+    Learn.title(q.unit,x+9,y+10,w-16,Learn.text,1,'left');
+    for(let j=0;j<4;j++){
+      const v=bottom-rise*j/3;
+      if(!j)rect(x+7,v,w-14,1,'#766484');
+      else for(let a=x+8;a<x+w-8;a+=6)rect(a,v,3,1,'#373350');
+    }
+    const points=q.values.map((value,i)=>{
+      const day=Practice.days[i],a=x+step*(i+.5),b=bottom-round(rise*value/high);
       const id='lab-pick-'+i,on=answering&&hover===id;
-      const color=s.checked&&q.point&&day===q.answer?mint:s.checked&&q.point&&day===s.picked?'#ff8970':on?gold:'#73dfff';
-      if(on)box(a-step*.5+3,y+15,step-6,h-17,2,'#ffffff17');
-      if(answering)target(id,day+' · '+value,x+step*i,y+13,step,h-13);
-      return {value,a,b,day,color};
+      const picked=s.checked&&q.point&&day===q.answer;
+      const color=picked?Learn.jade:s.checked&&q.point&&day===s.picked?Learn.coral:on?gold:Learn.sky;
+      if(on||picked)box(a-step*.5+4,y+15,step-8,h-17,3,color+'20');
+      if(answering)target(id,day+' · '+value,x+step*i,y+9,step,h-9);
+      return {value,a,b,day,color,on,picked};
     });
-    if(!q.bars)plots.slice(1).forEach(({a,b},i)=>{
-      const prev=plots[i];
-      line(prev.a,prev.b,a,b,s.checked&&q.point&&q.answer===Practice.days[i+1]?mint:'#66b5f1',2);
+    if(!q.bars)points.slice(1).forEach(({a,b,color},i)=>{
+      const prev=points[i];
+      line(prev.a,prev.b,a,b,color,2);
     });
-    for(const {value,a,b,day,color} of plots){
+    for(const {value,a,b,day,color,on,picked} of points){
       if(q.bars){
-        const r=round(step*.26);
-        rect(a-r,b,r*2,bottom-b,color);rect(a-r+2,b+3,r*2-4,bottom-b-3,'#29406b66');
-        rect(a-r+2,b,r*2-4,1,paper);
+        const r=round(step*.25);
+        box(a-r,b,2*r,bottom-b,2,color);
+        if(bottom-b>4){
+          rect(a-r+2,b+3,r*2-4,bottom-b-3,'#19154b44');
+          rect(a+r-4,b+2,3,bottom-b-2,'#19154b44');rect(a-r+3,b,2*r-6,1,paper);
+        }
       }else{
-        oval(a,b,4,4,'#151e38');oval(a,b,3,3,color);rect(a-1,b-1,3,3,paper);
+        oval(a,b,5,5,'#141830');oval(a,b,4,4,color);rect(a-1,b-1,3,3,paper);
       }
-      const top=b-(q.bars?11:14);
-      box(a-10,top-1,21,10,1,'#151e38');
-      label(String(value),a,top,paper,1,'center',.5);
-      label(day,a,bottom+6,color,1,'center',.5);
+      const big=h>112,top=b-(q.bars?9:12)-(big?3:0);
+      box(a-12,top-(big?7:5),25,big?15:11,2,'#141830');
+      Learn.title(String(value),a,top,23,on||picked?color:paper,big?1.5:1);
+      if(answering||picked){
+        box(a-15,bottom+3,31,13,3,on||picked?color:Learn.slate);
+      }
+      Learn.title(day,a,bottom+9,26,on||picked?ink:color,1);
     }
   }
   function response(x,y,w,h){
-    const s=session,q=s.task,c=x+w/2,button=y+h-34;
-    centerText(verdict(),c,y+37,w-12,24,s.good?mint:'#ffab83');
-    const split=s.kind===2?Math.min(119,h-144):Math.round((h-113)*.47);
-    if(s.kind===2)plot(x+11,y+62,w-22,split,false);
+    const s=session,q=s.task,c=x+w/2,bh=h>281?34:26,foot=y+h-bh-9;
+    const tint=s.good?Learn.jade:Learn.coral;
+    const top=y+38;
+    Learn.title(verdict(),c,top+9,w-24,tint,h>267?2:1.5);
+    const room=foot-top-28;
+    const split=s.kind===2?Math.min(135,Math.max(68,round(room*.53))):round(room*.39);
+    const middle=top+21;
+    if(s.kind===2)plot(x+11,middle,w-22,split,false);
     else{
-      box(x+11,y+62,w-22,split,3,'#171e36');
-      centerText(q.text,c,y+62,w-38,split,ice,1);
+      box(x+11,middle,w-22,split,4,Learn.edge);
+      centerText(q.text,c,middle,w-36,split,Learn.text,1);
     }
     const why=s.good?q.why:'Твой ответ — '+s.picked+'. '+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
-    centerText(why,c,y+64+split,w-26,button-y-66-split,paper,1.5,.25);
-    action('lab-next',s.index===4?'Итоги':'Дальше',x+11,button,w-22,true);
+    const start=middle+split+5,height=foot-start-6;
+    Learn.note(x+11,start,w-22,height,tint);
+    centerText(why,c,start+2,w-42,height-8,ink,1.5,.25);
+    if(s.good)StudyFX.sweep(x+11,start,w-22,height);
+    Learn.button('lab-next',s.index===4?'Итоги':'Дальше',x+11,foot,w-22,bh,true,undefined,1);
   }
   function question(x,y,w,h){
     const s=session,q=s.task,room=rooms[s.kind],c=x+w/2;
-    const top=y+39,bottom=y+h-10;
+    const top=y+38,bottom=y+h-10,start=x+11,width=w-22;
+    const {note,button,title}=Learn;
     if(hint){
-      centerText('Подсказка Ли',c,top,w-28,37,gold,2);
-      centerText(q.hint,c,top+37,w-32,h-158,paper);
-      centerText('За верный ответ с подсказкой +60 очков вместо +100.',c,bottom-67,w-30,34,ice,1);
-      action('lab-close','К задаче',x+11,bottom-24,w-22,true);
+      const bh=h>281?34:26;
+      Learn.cup(c-86,top+21,reduced.matches?0:clock);
+      title('Подсказка Ли',c+10,top+20,w-72,gold,2);
+      note(start,top+43,width,bottom-top-bh-86,room.color);
+      centerText(q.hint,c,top+46,width-22,bottom-top-bh-94,ink);
+      centerText('С подсказкой можно получить 60 очков из 100.',c,bottom-bh-41,w-32,36,Learn.text,1);
+      button('lab-close','К задаче',start,bottom-bh,width,bh,true);
       return;
     }
     if(s.checked){response(x,y,w,h);return;}
-    const start=x+11,width=w-22;
+    function ask(height){
+      note(start,top,width,height,room.color);
+      centerText(q.text,c,top+2,width-18,height-7,ink,1.5,.25);
+    }
     if(s.kind===0){
-      const dy=Math.min(48,round(h*.16)),a=bottom-3*dy;
-      centerText(q.text,c,top,w-27,a-top-23,paper);
-      centerText('Выбери показатель',c,a-25,w-24,20,room.color,1);
-      q.items.forEach((v,i)=>option('lab-pick-'+i,v,start,a+i*dy,width,dy-5,paper));
+      const dy=Math.min(54,round(h*.15)),a=bottom-3*dy;
+      ask(a-top-25);
+      title('Выбери показатель',c,a-12,w-32,room.color,1);
+      q.items.forEach((v,i)=>option('lab-pick-'+i,v,start,a+i*dy,width,dy-4,room.color,i));
     }else if(s.kind===1){
-      const area=Math.min(186,round(h*.58));
-      centerText(q.text,c,top,w-24,bottom-area-top-2,paper);
+      const area=Math.min(196,round(h*.555));
+      ask(bottom-area-top-6);
       pad(start,bottom-area,width,area);
     }else{
       const rows=q.point?0:s.index===4?3:1;
-      const dy=rows===3?Math.min(36,round(.099*h)):33;
+      const dy=rows===3?Math.min(42,round(.112*h)):35;
       const base=bottom-dy*rows;
-      const gap=Math.min(round(h*.245),base-top-76);
-      centerText(q.text,c,top,w-23,gap-2,paper);
-      plot(start,top+gap,width,base-top-gap-3,q.point);
+      const gap=Math.min(round(h*.276),base-top-72);
+      ask(gap-5);
+      plot(start,top+gap,width,base-top-gap-4,q.point);
       q.items?.forEach((v,i)=>{
         const step=rows===3?width+5:(width+5)/3;
-        option('lab-pick-'+i,v,start+(rows===3?0:i*step),base+(rows===3?i*dy:0),step-5,dy-4,paper);
+        option('lab-pick-'+i,v,start+(rows===3?0:i*step),base+(rows===3?i*dy:0),step-5,dy-3,room.color,i);
       });
     }
   }
   function draw(){
-    const {x,y,w,h}=layout(),s=session,k=s.kind,c=rooms[k].color;
-    action('lab-map','Карта',6,6,61);soundControl(W-33,6,audio.muted);
+    const {x,y,w,h,cx,cy,scale}=layout(),s=session,k=s.kind,c=rooms[k].color;
+    StudyFX.draw(cx,cy,scale);
+    Learn.button('lab-map','Карта',6,6,61);soundControl(W-33,6,audio.muted);
     const title=rooms[k].title;
     const size=measure(title,1.5,.5)<W-158?1.5:1;
-    const tw=measure(title,size,.5)+24;
-    cityPanel(round((W-tw)/2),6,tw,24,'#5f728c');
-    label(title,W/2,size===1?14:12,c,size,'center',.5);
-    cityPanel(x,y,w,h,c);
+    const tw=measure(title,size,.5)+27;
+    Learn.frame(round((W-tw)/2),6,tw,27,c);
+    Learn.title(title,W/2,18,tw-14,c,size);
+    Learn.frame(x,y,w,h,c);
     if(s.finished)results(x,y,w,h);
     else{header(x,y,w,k);question(x,y,w,h);}
   }

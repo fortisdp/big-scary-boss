@@ -78,9 +78,51 @@ class OfficeAudio {
     amp.connect(this.effects);source.start(a.currentTime+delay);
     return true;
   }
-  key(last=false) {
-    if(!this.clip(last?'enter':'key',.64,.86+.14*Math.random()))this.clip('tick',.38);
-    this.tone(last?230:330,132,.073,.155,0,'triangle');
+  // Two short impacts: a damped downstroke and a much softer key return.
+  // Prepare each timbre once. Rapid typing only starts one buffer per stroke.
+  keystroke(variant){
+    const a=this.ctx,rate=a.sampleRate,deep=variant===5;
+    const clip=a.createBuffer(1,Math.ceil(rate*.116),rate),out=clip.getChannelData(0);
+    const pitch=deep?.81:.94+variant*.029;
+    const random=rng(817+variant*563);
+    let low=0,mid=0;
+    const smooth=f=>1-Math.exp(-2*Math.PI*f/rate);
+    const dark=smooth(630),light=smooth(3130);
+    for(let i=0;i<out.length;i++){
+      const t=i/rate,b=t-.038-.002*variant;
+      const u=random()*2-1;
+      low+=dark*(u-low);mid+=light*(u-mid);
+      const hit=(1-Math.exp(-t*3900))*Math.exp(-t*205);
+      const tail=b<=0?0:(1-Math.exp(-b*2300))*Math.exp(-b*262);
+      const ring=(v,f,decay)=>Math.sin(2*Math.PI*pitch*f*v)*Math.exp(-decay*v);
+      const wood=(1-Math.exp(-t*2200))*(ring(t,293,137)*.24+ring(t,518,205)*.13+ring(t,869,255)*.088);
+      const spring=b>0?tail*(ring(b,682,80)*.115+ring(b,1487,92)*.065):0;
+      out[i]=wood+spring+(mid-low)*(.64*hit+.25*tail);
+    }
+    return clip;
+  }
+  key(last=false){
+    const a=this.ctx;
+    if(!a||this.muted||!this.effectVolume)return;
+    const index=last?5:(this.lastKeyIndex??0)+1+Math.floor(Math.random()*4);
+    const k=last?5:index%5;
+    if(!last)this.lastKeyIndex=k;
+    this.keysounds??=[];
+    const src=a.createBufferSource(),amp=a.createGain();
+    src.buffer=this.keysounds[k]??=this.keystroke(k);
+    const fast=a.currentTime-(this.lastKeyTime??-1)<.07;
+    amp.gain.value=last?.83:fast?.53:.69;
+    this.lastKeyTime=a.currentTime;
+    src.connect(amp);amp.connect(this.effects);src.start();
+  }
+  reward(major=false){
+    if(!this.ctx||this.muted||!this.effectVolume)return;
+    const notes=major?[392,494,587,784,988]:[587,784];
+    notes.forEach((f,i)=>{
+      const offset=i*(major?.085:.064);
+      this.tone(f,f,major?.51:.27,major?.115:.082,offset);
+      this.tone(f*2.004,f*2,.135,.031,offset+.006);
+    });
   }
   stopVoice(){
     if(this.voice){
@@ -132,9 +174,9 @@ class OfficeAudio {
         this.tone(135,51,.17,.29,.17,'triangle');
         this.clip('error',.18,.88);this.mumble(id,2,-1);break;
       case 'bonus':
-        this.clip('glass',.32,1.25);this.tone(1047,1051,.22,.1,.065);break;
+        this.reward();break;
       case 'correct':
-        this.clip('confirmation',.28,1.18);this.mumble(id,3,1,.12);break;
+        if(!perfect)this.reward();this.mumble(id,3,1,.12);break;
       case 'next':
         this.clip('question',.15,1.19);this.mumble(id,4,0,.08);break;
       case 'hired':

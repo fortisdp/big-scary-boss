@@ -46,7 +46,7 @@ const Harbour=(()=>{
     if(answer>=0||!['port-0','port-1'].includes(id))return;
     answer=Number(id.slice(-1));trips++;
     const ok=answer===task.winner;
-    audio.tone(ok?540:300,ok?790:200,.24,.14);
+    if(ok)StudyFX.earn();else audio.tone(300,200,.24,.14);
     live.textContent=(ok?'Верно. ':'Лучший канал — '+task.rows[task.winner].name+'. ')+task.why;
   }
   function keypress(key){
@@ -65,29 +65,47 @@ const Harbour=(()=>{
     action('port-play','К заданию',l.tall?x+10:x+w-104,l.tall?y+h-33:y+17,l.tall?w-20:94,true);
   }
   function draw(){
-    const w=Math.min(368,W-14),h=Math.min(286,H-10),x=round((W-w)/2),y=round((H-h)/2),cx=W/2;
+    const w=Math.min(352,W-14),h=Math.min(326,H-12),x=round((W-w)/2),y=round((H-h)/2),cx=W/2;
     const done=answer>=0,ok=answer===task.winner;
-    rect(0,0,W,H,'#0b112ca8');cityPanel(x,y,w,h,'#f79572');
-    label('РЕЧНОЙ ВОКЗАЛ',cx,y+11,gold,1.5,'center',.5);
-    centerText(task.ask,cx,y+30,w-25,41,paper,1.5);
-    const step=(w-23)/3;
+    const {note,frame,button,title,tick,jade,sky,coral}=Learn;
+    rect(0,0,W,H,'#0b112ca8');frame(x,y,w,h,sky);
+    const a=x+11,inner=w-22,big=h>=292,bh=big?32:25,foot=y+h-bh-10;
+    const time=reduced.matches?0:clock;
+    at(a+26,y+25,()=>ship(time));
+    for(let i=0;i<3;i++)rect(a+5+i*13+round(3*Math.sin(time/710+i)),y+37,10,1,sky);
+    title('Речной вокзал',a+57,y+16,w-91,paper,1.5,'left');
+    title('Реклама парома',a+57,y+32,w-91,sky,1,'left');
+    const top=y+45,noteH=big?54:42;
+    note(a,top,inner,noteH,sky);
+    centerText(task.ask,cx,top+2,inner-17,noteH-7,ink);
+    const first=top+noteH+6,d=big?20:16,col=round((inner-80)/2);
+    ['Расходы','Брони','На борту'].forEach((name,i)=>title(name,a+3,first+(i+1.5)*d,72,Learn.text,1,'left'));
+    for(let i=1;i<4;i++)rect(a,first+i*d,inner,1,'#5a4e6a');
     task.rows.forEach((r,j)=>{
-      const u=x+12+(j+1)*step;
-      box(u,y+76,step-4,74,3,!done?'#32446b':j===task.winner?'#245257':'#53324c');
-      [r.name,r.budget+' руб.',String(r.reserved),String(r.aboard)].forEach((text,i)=>{
-        label(text,u+step/2-2,y+83+i*17,i===0?gold:paper,1,'center',.5);
+      const u=a+80+j*col,correct=j===task.winner;
+      const c=done?correct?jade:coral:j?sky:gold;
+      box(u+1,first,col-3,4*d,3,done&&correct?'#245257':Learn.plum);
+      box(u+1,first,col-3,d,3,c);
+      [r.name,r.budget+' руб.',String(r.reserved),String(r.aboard)].forEach((str,i)=>{
+        title(str,u+col/2-1,first+(i+.5)*d,col-9,i===0?ink:paper,big?1.5:1);
       });
     });
-    ['Расходы','Брони','На борту'].forEach((name,i)=>label(name,x+16,y+100+i*17,ice,1,'left',.5));
+    const v=first+4*d+3;
     if(!done){
-      const a=round((w-30)/2);
-      centerText('Выбери канал для следующего рейса.',cx,y+152,w-26,h-224,ice,1);
-      for(let j=0;j<2;j++)action('port-'+j,task.rows[j].name,x+11+j*(a+8),y+h-65,a,true);
-      action('port-close','Карта',x+11,y+h-34,w-22);
+      const half=round((inner-7)/2);
+      centerText('Какой канал выбрать для нового рейса?',cx,v,inner,foot-bh-v-5,Learn.text,1);
+      for(let j=0;j<2;j++)button('port-'+j,task.rows[j].name,a+j*(half+7),foot-bh-5,half,bh,true);
+      button('port-close','Карта',a,foot,inner,bh);
     }else{
-      task.rows.forEach((r,j)=>label(r.name+' · '+r.formula,cx,y+155+j*12,j===task.winner?mint:ice,1,'center',.5));
-      centerText(task.why,cx,y+180,w-28,h-216,paper,1);
-      action('port-close',ok?'Верно! В путь':'Карта',x+11,y+h-34,w-22,true);
+      const gap=big?14:11;
+      task.rows.forEach((r,j)=>{
+        const line=r.name+' · '+r.formula,cy=v+(j+.5)*gap;
+        if(j===task.winner)tick(cx-measure(line,1,.5)/2-10,cy);
+        title(line,cx,cy,inner-20,j===task.winner?jade:Learn.text,1);
+      });
+      centerText(task.why,cx,v+2*gap,inner,foot-v-2*gap-2,paper,1);
+      if(ok)StudyFX.sweep(a,top,inner,noteH);
+      button('port-close',ok?'Верно! В путь':'Карта',a,foot,inner,bh,true);
     }
   }
   // Lighthouse, marina office and semaphore. The jetty occupies a separate lot.

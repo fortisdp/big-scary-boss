@@ -92,7 +92,8 @@ const LiCourse=(()=>{
     audio.stopVoice();cardTime=clock;
     if(mode!=='course')changeMode('course');
     else{hover='';dirty=true;announce();}
-    if(book.screen==='read'&&book.word<0&&book.passed)audio.flourish();
+    if(book.screen==='finish')StudyFX.earn(true);
+    else if(book.screen==='read'&&book.word<0&&book.passed)StudyFX.earn(book.count(book.chapter)===3);
     else audio.tone(490,620,.12,.09,0,'triangle');
     audio.mentor(book.screen==='read'?4:3,book.passed);
   }
@@ -179,167 +180,180 @@ const LiCourse=(()=>{
       }
     });
   }
+  const {button,title:caption,bar,tick,note,jade,text:muted,berry}=typeof module!=='undefined'?require('./study-kit.js'):Learn;
   function tabs(course){
-    const w=Math.min(112,Math.floor((W-144)/2)),x=round(W/2)-w;
-    action(course?'teaTerms':'catalogue',course&&linked?'К уроку':'Термины',x,6,w-2,!course);
-    action('teaCourse','Курс Ли',x+w+2,6,w-2,course);
-    if(!course){
-      const a=x+2*w-8;
-      rect(a-1,6,5,10,ink);rect(a,6,3,8,'#ef7b64');
-    }
+    const w=Math.min(112,Math.floor((W-136)/2)),x=round(W/2)-w;
+    const labels=[course&&linked?'К уроку':'Термины','Курс Ли'];
+    labels.forEach((s,i)=>{
+      const a=x+i*w,id=i?'teaCourse':course?'teaTerms':'catalogue',active=course===!!i;
+      const c=active?gold:hover===id?paper:muted;
+      box(a,6,w-1,27,4,Learn.edge);
+      box(a+1,7,w-3,24,3,active?'#5a3745':hover===id?'#4d4365':Learn.plum);
+      rect(a+4,active?28:7,w-9,active?3:1,active?c:'#827190');
+      const icon=w>=103;
+      if(icon)at(a+15,18,()=>{ctx.scale(.5,.5);if(i)Learn.book(0,0);else Learn.leaf(0,0);});
+      caption(s,a+(w+(icon?15:0))/2,18,w-(icon?26:6),c,1.5);
+      target(id,s,a,6,w-1,27);
+    });
   }
-  function row(id,text,x,y,w,h,on=false,alt=text){
-    const hot=hover===id;
-    box(x,y+1,w,h-1,3,'#13162a');
-    box(x,y,w,h-2,3,hot?'#495c89':on?'#214951':'#303955');
-    rect(x+3,y,w-6,1,hot?gold:on?'#468579':'#485576');
-    target(id,alt,x,y,w,h);
-  }
-  function fit(text,x,y,w,h,color=paper,max=1.5,align='left',codes){
-    // Work on the doubled UI pixel grid. Never squeeze the font horizontally.
+  function fit(str,x,y,w,h,c=paper,max=1.5,align='left',codes){
     for(let size=max;size>=1;size-=.5){
-      const weight=size>1?0:.5,lines=wrap(text,w,size,weight);
+      const weight=size>1?0:.5,lines=wrap(str,w,size,weight);
       const dy=Math.min(size*10+2,Math.floor(h/lines.length));
       if(size>1&&dy<9*size+1)continue;
       const start=y+round((h-lines.length*dy)/2+(dy-8*size)/2);
       lines.forEach((s,i)=>{
         const top=start+i*dy;
-        label(s,align==='left'?x:x+w/2,top,color,size,align,weight);
+        label(s,align==='left'?x:x+w/2,top,c,size,align,weight);
         if(codes)for(const m of s.matchAll(/[A-Za-z0-9]+/g)){
-          if(codes.includes(m[0]))label(m[0],x+measure(s.slice(0,m.index),size,weight)+size,top,mint,size,'left',weight);
+          if(codes.includes(m[0]))label(m[0],x+measure(s.slice(0,m.index),size,weight)+size,top,berry,size,'left',weight);
         }
       });
       return;
     }
   }
-  function heading(text,x,y,width,color=paper,size=1.5){
-    const s=measure(text,size,.5)<=width?size:1;
-    label(text,x,y+(size===s?0:2),color,s,'left',.5);
-  }
   function indexView(x,y,w,h){
-    const n=book.done.size;
-    heading('Маркетинг и аналитика',x,y+3,w-58,gold);
-    label(n+' / 21',x+w,y+5,mint,1,'right',.5);
-    const step=Math.floor((h-53)/7),top=y+22;
+    const n=book.done.size,big=h>=277,bh=big?34:26;
+    Learn.book(x+14,y+13);
+    caption('Программа курса',x+35,y+13,w-108,paper,1.5,'left');
+    caption(n+' / 21',x+w-3,y+9,64,jade,1,'right');
+    bar(x+w-62,y+18,59,n,21);
+    const top=y+30,step=(h-bh-34)/7;
     TeaCases.forEach((c,i)=>{
-      const a=top+i*step,b=book.count(i),id='chapter-'+i;
-      row(id,c.title,x,a,w,step-1,b===3,'Глава '+(i+1)+'. '+c.title+'. Пройдено '+b+' из 3');
-      emblem(i,x+12,a+round(step/2)-1);
-      label(String(i+1),x+26,a+round(step/2)-5,colors[i],1,'left',.5);
-      const size=step>=22&&measure(c.title,1.5,0)<w-90?1.5:1;
-      label(c.title,x+39,a+round((step-size*8)/2)-1,paper,size,'left',size>1?0:.5);
-      for(let k=0;k<3;k++)box(x+w-39+k*9,a+round(step/2)-4,7,6,1,book.done.has(i*3+k)?mint:'#626d8b');
-      label('>',x+w-10,a+round(step/2)-5,hover===id?gold:ice,1,'left',.5);
+      const a=round(top+i*step),b=book.count(i),id='chapter-'+i;
+      const d=Math.floor(step)-1,cy=a+round(d/2)-1;
+      Learn.row(id,x,a,w,d,colors[i]);
+      emblem(i,x+16,cy,big?1.5:1);
+      caption(c.title,x+35,cy,w-91,paper,1.5,'left');
+      if(b===3)tick(x+w-33,cy);
+      else for(let k=0;k<3;k++){
+        const u=x+w-46+k*10;
+        box(u-3,cy-3,7,7,2,book.done.has(i*3+k)?jade:'#675b82');
+      }
+      Learn.arrow(x+w-11,cy,hover===id?gold:muted);
+      target(id,'Глава '+(i+1)+'. '+c.title+'. Пройдено '+b+' из 3',x,a,w,d);
     });
     const resume=book.resume||book.page||n;
-    action('teaNext',book.complete?'Повторить':resume?'Продолжить':'Начать курс',x,y+h-26,w,true);
+    button('teaNext',book.complete?'Повторить':resume?'Продолжить':'Начать курс',x,y+h-bh,w,bh,true,undefined,1);
   }
   function chapterView(x,y,w,h){
-    const i=book.chapter,c=TeaCases[i];
+    const i=book.chapter,c=TeaCases[i],big=h>=260,bh=big?34:26;
     emblem(i,x+14,y+14,1.5);
-    heading(c.title,x+35,y+2,w-37,colors[i]);
-    label('ГЛАВА '+(i+1)+' / 7',x+35,y+18,ice,1,'left',.5);
-    const space=h>=235?49:34;
-    fit(c.goal,x,y+31,w,space,paper);
-    const first=y+33+space,step=Math.floor((h-space-67)/3);
+    caption(c.title,x+35,y+9,w-98,colors[i],1.5,'left');
+    caption('Глава '+(i+1)+' / 7',x+35,y+24,w-50,muted,1,'left');
+    caption(book.count(i)+' / 3',x+w-2,y+10,54,jade,1,'right');
+    const space=big?64:h>=220?45:38;
+    note(x,y+34,w,space,colors[i]);
+    fit(c.goal,x+9,y+35,w-19,space-6,ink);
+    const first=y+40+space,step=(y+h-bh-first-5)/3;
     c.units.forEach((u,k)=>{
-      const no=i*3+k,done=book.done.has(no),a=first+step*k;
-      const words=companies[i].lessons[k].join(' · ');
-      row('case-'+no,u.title,x,a,w,step-3,done,u.title+'. '+words+(done?'. Пройдено':''));
-      const cy=a+round(step/2)-2;
-      box(x+6,cy-9,18,18,4,done?mint:colors[i]);
-      label(String(k+1),x+15,cy-6,ink,1.5,'center',.5);
-      heading(u.title,x+30,cy-12,w-52,paper);
-      label(words,x+30,cy+3,ice,1,'left',0);
-      if(done)path(mint,2,x+w-17,cy-1,x+w-14,cy+2,x+w-9,cy-4);
-      else label('>',x+w-14,cy-5,gold,1,'left',.5);
+      const no=i*3+k,done=book.done.has(no),a=round(first+step*k);
+      const words=companies[i].lessons[k].join(' · '),id='case-'+no,d=Math.floor(step)-2;
+      Learn.row(id,x,a,w,d,colors[i],done);
+      const cy=a+round(d/2)-1;
+      box(x+7,cy-9,18,18,4,done?jade:colors[i]);
+      if(done)tick(x+16,cy,ink);else label(String(k+1),x+16,cy-5,ink,1.5,'center',.5);
+      caption(u.title,x+32,cy-6,w-52,paper,d<30?1:1.5,'left');
+      label(words,x+32,cy+3,muted,1,'left');
+      Learn.arrow(x+w-12,cy,hover===id?gold:muted);
+      target(id,u.title+'. '+words+(done?'. Пройдено':''),x,a,w,d);
     });
-    const half=round(w*.51);
-    action('teaPractice','К терминам',x,y+h-26,half-3);
-    action('teaNext',book.count(i)===3?'Повторить':'Начать',x+half+3,y+h-26,w-half-3,true);
+    const half=round(w*.48);
+    button('teaPractice','К терминам',x,y+h-bh,half-3,bh);
+    button('teaNext',book.count(i)===3?'Повторить':'Начать',x+half+3,y+h-bh,w-half-3,bh,true,undefined,1);
   }
   function reader(x,y,w,h){
     const u=book.current,c=colors[book.chapter],codes=entries();
-    const word=book.word>=0,review=book.answer>=0;
-    const question=book.quiz&&!word&&!review;
+    const word=book.word>=0,review=book.answer>=0&&!word;
+    const question=book.quiz&&!word&&!review,big=h>=275;
     const kicker=word?'Словарь':review?book.passed?'Верно!':'Ещё попытка':section[book.step];
-    const title=word?codes[book.word]:u.title;
-    emblem(book.chapter,x+12,y+12,1.25);
-    heading(title,x+31,y+1,w-72,word?mint:paper);
-    label(kicker,x+31,y+17,review&&!book.passed?'#ffa585':c,1,'left',.5);
+    const heading=word?codes[book.word]:u.title;
+    const hue=review?book.passed?jade:Learn.coral:c;
+    emblem(book.chapter,x+13,y+14,1.5);
+    caption(heading,x+33,y+8,w-92,word?jade:paper,1.5,'left');
+    caption(kicker,x+33,y+23,w-92,hue,1,'left');
     const total=u.pages.length+1;
-    label((book.step+1)+' / '+total,x+w,y+4,ice,1,'right',.5);
-    for(let i=0;i<total;i++)rect(x+w-46+8*i,y+19,6,4,i<=book.step?c:'#465270');
-    rect(x,y+31,w,1,'#526080');
-    const footer=y+h-26,wordsY=footer-30;
+    caption((book.step+1)+' / '+total,x+w-1,y+8,48,muted,1,'right');
+    bar(x+w-46,y+19,45,book.step+1,total,hue);
+    const bh=big?34:26,footer=y+h-bh,wh=big?32:24,wordsY=footer-wh-5;
+    const start=y+34;
     if(question){
-      const lines=wrap(u.question,w-4,1.5,0).length;
-      const dh=Math.max(26,Math.min(41,Math.floor((h-70-lines*15)/3)));
-      const first=footer-6-dh*3;
-      fit(u.question,x+2,y+34,w-4,first-y-36);
-      u.answers.forEach(([text],i)=>{
-        const a=first+i*dh;
-        row('answer-'+i,text,x,a,w,dh-3,false,(i+1)+'. '+text);
-        label(String(i+1),x+9,a+round(dh/2)-6,gold,1,'left',.5);
-        fit(text,x+24,a,w-30,dh-5,paper,1.5);
+      const lines=wrap(u.question,w-22,1.5,0).length;
+      const dy=Math.max(27,Math.min(big?53:42,Math.floor((h-bh-52-lines*15)/3)));
+      const first=footer-4-dy*3;
+      note(x,start,w,first-start-5,c);
+      fit(u.question,x+9,start+1,w-18,first-start-11,ink);
+      u.answers.forEach(([str],i)=>{
+        const a=first+i*dy,id='answer-'+i;
+        Learn.row(id,x,a,w,dy-2,c);
+        box(x+8,a+round(dy/2)-10,17,17,3,hover===id?gold:Learn.edge);
+        caption(String(i+1),x+16,a+round(dy/2)-1,14,hover===id?ink:gold,1);
+        fit(str,x+31,a,w-39,dy-4,paper);
+        target(id,(i+1)+'. '+str,x,a,w,dy-2);
       });
-      action('teaBack','Назад',x,footer,81);
-      fit('Выбери ответ',x+89,footer,w-92,24,ice,1,'center');
+      button('teaBack','Назад',x,footer,81,bh);
+      caption('Выбери ответ',x+w-4,footer+bh/2,w-94,muted,1,'right');
       return;
     }
-    let a=y+36,b=wordsY-5;
+    let b=wordsY-6;
+    if(!word&&!book.step){
+      const size=Math.floor((w-23)/3);
+      b-=32;
+      u.flow.forEach((part,i)=>{
+        const left=x+i*(size+11),active=reduced.matches||clock>=cardTime+i*155;
+        box(left,b+4,size,27,3,active?['#334563','#54405a','#1e4b4b'][i]:'#2b314e');
+        fit(part,left+2,b+4,size-4,26,active?[Learn.sky,gold,jade][i]:muted,1,'center');
+        if(i<2)Learn.arrow(left+4+size,b+16,muted);
+      });
+    }
+    const callout=word?'':review?u.answers[book.answer][0]:book.step===u.pages.length-1?u.rule:'';
+    if(callout){
+      b-=32;box(x,b+4,w,27,3,review&&!book.passed?'#582f43':'#1e494b');
+      fit(callout,x+4,b+4,w-8,27,review&&!book.passed?Learn.coral:jade,1.5,'center');
+    }
+    note(x,start,w,b-start,hue);
+    const area=b-start-11;
     if(word){
-      const t=companies[book.chapter].terms[title];
-      const lines=wrap(t.full,w,1.5,0).length;
-      const band=Math.min(44,lines*15+5);
-      fit(t.full,x,a,w,band,gold,1.5);
-      fit(t.what+' '+t.tracks+' '+t.example,x,a+band,w,b-a-band);
+      const t=companies[book.chapter].terms[heading];
+      const band=Math.min(37,wrap(t.full,w-20,1.5,0).length*16+5);
+      const body=t.what+' '+t.tracks+' '+t.example;
+      const usedHeight=Math.min(area-band,wrap(body,w-20,1.5,0).length*17+6);
+      const top=start+4+Math.floor((area-band-usedHeight)/2);
+      fit(t.full,x+10,top,w-20,band,berry);
+      fit(body,x+10,top+band,w-20,usedHeight,ink);
     }else{
-      const note=review?u.answers[book.answer][0]:book.step===u.pages.length-1?u.rule:'';
-      if(!book.step){
-        b-=30;
-        const size=Math.floor((w-22)/3);
-        u.flow.forEach((part,i)=>{
-          const left=x+i*(size+11),active=reduced.matches||clock-cardTime>i*230;
-          box(left,b,size,26,3,active?['#334563','#3c405e','#1d484a'][i]:'#2b314e');
-          fit(part,left+1,b,size-2,25,active?[ice,gold,mint][i]:'#747c9d',1,'center');
-          if(i<2)label('>',left+size+3,b+9,ice,1);
-        });
-      }
-      if(note){
-        const hue=review&&!book.passed?'#ffad93':mint;
-        b-=30;box(x,b,w,27,3,review&&!book.passed?'#482d40':'#193c45');
-        fit(note,x+4,b,w-8,27,hue,1.5,'center');
-      }
       const paragraph=review?u.answers[book.answer][1]:u.pages[book.step];
-      fit(paragraph,x+1,a,w-2,b-a-2,paper,1.5,'left',codes);
+      fit(paragraph,x+10,start+4,w-20,area,ink,1.5,'left',codes);
+      if(review&&book.passed)StudyFX.sweep(x,start,w,b-start);
     }
     codes.forEach((code,i)=>{
-      const start=round(i*(w+3)/5),end=round((i+1)*(w+3)/5),width=end-start-3;
-      row('word-'+i,code,x+start,wordsY,width,24,book.word===i,'Определение '+code);
-      fit(code,x+start,wordsY,width,22,book.word===i?mint:ice,code.length>4&&width<55?1:1.5,'center');
+      const left=round(i*(w+4)/5),end=round((i+1)*(w+4)/5);
+      const active=book.word===i;
+      button('word-'+i,code,x+left,wordsY,end-left-4,wh,active,'Определение '+code);
     });
-    if(word){action('teaBack','Вернуться к разбору',x,footer,w,true);return;}
-    action('teaBack','Назад',x,footer,78);
+    if(word){button('teaBack','К разбору',x,footer,w,bh,true,undefined,-1);return;}
+    button('teaBack','Назад',x,footer,83,bh,false,undefined,-1);
     const next=review?book.passed?(book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Далее';
-    const width=Math.min(w-86,Math.max(102,measure(next,1.5,.5)+22));
-    action('teaNext',next,x+w-width,footer,width,true);
+    const width=Math.min(w-88,Math.max(113,measure(next,1.5,.5)+26));
+    button('teaNext',next,x+w-width,footer,width,bh,true,undefined,1);
   }
   function finish(x,y,w,h){
     for(let i=0;i<7;i++)emblem(i,x+w/2+(i-3)*32,y+19,1.5);
-    centerText('КУРС ПРОЙДЕН!',x+w/2,y+39,w,27,gold,2);
-    centerText('21 кейс · 105 терминов',x+w/2,y+67,w,23,mint,1.5);
+    note(x,y+37,w,51);
+    centerText('Курс пройден!',x+w/2,y+39,w,27,ink,2);
+    centerText('21 кейс · 105 терминов',x+w/2,y+63,w,20,berry,1.5);
     fit('Дегустация удалась! Теперь выбери свой продукт. Кому он нужен? Какое действие покажет, что идея сработала? Запиши цель, срок и способ проверки.',x+4,y+94,w-8,h-130,paper,1.5,'center');
-    action('teaNext','К программе',x,y+h-26,w,true);
+    button('teaNext','К программе',x,y+h-26,w,true);
   }
   function draw(){
     const {top,side,width,height}=studyLayout(),left=side?W-width-7:round((W-width)/2);
     const menu=book.screen==='index',reading=book.screen==='read';
-    action(menu?'teaMap':reading?'teaChapter':'teaIndex',menu?'Карта':reading?'Глава':'Курс',6,6,60);
+    button(menu?'teaMap':reading?'teaChapter':'teaIndex',menu?'Карта':reading?'Глава':'Курс',6,6,60);
     tabs(true);soundControl(W-34,6,audio.muted);
-    panel(left,top,width,height,true);
+    Learn.frame(left,top,width,height,menu?gold:colors[book.chapter]);
     const view={index:indexView,chapter:chapterView,read:reader,finish}[book.screen];
     view(left+11,top+10,width-22,height-20);
   }
-  return {draw,open,chooseItem,keypress,title,tabs,pose};
+  function canSwipe(){return book.screen==='read'&&book.word<0&&!book.quiz;}
+  return {draw,open,chooseItem,keypress,title,tabs,pose,emblem,colors,canSwipe};
 })();

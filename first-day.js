@@ -1,73 +1,82 @@
 'use strict';
 
-// A short first commission. No career gate or lesson is awarded by this story.
 const DayStory=(()=>{
-  const steps=['bus','interview','offer','desk','tea','count','sign','return','orders','award','done','skip'];
-  const ads=[
-    [{name:'Кот',cost:120,clicks:12},{name:'Чайник',cost:80,clicks:4}],
-    [{name:'Кот',cost:180,clicks:9},{name:'Чайник',cost:90,clicks:6}]
-  ];
-  const price=ad=>ad.cost/ad.clicks;
-  const cheapest=pair=>price(pair[0])<price(pair[1])?0:1;
-  const example={cost:90,clicks:6};
-  const numbers=[10,15,30],letters=['P','K','C'],code='CPC';
+  const me='КАНДИДАТ',boss='BIG SCARY BOSS',li='МАСТЕР ЛИ',thought='ПРО СЕБЯ';
+  // The last three shots are playable only after the lesson and its exercise.
+  const shots=[
+    [3,'','Новый город. Новая жизнь.'],
+    [3,thought,'Первое собеседование. Только бы не опоздать…'],
+    [2,me,'Три минуты!'],
+    [2],
+    [3,'','Пинг-Понг Медиа. Стажёр. 09:00'],
+    [3,me,'Тук-тук… Можно?'],
+    [2,'','В темноте загораются красные глаза.'],
+    [3,boss,'Садитесь. Время — деньги.'],
+    [2,boss,'Что такое CTR?'],
+    [3,me,'Это… Click… Total… Работа?'],
+    [3,boss,'Потратили 900, получили 30 кликов. Сколько стоит клик?'],
+    [3,me,'Девятьсот… на тридцать… Тысяча?'],
+    [2,boss,'СЛЕДУЮЩИЙ!'],
+    [2],
+    [4,thought,'Может, зря я сюда приехал…'],
+    [3],
+    [3],
+    [4,li,'Плохой день? Садись ближе. Чай не спрашивает, кто ты. Он просто греет.'],
+    [4,me,'Я приехал работать стажёром. Он спросил про CTR, про клики… и я всё провалил.'],
+    [4,li,'Ты не провалил. Ты узнал, чего пока не знаешь. Всему можно научиться.'],
+    [4,li,'Моей чайной нужна реклама. Поможешь мне, а я научу тебя всему, о чём спрашивают такие начальники.'],
+    [2,li,'Начнём с простого. Что такое клик?'],
+    [4,li,'Иди. И помни: он тоже когда-то был стажёром.'],
+    [3],
+    [3,boss,'А, опять вы? Ну, удивите меня.']
+  ].map(([seconds,speaker='',text=''],i)=>({
+    speaker,text,act:i<5?0:i<14?1:i<16?2:i<22?3:4,
+    action:seconds*1000,duration:seconds*1000+(text?900+text.length*28:0)
+  }));
+  const acts=['Приезд','Собеседование','Улица','Чайная','Второй шанс'];
+  const quiz=[
+    ['Объявление чайной увидели 1000 раз. На него нажали 30 раз. Сколько кликов?',['1000','30','970'],1,
+      'Клик — это нажатие на объявление. Считай только нажатия.',
+      'Верно! 30 кликов из 1000 показов. Доля кликов, или CTR, равна 3%.'],
+    ['Вспомни вопрос босса. Потратили 900 рублей, получили 30 кликов. Сколько стоит один клик?',['3 ₽','300 ₽','30 ₽'],2,
+      'Раздели расходы на число кликов. Проверь себя, умножив ответ на 30.',
+      '900 / 30 = 30 рублей за клик. Теперь у тебя есть ответ для босса!']
+  ].map(([question,choices,answer,hint,success])=>({question,choices,answer,hint,success}));
   function restore(raw){
-    if(!raw||!steps.includes(raw.step))return;
-    const step=raw.step,trial=raw.trial===true;
-    if(step==='desk'&&!trial)return;
-    const typed=step==='sign'&&Number.isInteger(raw.typed)&&raw.typed>=0&&raw.typed<=code.length?raw.typed:0;
-    return {step,trial,typed};
+    if(!raw)return;
+    const {step,index}=raw;
+    if(step==='award'||step==='done')return {step:'done'};
+    if(['skip','study','invited','city'].includes(step))return {step};
+    if(step==='return'&&!Number.isInteger(index))return {step:'film',index:0};
+    const ranges={film:[0,21],quiz:[0,quiz.length-1],return:[22,24]};
+    if(Object.hasOwn(ranges,step)){
+      const [min,max]=ranges[step];
+      return {step,index:Number.isInteger(index)&&index>=min&&index<=max?index:min};
+    }
+    // Partial saves from the retired ad-selection story.
+    if(['bus','interview','offer','desk','tea','count','sign','orders'].includes(step))
+      return {step:'film',index:0};
   }
-  function pending(day){return !!day&&!['done','skip'].includes(day.step);}
-  function earned(day){return day?.step==='award'||day?.step==='done';}
+  const pending=d=>['film','study','quiz','return'].includes(d?.step);
+  const invited=d=>['return','invited'].includes(d?.step);
+  const earned=d=>invited(d)||d?.step==='done';
+  function ready(save,job){
+    return job.id==='ads'&&save.lessons.ads[0]&&['study','city','quiz'].includes(save.firstDay?.step);
+  }
+  function exercise(d,l){
+    return ['study','city'].includes(d?.step)&&l.job.id==='ads'&&l.number===0;
+  }
   const followUp={
-    PPC:'Кота показали 2000 раз. При оплате за клик я плачу только за 12 переходов.',
-    CPC:'Помнишь кота? 120 монет за 12 кликов. В среднем по 10 за клик.',
-    CPM:'Тот же кот. За 2000 показов я отдал 120 монет. Тысяча показов обошлась в 60.',
-    CPL:'Из 12 переходов пришли 3 заявки на дегустацию. 120 / 3 = 40 монет за заявку.',
-    CPV:'Сняли ролик о чайнике. За 80 монет получили 40 просмотров. По 2 за просмотр.'
+    PPC:'Клик — это нажатие на объявление. Рекламу чайной увидели 1000 раз, нажали 30. При PPC платим за 30 кликов.',
+    CPC:'Как в вопросе босса. Потратили 900 рублей на 30 кликов. Один клик обошёлся в 30 рублей.',
+    CPM:'За 1000 показов рекламы чайной заплатили 900 рублей. CPM равен 900 рублям.',
+    CPL:'Из 30 кликов получили 6 заявок на дегустацию. 900 / 6 = 150 рублей за заявку.',
+    CPV:'Сняли ролик о чайнике. За 80 рублей получили 40 просмотров. По 2 рубля за просмотр.'
   };
-  function exampleFor(day,l){
-    if(earned(day)&&l.job.id==='ads'&&l.number===0&&followUp[l.code])return followUp[l.code];
+  function exampleFor(d,l){
+    if((exercise(d,l)||earned(d))&&l.job.id==='ads'&&!l.number&&followUp[l.code])return followUp[l.code];
     return l.term.example;
   }
-  function options(day){
-    switch(day.step){
-      case 'interview':case 'return':return ['cat','pot'];
-      case 'count':return numbers.map(String);
-      case 'sign':if(day.typed<code.length)return letters;break;
-      case 'orders':return ['yes','sales'];
-      case 'award':return ['lesson','city'];
-    }
-    return ['next'];
-  }
-  // Each turn returns the next checkpoint or a hint. No clock on the first job.
-  function turn(day,id){
-    if(!pending(day)||!options(day).includes(id))return;
-    const index=options(day).indexOf(id);
-    const next=step=>({day:{...day,step,typed:0}});
-    switch(day.step){
-      case 'bus':return next('interview');
-      case 'interview':return {day:{step:'offer',trial:index===cheapest(ads[0]),typed:0}};
-      case 'offer':return next(day.trial?'desk':'tea');
-      case 'desk':return next('tea');
-      case 'tea':return next('count');
-      case 'count':
-        if(Number(id)!==price(example))return {hint:id+' × 6 = '+Number(id)*6+'. Нужно 90 монет. Попробуй ещё!'};
-        return next('sign');
-      case 'sign':
-        if(day.typed===code.length)return next('return');
-        if(id!==code[day.typed])return {hint:['Начни со слова Cost. Первая буква C.','Второе слово Per. Нажми P.','Click тоже начинается с C.'][day.typed]};
-        return {day:{...day,typed:day.typed+1}};
-      case 'return':
-        if(index!==cheapest(ads[1]))return {hint:'У кота 180 / 9 = 20 за клик. А сколько у чайника? Раздели 90 на 6.'};
-        return next('orders');
-      case 'orders':
-        if(id==='yes')return {hint:'Можно перейти по рекламе и уйти без покупки. Чего не хватает в отчёте?'};
-        return next('award');
-      case 'award':return next('done');
-    }
-  }
-  return {restore,pending,earned,turn,options,ads,price,example,code,exampleFor};
+  return {shots,acts,quiz,ready,restore,pending,invited,earned,exercise,exampleFor};
 })();
 if(typeof module!=='undefined')module.exports=DayStory;

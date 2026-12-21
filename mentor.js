@@ -373,6 +373,10 @@ function catalogue(){
     title('Уроки '+used+' / 3',a+36,foot+8,80,text,1);
     Learn.bar(a+2,foot+18,69,used,3,jade,5);
     const bookmark=LessonMark.get(studyJob);
+    if(DayStory.ready(save,studyJob)){
+      button('day-exercise','Задача Ли',a+83,foot,inner-83,tall?34:27,true,'Задача Ли',1);
+      return;
+    }
     const caption=next<0?'На собеседование':bookmark?'Далее · '+studyJob.lessons[bookmark.number][bookmark.index]:'Начать урок '+(next+1);
     button(next<0?'office':'studyStart',caption,a+83,foot,inner-83,tall?34:27,true,caption,1);
   }
@@ -407,8 +411,8 @@ function studyUI(){
   title(header,mid,18,hw-10,gold);
   if(y>430&&l.step!=='check'){
     const saying=l.step==='done'?'Знаниям тоже нужно настояться.':
-      link&&DayStory.earned(save.firstDay)&&l.job.id==='ads'&&!l.number&&!l.index?
-        'Заказ мы сдали. Теперь разберём, за что именно я заплатил.':
+      link&&DayStory.exercise(save.firstDay,l)&&!l.index?
+        'Клик — это нажатие на объявление. Разберём рекламу чайной.':
       ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
        'Чай заваривают по листочку, а слова собирают по буквам.',
        'Не спеши. Хорошему ответу нужно время.',
@@ -446,7 +450,8 @@ function studyUI(){
     if(l.opened)button('locateLesson','На карте',a,foot,third,bh,false,'Показать на карте · '+l.opened);
     else button('menu','Карта',a,foot,third,bh);
     button('catalogue','К урокам',a+5+third,foot,third,bh);
-    button('teaCourse','Кейс',a+10+third*2,foot,third,bh,true,'Разобрать кейс по этому уроку');
+    if(DayStory.exercise(save.firstDay,l))button('day-exercise','Задача Ли',a+10+third*2,foot,third,bh,true);
+    else button('teaCourse','Кейс',a+10+third*2,foot,third,bh,true,'Разобрать кейс по этому уроку');
     StudyFX.sweep(a,y+8,inner,ht);
   }else if(link){
     const t=l.term,code=l.code;
@@ -531,7 +536,11 @@ function studyBack(){
 }
 function studyNext(){
   if(lesson.lastCard&&lesson.preview){openSchool(studyJob);return;}
-  if(lesson.step==='done'){openSchool(studyJob);return;}
+  if(lesson.step==='done'){
+    if(DayStory.exercise(save.firstDay,lesson))DayComic.exercise();
+    else openSchool(studyJob);
+    return;
+  }
   if(!['explain','check'].includes(lesson.step)&&lesson.phase!=='correct')return;
   if(clock-cardTime>2430)cardTime=clock;
   lesson.advance();

@@ -213,5 +213,5 @@ const Applicant=(()=>{
     clothes(n,0);
     face(n,{worry:n===0,look:n<2?2:0,drop:n===0?15:0,shine:2});
   }
-  return {draw,portrait};
+  return {draw,portrait,clothes,face};
 })();

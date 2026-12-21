@@ -9,58 +9,79 @@ function memory(){
   const map=new Map();
   return {getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
 }
-test('First day teaches the first lesson CPC and compares prices rather than totals',()=>{
-  const {terms,lessons}=companies[0];
-  assert.ok(lessons[0].includes(Story.code));
-  assert.equal(terms[Story.code].full.split(' ').map(a=>a[0]).join(''),Story.code);
-  assert.deepEqual(Story.ads.map(row=>row.map(Story.price)),[[10,20],[20,15]]);
-  assert.equal(Story.price(Story.example),15);
+test('The story runs for 90 to 120 seconds and keeps the return separate',()=>{
+  const intro=Story.shots.slice(0,22);
+  assert.deepEqual(Story.acts.map((_,i)=>Story.shots.filter(s=>s.act===i).length),[5,9,2,6,3]);
+  const ms=intro.reduce((n,s)=>n+s.duration,0);
+  assert.ok(ms>=90000&&ms<=120000);
+  assert.equal(intro.reduce((n,s)=>n+s.action,0),64000);
+  assert.match(intro.at(-1).text,/Что такое клик/);
+  assert.match(Story.shots.at(-1).text,/удивите меня/);
 });
-for(const trial of [true,false])test('Playable first day with reload at every action, trial = '+trial,()=>{
-  const db=memory();
-  let save=Progress.read(db);
-  const original=JSON.stringify(save);
-  let state=Story.restore({step:'bus'});
-  function play(id,step){
-    assert.ok(Story.options(state).includes(id),state.step+' '+id);
-    const result=Story.turn(state,id);
-    if(!step){
-      assert.ok(result.hint);assert.equal(result.day,undefined);return;
-    }
-    assert.equal(result.day.step,step);
-    Progress.recordDay(save,result.day,db);
-    save=Progress.read(db);
-    state=save.firstDay;
-    assert.deepEqual(state,result.day);
-    assert.equal(Story.pending(state),step!=='done');
-    assert.equal(Story.earned(state),['award','done'].includes(step));
+test('All story and exercise text has glyphs in the game font',()=>{
+  const font=require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./pixels.js'),'utf8')+'\nfont');
+  const lines=[...Story.acts,...Story.shots.flatMap(s=>[s.speaker,s.text]),
+    ...Story.quiz.flatMap(q=>[q.question,q.success,q.hint,...q.choices])];
+  for(const ch of lines.join(''))assert.ok(font[ch],ch);
+});
+test('A saved scene resumes inside its own act, including the three return shots',()=>{
+  const db=memory(),save=Progress.read(db);
+  for(let i=0;i<Story.shots.length;i++){
+    if(i===22)Progress.recordLesson(save,'ads',0,db);
+    const mark={step:i<22?'film':'return',index:i};
+    Progress.recordDay(save,mark,db);
+    const read=Progress.read(db);
+    assert.deepEqual(read.firstDay,mark);
+    assert.ok(Story.pending(read.firstDay));
+    assert.equal(Progress.status(read,'ads'),i<22?'lessons':'interview');
   }
-  play('next','interview');
-  play(trial?'cat':'pot','offer');
-  assert.equal(state.trial,trial);
-  if(trial)play('next','desk');
-  play('next','tea');play('next','count');
-  play('30');play('10');play('15','sign');
-  for(const [index,ch] of [...Story.code].entries()){
-    play('K');assert.equal(state.typed,index);
-    play(ch,'sign');assert.equal(state.typed,index+1);
+});
+test('The click question uses the numbers from the failed interview',()=>{
+  assert.ok(companies[0].lessons[0].includes('CPC'));
+  const [click,price]=Story.quiz;
+  const [cost,clicks]=Story.shots[10].text.match(/\d+/g).map(Number);
+  assert.equal(+click.choices[click.answer],clicks);
+  assert.equal(parseInt(price.choices[price.answer]),cost/clicks);
+  for(const task of Story.quiz)assert.ok(task.hint&&task.success);
+});
+test('The invitation after Li’s exercise never grants unstudied lessons',()=>{
+  const db=memory(),save=Progress.read(db);
+  Progress.recordDay(save,{step:'study'},db);
+  assert.ok(!Story.ready(save,companies[0]));
+  Progress.recordLesson(save,'ads',0,db);
+  assert.ok(Story.ready(save,companies[0]));
+  assert.ok(!Story.ready(save,companies[1]));
+  Progress.recordDay(save,{step:'quiz',index:1},db);
+  assert.equal(Progress.read(db).firstDay.index,1);
+  assert.equal(Progress.status(save,'ads'),'lessons');
+  Progress.recordDay(save,{step:'invited'},db);
+  assert.equal(Progress.status(save,'ads'),'interview');
+  Progress.recordWin(save,'ads',95,db);
+  const restored=Progress.read(db);
+  assert.deepEqual(restored.lessons.ads,[true,false,false]);
+  assert.equal(restored.interviews.ads.bestAccuracy,95);
+  assert.equal(restored.current,'social');
+  assert.equal(Progress.status(restored,'social'),'lessons');
+  assert.ok(Story.earned(restored.firstDay));
+});
+test('Old medals survive and incomplete or invalid saves cannot grant an invitation',()=>{
+  for(const step of ['award','done']){
+    const db=memory(),save=Progress.read(db);
+    Progress.recordDay(save,{step},db);
+    Progress.recordDay(save,{step:'skip'},db);
+    assert.ok(Story.earned(Progress.read(db).firstDay));
+    assert.equal(Progress.status(save,'ads'),'lessons');
   }
-  play('next','return');play('cat');play('pot','orders');
-  play('yes');play('sales','award');play(trial?'lesson':'city','done');
-  Progress.recordDay(save,{step:'skip'},db);
-  assert.equal(Story.earned(Progress.read(db).firstDay),true);
-  const {firstDay,...rest}=save;
-  assert.equal(JSON.stringify(rest),original);
+  for(const step of ['sign','desk','count','return'])
+    assert.deepEqual(Story.restore({step,typed:1}),{step:'film',index:0});
+  for(const index of [-1,1.5,22,Infinity])assert.equal(Story.restore({step:'film',index}).index,0);
+  assert.equal(Story.restore({step:'abc'}),undefined);
+  const db=memory(),save=Progress.read(db);
+  Progress.recordDay(save,{step:'return',index:24},db);
+  assert.equal(Progress.read(db).firstDay.step,'study');
   assert.equal(Progress.status(save,'ads'),'lessons');
 });
-test('Invalid checkpoints and stale button events cannot skip a challenge',()=>{
-  for(const row of [null,0,{}, {step:'other'}, {step:'desk',trial:false}])assert.equal(Story.restore(row),undefined);
-  for(const typed of [4,-2,1.7,'2'])assert.equal(Story.restore({step:'sign',typed}).typed,0);
-  for(const step of ['interview','sign','count','return','orders','award','skip','done']){
-    assert.equal(Story.turn(Story.restore({step}),'next'),undefined);
-  }
-});
-test('The first lesson refers back to the commission without replacing other material',()=>{
+test('The first lesson refers back to the interview without replacing other material',()=>{
   const job=companies[0],won={step:'done'};
   for(const code of job.lessons[0]){
     const l={job,number:0,code,term:job.terms[code]};

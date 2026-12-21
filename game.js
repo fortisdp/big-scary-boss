@@ -171,14 +171,14 @@ function showSlide(i){
   changeMode('intro');
   storySound(kind,game.id);
 }
-function startLevel(job,retry=false) {
+function startLevel(job,retry=false,fromFilm=false) {
   storyboard=arrivalStory(job);
   if(retry){
     game.phase='typing';game.mood=game.streak=0;game.beginQuestion();
   }else game=companyInterview(job,matchMedia('(pointer: coarse)').matches);
   selection=job.index+1;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
   reply='';replyUntil=0;
-  showSlide(0);
+  showSlide(fromFilm?storyboard.length:0);
 }
 function pause(){
   if(!paused)updateTimer(performance.now());
@@ -208,12 +208,14 @@ function choose(id) {
     visit(0);
   }
   else if(id==='menu'){
+    if(inTeaRoom()&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
     const hired=mode==='playing'&&game.phase==='hired';
     audio.stopVoice();changeMode('lobby');
     if(hired)CityCamera.reveal(selection);
   }
   else if(mode==='course')LiCourse.chooseItem(id);
   else if(id==='teaCourse'&&inTeaRoom())LiCourse.open(mode==='lesson');
+  else if(id==='day-exercise'&&inTeaRoom())DayComic.exercise();
   else if(mode==='school'){
     if(id==='chooseTopic'){topicPicker=!topicPicker;hover='';announce();}
     if(id.startsWith('topic'))openSchool(companies[Number(id.at(-1))]);
@@ -365,7 +367,7 @@ document.addEventListener('keydown',e=>{
       if(key===' '||key==='Enter'){
         e.preventDefault();
         const first=save.lessons[studyJob.id].indexOf(false);
-        choose(first<0?'office':'studyStart');
+        choose(DayStory.ready(save,studyJob)?'day-exercise':first<0?'office':'studyStart');
       }
       if(/^[1-3]$/.test(key))choose('study'+(Number(key)-1));
       if(key==='ArrowLeft'||key==='ArrowRight')choose(key==='ArrowLeft'?'previousJob':'nextJob');
@@ -492,7 +494,7 @@ function draw() {
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
     else if(mode==='course')LiCourse.draw();
-    else if(study)studyUI();
+    else if(study){studyUI();DayComic.reveal();}
     else if(intro){
       storyCaption(W,H,slide,age);
       if(storyboard[slide][0]!=='dark')soundControl(10,9,audio.muted);
@@ -551,6 +553,7 @@ function frame(now) {
   if(!paused&&!document.hidden&&!Volume.open) {
     clock+=dt;
     updateTimer(now);
+    if(mode==='prologue')DayComic.update();
     if(mode==='intro')entryAudio(storyboard[slide],clock-slideTime);
     if(mode==='lesson'&&lesson.step==='check'){
       const age=clock-studyTime;
@@ -570,7 +573,7 @@ function frame(now) {
   }
   TitleScreen.update();
   const day=mode==='prologue';
-  audio.cityMusic(!document.hidden&&(mode==='lobby'||day&&!DayComic.tea()));
+  audio.cityMusic(!document.hidden&&mode==='lobby');
   audio.practiceMusic(mode==='practice'&&!document.hidden?Workshop.kind:-1);
   audio.studyMusic(!document.hidden&&(inTeaRoom()||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));

@@ -14,6 +14,7 @@ const Progress=(()=>{
     if(save.interviews[id].passed)return 'passed';
     // A migrated later pass also opens the skipped districts.
     if(n&&!ids.slice(n-1).some(k=>save.interviews[k].passed))return 'locked';
+    if(id==='ads'&&day.invited(save.firstDay)&&save.lessons.ads[0])return 'interview';
     const {level,required}=skill(save,id);
     return level===required?'interview':'lessons';
   }
@@ -23,7 +24,9 @@ const Progress=(()=>{
       const old=data?.interviews?.[id],passed=old?.passed===true;
       const acc=old?.bestAccuracy;
       save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
-      save.lessons[id]=[0,1,2].map(i=>passed||data?.lessons?.[id]?.[i]===true);
+      // The story invitation allows an early interview, not free lesson credits.
+      const invited=id==='ads'&&day.invited(data?.firstDay)&&data?.lessons?.ads?.[0]===true;
+      save.lessons[id]=[0,1,2].map(i=>passed&&!invited||data?.lessons?.[id]?.[i]===true);
     }
     save.practice=Array.from({length:3},(_,i)=>{
       const row=data?.practice?.[i];
@@ -31,7 +34,11 @@ const Progress=(()=>{
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
     const checkpoint=day.restore(data?.firstDay);
-    if(checkpoint)save.firstDay=checkpoint;
+    if(checkpoint){
+      // A corrupt checkpoint must not skip the first lesson.
+      save.firstDay=!save.lessons.ads[0]&&(day.invited(checkpoint)||checkpoint.step==='quiz')?
+        {step:'study'}:checkpoint;
+    }
     save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
     return save;
   }

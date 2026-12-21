@@ -262,7 +262,7 @@ const TeaRoom=(()=>{
       rect(2,2+b,4,3,'#ffcf8c');
     });
   }
-  function animate(t){
+  function animate(t,props=true){
     const {desk:d,r,sky,sill,scale,side,span,height}=layout();
     const rand=rng(907);
     for(let i=0;i<46;i++){
@@ -278,11 +278,11 @@ const TeaRoom=(()=>{
       rect(x+4*Math.sin(t/1630),sill-13,6,1,'#ffd1a579');
       rect(x-6+4*Math.cos(t/2000),sill-9,4,1,'#edd7bd68');
     }
-    if(!side){
+    if(props&&!side){
       const a=Math.min(span-28,round(scale*79)+28);
       pot(a,d,t);
       if(height-d>=62)kitten(-Math.min(90,span-37),d+40,t);
     }
   }
-  return {layout,backdrop,animate,vapor,pot};
+  return {layout,backdrop,animate,vapor,pot,kitten};
 })();

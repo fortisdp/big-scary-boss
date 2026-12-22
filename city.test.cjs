@@ -119,6 +119,21 @@ test('The starting view and camera presets keep the classroom signs legible at e
   }
 });
 
+test('The sign of the bureau leaves the doorstep of the exchange in view at every zoom',()=>{
+  const {cityLayout,blocks,practiceBadge}=require('./city.js'),Camera=require('./camera.js');
+  for(const [w,h] of [[480,270],[584,270],[480,300],[420,315],[310,410],[310,671]]){
+    const l=cityLayout(w,h),spots=blocks(w,h,l);
+    for(let zoom=.75;zoom<=2.5;zoom+=.05){
+      const v=Camera.framed(l,Camera.project(l,zoom),12,spots[12]),now=blocks(w,h,l,v),s=v.scale;
+      const p=practiceBadge(12,now[12],s,w,l.dock),{x,y}=now[5];
+      // The «new» tag sticks out by three pixels to the right and six pixels up.
+      const clear=p.x+p.w+3<=x-20/s||p.y-6>=y+18/s;
+      assert.ok(clear,[w,h,zoom.toFixed(2)].join(' '));
+      assert.ok(p.x+p.w-10>=now[12].x&&p.x+10<=now[12].x,'the tip stays over the roof');
+    }
+  }
+});
+
 test('A pan across the city at normal zoom always has a nearby destination or attraction',()=>{
   const {blocks,cityLayout}=require('./city.js'),Secrets=require('./city-secrets.js');
   for(const [w,h] of [[310,336],[310,410],[310,671],[410,315],[480,300],[653,270]]){

@@ -107,8 +107,10 @@ test('The camera leaves the office, visits the next company and gives back a map
     assert.ok(seen&&time>5000,[w,h,level,time].join());
     const b=place(next),roof=b.y-ev('towerHeights['+next+']')/view().scale,l=world();
     // The general plan: wide enough to choose from, with the goal clear of the header and the card.
-    assert.ok(view().zoom<=1&&near>=view().zoom,[w,h,level].join());
-    assert.ok(b.x>20&&b.x<w-20&&roof>=44&&b.y<l.dock-30,[w,h,level,b.x,roof,b.y,l.dock].join());
+    assert.ok(view().zoom<=1.1&&near>=view().zoom,[w,h,level].join());
+    assert.ok(b.x>20&&b.x<w-20&&b.y<l.dock-30,[w,h,level,b.x,b.y,l.dock].join());
+    // The sign with its tip takes 30 pixels between the buttons and the roof.
+    assert.ok(roof>=(l.tall?63:36)+30,[w,h,level,roof].join());
     assert.equal(env.selection,next);assert.equal(ev('Guide.lit'),next);assert.equal(ev('Guide.busy'),false);
   }
 });

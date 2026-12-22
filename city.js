@@ -147,7 +147,9 @@ function practiceBadge(n,b,s,w,dock){
   const text={8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
   if(!text||b.x<8||b.x>w-8)return null;
   const width=76,h=s>2.68?17:18,roof=round(b.y-b.height/s);
-  const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2)));
+  // At a wide view the bureau's sign gives way to the doorstep of the exchange behind it.
+  const aside=n===12?round(b.x+88/s)-8-width:w;
+  const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2),aside));
   const shortcut=practiceShortcut(w);
   let ceiling=2;
   if(x<182)ceiling=49;

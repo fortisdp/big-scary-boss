@@ -8674,7 +8674,9 @@ function practiceBadge(n,b,s,w,dock){
   const text={8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
   if(!text||b.x<8||b.x>w-8)return null;
   const width=76,h=s>2.68?17:18,roof=round(b.y-b.height/s);
-  const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2)));
+  // At a wide view the bureau's sign gives way to the doorstep of the exchange behind it.
+  const aside=n===12?round(b.x+88/s)-8-width:w;
+  const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2),aside));
   const shortcut=practiceShortcut(w);
   let ceiling=2;
   if(x<182)ceiling=49;
@@ -20218,12 +20220,17 @@ const Guide=(()=>{
   function plan(n){
     const {viewWidth,viewBottom,scale}=world(),b=spot(n),tea=spot(0);
     const wide=Math.abs(b.px-tea.px)+190,high=Math.max(b.py,tea.py)-Math.min(b.py-b.height,tea.py-tea.height)+100*scale;
-    const fits=Math.min(viewWidth/wide,viewBottom/high),zoom=Math.max(.75,Math.min(1,fits));
+    // The map ends just above the northern towers: come closer until the sign fits over the roof.
+    const fits=Math.min(viewWidth/wide,viewBottom/high),room=scale*(world().tall?101:70)/(b.py-b.height);
+    const zoom=Math.max(.75,room,Math.min(1,fits));
     const w=viewWidth/zoom,h=viewBottom/zoom,s=scale/zoom;
-    const mid=(lo,hi,a,b)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,(a+b)/2));
+    const mid=(lo,hi,a,b)=>lo>hi?lo+(hi-lo)*.7:Math.max(lo,Math.min(hi,(a+b)/2));
     // Keep the header, the zoom buttons and the sign above the roof clear of the company.
-    const x=mid(b.px+60+14*s-w/2,b.px-60-14*s+w/2,b.px,tea.px);
-    const y=mid(b.py+20+40*s-h/2,b.py-b.height-(world().tall?100:78)*s+h/2,b.py-b.height/2,tea.py-40);
+    // The tallest tower leaves no room for all of them, so the sign comes first.
+    const y=mid(b.py+20+40*s-h/2,b.py-b.height-(world().tall?100:86)*s+h/2,b.py-b.height/2,tea.py-40);
+    // A door just above the card has to stand to the left of the zoom buttons.
+    const low=settled({x:b.px,y,w}).y+h/2-b.py<48*s;
+    const x=mid(b.px+60+(low?96:14)*s-w/2,b.px-60-14*s+w/2,b.px,tea.px);
     return settled({x,y,w});
   }
   // Where the tour ends. With nothing left to reach, it is the whole city.
@@ -20356,16 +20363,20 @@ const Guide=(()=>{
     if(pop<=0)return;
     const hop=reduced.matches?0:2.5*Math.abs(Math.sin(age/370)),face=hover==='place'+n?'#fff0b0':gold;
     // The header keeps its corner. A tower that reaches it gets the sign at its side.
+    const sky=x=>touring()?24:world().tall?63:x<184?52:36;
     const above=b.y-towerHeights[n]/s-h-13,near=round(Math.max(5,Math.min(W-w-5,b.x-w/2)));
-    const roof=touring()?24:world().tall?63:near<184?52:36,side=roof-above>16;
-    const y=round(side?roof+8:Math.max(roof,above)-hop);
-    let x=side?round(b.x-54/s-w-14-hop):near;
+    const low=sky(near)-above,left=round(b.x-54/s-w-14),side=low>16||low>4&&left>=5;
+    let x=side?left:near,y=side?sky(left)+8:Math.max(sky(near),above);
     // Make room for the signs of the training rooms. The tip stays over the roof.
-    if(!side)for(const [m,p] of points.entries()){
-      const q=trainingRoom(m)&&mapTargetVisible(p)&&practiceBadge(m,p,s,W,dock);
-      if(!q||y>q.y+q.h+5||y+h+8<q.y||x>q.x+q.w+4||x+w+4<q.x)continue;
-      x=round(q.x+q.w/2>b.x?Math.max(b.x+14-w,q.x-w-4):Math.min(b.x-14,q.x+q.w+4));
+    if(!side){
+      for(const [m,p] of points.entries()){
+        const q=trainingRoom(m)&&mapTargetVisible(p)&&practiceBadge(m,p,s,W,dock);
+        if(!q||y>q.y+q.h+5||y+h+8<q.y||x>q.x+q.w+4||x+w+4<q.x)continue;
+        x=round(q.x+q.w/2>b.x?Math.max(b.x+14-w,q.x-w-4):Math.min(b.x-14,q.x+q.w+4));
+      }
+      y=Math.max(y,sky(x));
     }
+    if(side)x=round(x-hop);else y=round(y-hop);
     if(x<2||y+h>dock-34)return;
     const mid=side?y+10:Math.max(x+12,Math.min(x+w-12,b.x));
     const arrow=(c,base,wide,tip)=>side?poly(c,x+w+base,mid-wide,x+w+base,mid+wide,x+w+tip,mid):

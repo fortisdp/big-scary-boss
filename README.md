@@ -1,10 +1,12 @@
 # BIG SCARY BOSS 2
 
-**[Играть в браузере](https://fortisdp.github.io/big-scary-boss/)** · [Скачать игру для запуска без интернета](https://fortisdp.github.io/big-scary-boss/download.html)
+**[Играть в браузере](https://fortisdp.github.io/big-scary-boss/)**<br>
+Обычная игра. Прогресс сохраняется в браузере.
+
+**[Тестовая версия, прогресс 100%](https://fortisdp.github.io/big-scary-boss/?test=1)**<br>
+Все уроки и собеседования пройдены, все здания открыты. Результаты не записываются, обычное сохранение не меняется.
 
 Пиксельный тренажёр по маркетингу и аналитике. Изучите 105 терминов у Мастера Ли, пройдите 21 урок и семь собеседований. Ваша цель — вырасти от стажёра до руководителя маркетинга.
-
-[Сохранённая версия с обновлённой чайной Мастера Ли](https://github.com/fortisdp/big-scary-boss/releases/tag/milestone-tea-house) · [Скачать её для игры без интернета](https://github.com/fortisdp/big-scary-boss/releases/download/milestone-tea-house/play.html)
 
 ## Первый день
 
@@ -38,9 +40,11 @@
 
 ## Как запустить
 
-Откройте игру в браузере или скачайте [play.html](./play.html) и откройте его двойным щелчком. Графика, музыка и звуки уже внутри. Если загрузка не началась, на странице файла в GitHub нажмите **Download raw file**.
+Откройте игру в браузере или [скачайте её для запуска без интернета](https://fortisdp.github.io/big-scary-boss/download.html). Файл [play.html](./play.html) открывается двойным щелчком, графика, музыка и звуки уже внутри. Если загрузка не началась, на странице файла в GitHub нажмите **Download raw file**.
 
 Прогресс сохраняется в браузере. Игра на сайте и скачанная копия могут хранить разные сохранения.
+
+Прежняя [версия с обновлённой чайной Мастера Ли](https://github.com/fortisdp/big-scary-boss/releases/tag/milestone-tea-house) сохранена отдельно, её тоже можно [скачать](https://github.com/fortisdp/big-scary-boss/releases/download/milestone-tea-house/play.html).
 
 [Видение платформы и планы развития](./VISION.md)
 

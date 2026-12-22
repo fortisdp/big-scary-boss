@@ -135,7 +135,9 @@ function resize(){
     topY=80+round((H-480)*.39);
     answerY=topY+192+round((H-480)*.13);
   }
-  ui.width=W*2;ui.height=H*2;
+  // Very dense screens draw at half density and let the browser double it exactly.
+  const dense=devicePixelRatio||1,cut=Math.ceil(scale*dense/6);
+  ui.width=round(round(W*scale)*dense/cut);ui.height=round(round(H*scale)*dense/cut);
   makeRoom();dirty=true;
 }
 function announce(){
@@ -490,7 +492,7 @@ function draw() {
       storyFrame(kind,game.job,t);
     });
     if(intro&&!reduced.matches)StoryFilm.transition(age,storyboard[slide][0]);
-    ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+    ctx=sharpen(ui,W,H);
     if(mode==='title')TitleScreen.ui(clock);
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
@@ -531,7 +533,7 @@ function draw() {
   if(!dirty&&uiKey===prevUI&&(!active||paused))return;
   prevUI=uiKey;
   used.clear();
-  ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+  ctx=sharpen(ui,W,H);
   speech(W,topY,game,miss,reduced.matches?2000:age,touchKeys,reply);
   if(showResult) resultCard(W,Math.min(H-81,answerY-6),game);
   else {

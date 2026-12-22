@@ -100,7 +100,7 @@ const Harbour=(()=>{
       const gap=big?14:11;
       task.rows.forEach((r,j)=>{
         const line=r.name+' · '+r.formula,cy=v+(j+.5)*gap;
-        if(j===task.winner)tick(cx-measure(line,1,.5)/2-10,cy);
+        if(j===task.winner)tick(cx-measure(line,1,.5)/2-13,cy);
         title(line,cx,cy,inner-20,j===task.winner?jade:Learn.text,1);
       });
       centerText(task.why,cx,v+2*gap,inner,foot-v-2*gap-2,paper,1);

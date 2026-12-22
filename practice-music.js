@@ -11,7 +11,7 @@ const PracticeMusic=(()=>{
     [0,1,2,3,0,1,5,7,0,1,5,3,4,6,5,7],
     [3,4,2,1,3,4,5,5,4,4,2,1,0,5,3,3]
   ];
-  return parts.map((pattern,k)=>{
+  const rooms=parts.map((pattern,k)=>{
     const step=[.268,.349,.448][k],bars=pattern.length,slots=k?8:6;
     function arrange(index,play){
       const i=index%slots,bar=Math.floor(index/slots)%bars;
@@ -44,5 +44,31 @@ const PracticeMusic=(()=>{
     }
     return {step,bars,slots,arrange};
   });
+  // Investigation room: a sleepy walking bass under brushed drums and a muted lead, 12/8.
+  const night=[
+    [33,52,55,60,64],[33,52,55,59,62],[38,53,57,60,64],[38,53,57,60,65],
+    [41,52,57,60,64],[40,53,56,59,62],[33,52,55,60,64],[40,50,56,59,64]
+  ];
+  const lead=[[0,76,3],[4,72,2],[9,74,3],null,[1,77,2],[6,74,4],null,[3,71,3]];
+  const inquiry={step:.226,bars:24,slots:12,arrange(index,play){
+    const i=index%12,bar=Math.floor(index/12)%24,part=Math.floor(bar/8);
+    const [root,...notes]=night[bar%8],next=night[(bar+1)%8][0];
+    const note=(id,n,length,level,pan=0,delay=0)=>play(id,n,length*this.step,level,pan,delay);
+    if(i===0){
+      notes.forEach((n,j)=>note('cloud',n,11.4,.066,j*.18-.27,j*.04));
+      note('kick',-4,1,.07);
+    }
+    if(i%3===0){
+      const walk=[root,root+7,root+12,next+(next>root?-1:2)][i/3];
+      note('bass',walk,i===9?2:2.6,i?.1:.15);
+    }
+    if(i===3||i===9)note('snare',-6,.8,.045,.12);
+    if([0,2,3,6,8,9].includes(i))note('hat',-4,.5,i%3?.024:.04,-.22);
+    if(i===5||i===8&&bar%2)notes.slice(1).forEach((n,j)=>note('keys',n,1.8,.05,-.3,j*.02));
+    if((i===2||i===11)&&bar%4===3)note('plink',notes[(bar+i)%4]+12,3,.05,.45);
+    const tune=lead[bar%8];
+    if(part!==1&&tune&&i===tune[0])note(part?'plink':'keys',tune[1],tune[2]+1,.082,.2,.012);
+  }};
+  return [...rooms,inquiry];
 })();
 if(typeof module!=='undefined')module.exports=PracticeMusic;

@@ -33,6 +33,8 @@ const Progress=(()=>{
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
+    // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
+    save.inquiry=Array.from({length:6},(_,i)=>[1,2].includes(data?.inquiry?.[i])?data.inquiry[i]:0);
     const checkpoint=day.restore(data?.firstDay);
     if(checkpoint){
       // A corrupt checkpoint must not skip the first lesson.
@@ -86,6 +88,12 @@ const Progress=(()=>{
     row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
     write(save,storage);
   }
-  return {recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  // Only the first attempt counts, because the answer is known after it.
+  function recordInquiry(save,k,solved,storage){
+    if(save.inquiry[k]!==0||k&&!save.inquiry[k-1])return false;
+    save.inquiry[k]=solved?2:1;write(save,storage);
+    return true;
+  }
+  return {recordInquiry,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

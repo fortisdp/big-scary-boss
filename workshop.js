@@ -27,7 +27,7 @@ const Workshop=(()=>{
     cityPanel(x,y,w,25,c);
     trainingCap(x+14,y+12,c);
     label('Практика',x+round((w+21)/2),y+9,c,1,'center',.5);
-    target(id,'Практика с мастером Ли. Три здания',x,y,w,25);
+    target(id,'Практика с мастером Ли. Четыре здания',x,y,w,25);
   }
   function card(info,l){
     const k=info.practice,w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
@@ -55,25 +55,33 @@ const Workshop=(()=>{
     note(x+10,y+9,w-20,45);
     Learn.hills(x+w-118,y+10,104,40,reduced.matches?0:clock);
     title('Практика',x+21,y+23,w-130,ink,2,'left');
-    title('5 задач без таймера',x+21,y+40,w-126,Learn.berry,1,'left');
-    const bh=h>=300?34:26,step=(h-72-bh)/3;
+    title('Без таймера',x+21,y+40,w-126,Learn.berry,1,'left');
+    const bh=h>=300?34:26,step=(h-72-bh)/4,roomy=step>=48;
     rooms.forEach((room,k)=>{
       const info=Practice.info(save,k),lock=info.state==='locked',c=lock?Learn.text:room.color;
       const id='lab-go-'+k,v=y+59+step*k,a=x+58,hot=id===hover;
       Learn.row(id,x+10,v,w-20,step-4,c);
       at(x+34,v+step/2-3,()=>{if(lock)ctx.globalAlpha=.55;WorkshopArt.emblem(k,0,0);});
-      title(room.title,a,v+12,w-97,c,1.5,'left');
-      title(room.task,a,v+27,w-92,paper,1,'left');
+      title(room.title,a,v+(roomy?11:10),w-97,c,1.5,'left');
+      if(roomy)title(room.task,a,v+24,w-92,paper,1,'left');
       const r=save.practice[k];
       const text=lock?info.description:r.runs?'Рекорд '+r.best+'/5 · '+r.score+' очков':'Начать тренировку';
       if(!lock&&r.runs){
-        bar(a,v+step-17,48,r.best,5,c);
-        title(text,a+56,v+step-15,w-137,c,1,'left');
-      }else title(text,a,v+step-15,w-77,lock?Learn.coral:c,1,'left');
+        bar(a,v+step-(roomy?14:17),48,r.best,5,c);
+        title(text,a+56,v+step-(roomy?12:15),w-137,c,1,'left');
+      }else title(text,a,v+step-(roomy?12:15),w-77,lock?Learn.coral:c,1,'left');
       if(!lock)Learn.arrow(x+w-26,v+17,hot?gold:c);
       else at(x+w-28,v+15,()=>{ctx.scale(.5,.5);Landmarks.lock();});
       target(id,[room.title,room.task,info.status,text,lock?'Показать на карте':'Начать'].join('. '),x+10,v,w-20,step-4);
     });
+    const {title:name,description:about}=Bureau.info(),v=y+59+step*3,a=x+58,hot=hover==='inq-enter',c='#ffbe65';
+    Learn.row('inq-enter',x+10,v,w-20,step-4,c);
+    at(x+34,v+step/2-3,()=>BureauArt.emblem(0,0));
+    title(name,a,v+(roomy?11:10),w-97,c,1.5,'left');
+    if(roomy)title('Шесть дел: улики, причина, шаг',a,v+24,w-92,paper,1,'left');
+    title(about,a,v+step-(roomy?12:15),w-77,c,1,'left');
+    Learn.arrow(x+w-26,v+17,hot?gold:c);
+    target('inq-enter',[name,about,'Начать'].join('. '),x+10,v,w-20,step-4);
     button('lab-map','Карта',x+11,y+h-bh-8,w-22,bh);
   }
   function enter(k){
@@ -85,7 +93,7 @@ const Workshop=(()=>{
     opened=list;audio.stopVoice();
     if(mode!=='lobby'){changeMode('lobby');CityCamera.reveal(selection);}
     hover='';dirty=true;
-    live.textContent=list?'Практика. Выбери здание. Цифры от 1 до 3.':mapInfo(save,selection).title;
+    live.textContent=list?'Практика. Выбери здание. Цифры от 1 до 4.':mapInfo(save,selection).title;
   }
   function mark(answer){
     const s=session;
@@ -137,6 +145,7 @@ const Workshop=(()=>{
     if(key==='Escape')id=hint?'lab-close':'lab-map';
     else if(opened){
       if(/^[1-3]$/.test(key))id='lab-go-'+(Number(key)-1);
+      if(key==='4')id='inq-enter';
     }else if(hint||s.checked){
       if(['Enter',' ','ArrowRight'].includes(key))id=hint?'lab-close':s.finished?'lab-list':'lab-next';
     }else if(['?','h','р'].includes(key.toLowerCase()))id='lab-help';
@@ -355,6 +364,6 @@ const Workshop=(()=>{
     if(s.finished)results(x,y,w,h);
     else{header(x,y,w,k);question(x,y,w,h);}
   }
-  return {draw,backdrop,art,enter,card,list,shortcut,chooseItem,keypress,description,
+  return {closeList(){opened=false;},draw,backdrop,art,enter,card,list,shortcut,chooseItem,keypress,description,
     get directory(){return opened;},get kind(){return session?.kind??-1;}};
 })();

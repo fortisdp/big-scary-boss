@@ -102,6 +102,7 @@ function makeRoom(){
   if(mode==='title')TitleScreen.skyline();
   else if(mode==='prologue')DayComic.backdrop();
   else if(mode==='practice')Workshop.backdrop();
+  else if(mode==='inquiry')Bureau.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
@@ -145,6 +146,7 @@ function announce(){
   if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':'Настройки музыки, эффектов и анимации.';
   else if(mode==='prologue')live.textContent=DayComic.description();
   else if(mode==='practice')live.textContent=Workshop.description();
+  else if(mode==='inquiry')live.textContent=Bureau.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
@@ -159,7 +161,7 @@ function announce(){
 function changeMode(next){
   CityCamera.cancel();
   mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
-  if(!inTeaRoom()&&!(mode==='prologue'&&DayComic.quiz()))TeaCat.leave();
+  if(!inTeaRoom()&&mode!=='inquiry'&&!(mode==='prologue'&&DayComic.quiz()))TeaCat.leave();
   makeRoom();
   if(next==='lobby')CityCamera.reveal(selection);
   announce();
@@ -199,6 +201,7 @@ function choose(id) {
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
+  else if(mode==='inquiry'||mode==='lobby'&&id.startsWith('inq-'))Bureau.chooseItem(id);
   else if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
   else if(mode==='title')TitleScreen.chooseItem(id);
   else if(mode==='prologue')DayComic.chooseItem(id);
@@ -353,6 +356,10 @@ document.addEventListener('keydown',e=>{
     if(Workshop.keypress(key))e.preventDefault();
     return;
   }
+  if(mode==='inquiry'){
+    if(Bureau.keypress(key))e.preventDefault();
+    return;
+  }
   if(mode==='course'){
     if(LiCourse.keypress(key))e.preventDefault();
     return;
@@ -470,7 +477,7 @@ function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
     if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
-    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='inquiry'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
@@ -480,6 +487,7 @@ function draw() {
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);
     if(mode==='prologue')DayComic.art();
     if(mode==='practice')Workshop.art(reduced.matches?800:clock);
+    if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -496,6 +504,7 @@ function draw() {
     if(mode==='title')TitleScreen.ui(clock);
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
+    else if(mode==='inquiry')Bureau.draw();
     else if(mode==='course')LiCourse.draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -577,7 +586,8 @@ function frame(now) {
   TitleScreen.update();
   const day=mode==='prologue';
   audio.cityMusic(!document.hidden&&mode==='lobby');
-  audio.practiceMusic(mode==='practice'&&!document.hidden?Workshop.kind:-1);
+  audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
+  audio.rain(!document.hidden&&mode==='inquiry');
   audio.studyMusic(!document.hidden&&(inTeaRoom()||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);

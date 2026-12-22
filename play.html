@@ -496,6 +496,267 @@ if(typeof module!=='undefined')module.exports=Practice;
 <script>
 'use strict';
 
+// Investigation cases. Six folders lie on the desk, three can be opened. The player
+// names the cause, then the next step. Every figure is checked in inquiry.test.cjs.
+const Inquiry=(()=>{
+  const limit=3;
+  // A folder holds a table: column heads, then rows of a name and its figures.
+  // 'proof' lists the folders that support the cause on their own.
+  const cases=[
+    {
+      title:'Тихая пиццерия',place:'Пиццерия',level:'Разминка',
+      brief:'Заказов с сайта было 300 в неделю, стало 180. Реклама и цены прежние. Куда пропали 120 заказов?',
+      folders:[
+        {name:'Визиты',heads:['Было','Стало'],rows:[['Люди на сайте','6 000','6 000'],['Из них новые','2 400','2 400']],
+          note:'На сайт приходит столько же людей.'},
+        {name:'Путь заказа',heads:['Было','Стало'],rows:[['Корзина','600','600'],['Адрес','480','480'],['Оплата','300','180']],
+          note:'До адреса доходят как раньше. Дальше людей меньше.'},
+        {name:'Чем платят',heads:['Было','Стало'],rows:[['Картой','120','0'],['Наличными','180','180']],
+          note:'Заказы за неделю по способу оплаты.'},
+        {name:'Отзывы',heads:['Было','Стало'],rows:[['Оценка','4,8','4,8'],['Жалобы на вкус','2','2']],
+          note:'Гости по-прежнему хвалят тесто.'},
+        {name:'Средний чек',heads:['Было','Стало'],rows:[['Чек, ₽','900','900'],['Пицц в заказе','1,5','1,5']],
+          note:'Те, кто заказал, тратят столько же.'},
+        {name:'Погода',heads:['Было','Стало'],rows:[['Дождливых дней','2','3']],
+          note:'В дождь заказывают то больше, то меньше.'}
+      ],
+      proof:[2],
+      causes:[
+        ['На сайте перестала работать оплата картой'],
+        ['Гостям разонравилась пицца из этой печи','Оценка держится на 4,8, а до адреса доходят те же 480 человек. Они хотят пиццу.'],
+        ['На сайт стало приходить меньше людей','Визитов по-прежнему 6 000. Люди пропадают не на входе, а в самом конце пути.']
+      ],
+      truth:'Картой платили 120 раз, стало 0. Наличными как было 180, так и осталось. Это ровно 120 пропавших заказов.',
+      steps:[
+        ['Починить карту и сделать пробный заказ'],
+        ['Дать всем скидку 20 % на неделю','Скидка не поможет тому, у кого не проходит карта. А остальные заплатят меньше.'],
+        ['Купить больше рекламы для сайта','Новые люди дойдут до той же сломанной оплаты. Деньги уйдут, заказов почти не прибавится.']
+      ],
+      reason:'Сначала чинят место, где люди застряли. Пробный заказ покажет, что путь снова открыт.',
+      habit:'Иди по шагам и ищи, где пропали люди'
+    },
+    {
+      title:'Книжная загадка',place:'Книжная лавка',level:'Лишние улики',
+      brief:'Раньше покупали 5 посетителей из 100, теперь 3,5. Хозяин винит сайт и просит вернуть старый. Он прав?',
+      folders:[
+        {name:'Итоги',heads:['Было','Стало'],rows:[['Визиты','2 000','4 000'],['Заказы','100','140']],
+          note:'Доля упала, но самих заказов стало больше.'},
+        {name:'Устройства',heads:['Было','Стало'],rows:[['Компьютер: визиты','1 000','1 000'],['Компьютер: заказы','80','80'],['Телефон: визиты','1 000','3 000'],['Телефон: заказы','20','60']],
+          note:'Посчитай долю заказов в каждой группе.'},
+        {name:'Источники',heads:['Было','Стало'],rows:[['Поиск','1 200','1 200'],['Подписчики','800','800'],['Новая реклама','0','2 000']],
+          note:'Визиты по источникам.'},
+        {name:'Скорость',heads:['Было','Стало'],rows:[['Загрузка, сек.','2,1','2,1'],['Ошибки в день','3','3']],
+          note:'Сайт открывается так же быстро.'},
+        {name:'Цены',heads:['Было','Стало'],rows:[['Средний чек, ₽','700','700'],['Доставка, ₽','150','150']],
+          note:'Цены никто не менял.'},
+        {name:'Отзывы',heads:['Было','Стало'],rows:[['Оценка','4,7','4,7'],['«Неудобно»','6','9']],
+          note:'Покупателей больше, и отзывов тоже.'}
+      ],
+      proof:[1],
+      causes:[
+        ['Пришло много людей с телефонов, а они и раньше покупали реже'],
+        ['Новый сайт стал хуже продавать всем, кто на него заходит','С компьютера покупают 8 из 100, как и раньше. С телефона 2 из 100, тоже как раньше.'],
+        ['Книги подорожали, поэтому люди уходят без покупки','Средний чек и доставка не изменились. Цена тут ни при чём.']
+      ],
+      truth:'С компьютера покупают 8 из 100, с телефона 2 из 100. Так было и раньше. Просто телефонов стало втрое больше, и общая доля сползла к ним.',
+      steps:[
+        ['Узнать, сколько стоили 40 новых заказов'],
+        ['Вернуть старый сайт, пока не поздно','Сайт продаёт обеим группам как раньше. Возврат ничего не исправит.'],
+        ['Сразу выключить новую рекламу','Она принесла 40 заказов. Может, они выгодны. Сначала нужна их цена.']
+      ],
+      reason:'Заказов было 100, стало 140. Хорошо это или плохо, решает цена рекламы, а не общая доля.',
+      habit:'Общая доля упала? Сначала раздели людей на группы'
+    },
+    {
+      title:'Парус без ветра',place:'Парусная школа',level:'Нехватка данных',
+      brief:'Из 100 старых заявок курс купили 30 человек, из 100 новых только 10. Директор хочет сменить менеджеров.',
+      folders:[
+        {name:'Менеджеры',heads:['Старые','Новые'],rows:[['Звонков на заявку','3','3'],['Ответ, минут','10','10']],
+          note:'Работают так же, как раньше.'},
+        {name:'Старые заявки',heads:['Купили'],rows:[['1-я неделя','10'],['2-я неделя','12'],['3-я неделя','8']],
+          note:'100 заявок. Когда люди решились на покупку.'},
+        {name:'Источники',heads:['Старые','Новые'],rows:[['Поиск','60','60'],['Друзья','40','40']],
+          note:'Люди приходят оттуда же.'},
+        {name:'Новые заявки',heads:['Число'],rows:[['Заявок','100'],['Прошло дней','7'],['Купили','10']],
+          note:'Все эти люди пришли неделю назад.'},
+        {name:'Цена курса',heads:['Старые','Новые'],rows:[['Курс, ₽','12 000','12 000'],['Рассрочка','есть','есть']],
+          note:'Условия прежние.'},
+        {name:'Соседи',heads:['Старые','Новые'],rows:[['Других школ','2','2'],['Их цена, ₽','13 000','13 000']],
+          note:'У соседей ничего не поменялось.'}
+      ],
+      proof:[1,3],
+      causes:[
+        ['Новые заявки ещё не дозрели: у них прошла только неделя'],
+        ['Менеджеры стали хуже говорить с людьми по телефону','Звонков столько же, отвечают за те же 10 минут. Улик против них нет.'],
+        ['Реклама привела случайных людей, им не нужен курс','Источники те же: 60 из поиска и 40 от друзей. Состав людей прежний.']
+      ],
+      truth:'Старые заявки за первую неделю тоже дали 10 покупок. Ещё 20 человек решились позже. Новым заявкам просто не хватило времени.',
+      steps:[
+        ['Сравнить обе группы через две недели'],
+        ['Поменять менеджеров уже сейчас','За первую неделю обе группы дали по 10 покупок. Менять людей не за что.'],
+        ['Дать скидку всем, кто не купил','Многие и так решатся на второй и третьей неделе. Скидка съест их полную цену.']
+      ],
+      reason:'Группам нужен одинаковый возраст. Через две недели новым заявкам тоже исполнится 21 день.',
+      habit:'Сравнивай группы, у которых было одинаковое время'
+    },
+    {
+      title:'Щедрая реклама',place:'Цветочная лавка',level:'Ложный след',
+      brief:'Новая реклама принесла 200 заказов по 100 ₽. Но прибыль лавки упала с 200 000 до 180 000 ₽. Почему?',
+      folders:[
+        {name:'Отчёт рекламы',heads:['Было','Стало'],rows:[['Потрачено, ₽','0','20 000'],['Заказы','0','200']],
+          note:'Агентство гордится: заказ всего за 100 ₽!'},
+        {name:'Прибыль с букета',heads:['Было','Стало'],rows:[['С заказа, ₽','500','500'],['Возвраты','4','4']],
+          note:'Без расходов на рекламу.'},
+        {name:'Все заказы',heads:['Было','Стало'],rows:[['Поиск, бесплатно','300','100'],['Реклама','0','200'],['Постоянные','100','100']],
+          note:'Откуда пришли покупатели.'},
+        {name:'Что искали',heads:['Заказы'],rows:[['Название лавки','190'],['«Купить цветы»','10']],
+          note:'Запросы людей, которые пришли из рекламы.'},
+        {name:'Соседи',heads:['Было','Стало'],rows:[['Букет у них, ₽','2 100','2 100'],['Букет у нас, ₽','2 000','2 000']],
+          note:'Цены на улице не изменились.'},
+        {name:'Отзывы',heads:['Было','Стало'],rows:[['Оценка','4,9','4,9'],['Хвалят курьера','18','21']],
+          note:'Букеты нравятся всем.'}
+      ],
+      proof:[2],
+      causes:[
+        ['Лавка платит за тех, кто раньше приходил бесплатно'],
+        ['Реклама дорогая: 100 ₽ за заказ лавке не по силам','С букета остаётся 500 ₽. Новый покупатель за 100 ₽ был бы выгоден. Но новый ли он?'],
+        ['Каждый букет стал приносить меньше прибыли','С заказа по-прежнему остаётся 500 ₽. Возвратов столько же.']
+      ],
+      truth:'Всего заказов было 400 и осталось 400. Из бесплатного поиска ушло 200, из рекламы пришло 200. А 20 000 ₽ потрачены.',
+      steps:[
+        ['Выключить рекламу в части города и сравнить'],
+        ['Удвоить бюджет: заказы ведь дешёвые','Дёшево стоят заказы, которые и так были. Вдвое больше денег уйдёт на то же самое.'],
+        ['Снизить цены, чтобы вернуть прибыль','Заказов не стало меньше. Низкая цена только урежет те самые 500 ₽ с букета.']
+      ],
+      reason:'Там, где рекламы нет, видно, сколько людей придёт само. Разница и есть её настоящая польза.',
+      habit:'Спроси, что было бы без рекламы'
+    },
+    {
+      title:'Цена аншлага',place:'Автокинотеатр',level:'Спор целей',
+      brief:'Со скидкой продали 700 билетов вместо 500. Выручка выросла, а прибыль упала со 170 000 до 133 000 ₽. Хозяину нужна прибыль.',
+      folders:[
+        {name:'Касса',heads:['Было','Стало'],rows:[['Билеты','500','700'],['Выручка, ₽','300 000','315 000']],
+          note:'Только билеты, без попкорна.'},
+        {name:'Один билет',heads:['Было','Стало'],rows:[['Цена, ₽','600','450'],['Расходы, ₽','300','300']],
+          note:'Расходы: показ, уборка и охрана на гостя.'},
+        {name:'Кто пришёл',heads:['Было','Стало'],rows:[['Впервые','100','120'],['Постоянные','400','580']],
+          note:'Скидку получили все.'},
+        {name:'Площадка',heads:['Число'],rows:[['Мест в неделю','800'],['С гостя сейчас, ₽','190']],
+          note:'150 ₽ с билета и 40 ₽ с попкорна.'},
+        {name:'Попкорн',heads:['Было','Стало'],rows:[['С гостя, ₽','40','40'],['Любимый вкус','сыр','сыр']],
+          note:'Прибыль буфета с одного гостя.'},
+        {name:'Отзывы',heads:['Было','Стало'],rows:[['Оценка','4,6','4,6'],['Просят плед','12','15']],
+          note:'Гостям нравится, но вечером холодно.'}
+      ],
+      proof:[1],
+      causes:[
+        ['С билета остаётся вдвое меньше, и 200 новых гостей это не покрыли'],
+        ['Скидка почти никого не привлекла, поэтому прибыль просела','Билетов стало на 200 больше. Гости пришли, но каждый приносит меньше.'],
+        ['Показ фильмов подорожал и съел всё, что принесла скидка','Расходы на гостя прежние: 300 ₽. Изменилась только цена билета.']
+      ],
+      truth:'Было 600 - 300 = 300 ₽ с билета, стало 450 - 300 = 150 ₽. Гостей больше в 1,4 раза, а денег с каждого билета вдвое меньше.',
+      steps:[
+        ['Вернуть прежнюю цену билета для всех'],
+        ['Держать скидку, пока не займут все места','Даже полная площадка даст 800 × 190 = 152 000 ₽. До скидки было 170 000 ₽.'],
+        ['Сделать скидку больше и позвать весь город','Мест всего 800, а с каждого гостя останется ещё меньше. Прибыль снова упадёт.']
+      ],
+      reason:'С гостя остаётся 190 ₽ вместо 340 ₽, и мест не хватит, чтобы это покрыть. Если бы целью были гости, а не прибыль, ответ мог быть другим.',
+      habit:'Смотри на прибыль, а не только на продажи'
+    },
+    {
+      title:'Спор двух кнопок',place:'Чайная лавка',level:'Честный ответ',
+      brief:'Неделю гостям сайта показывали две кнопки. Старая дала 50 покупок, новая 60. Продавец уже празднует. Что мы узнали?',
+      folders:[
+        {name:'Кто видел',heads:['Старая','Новая'],rows:[['Гости','1 000','1 000'],['Покупки','50','60']],
+          note:'Гостей делили поровну и случайно.'},
+        {name:'По дням',heads:['Старая','Новая'],rows:[['Дней впереди','3','4']],
+          note:'Лидер менялся почти каждый день.'},
+        {name:'Близнецы',heads:['Первая','Вторая'],rows:[['Гости','1 000','1 000'],['Покупки','48','61']],
+          note:'Прошлая проверка: обе кнопки были одинаковые.'},
+        {name:'План',heads:['Число'],rows:[['Нужно гостей','8 000'],['Показали','1 000']],
+          note:'На каждую кнопку, чтобы заметить рост с 5 % до 6 %.'},
+        {name:'Мнения',heads:['Старая','Новая'],rows:[['Нравится','3','12']],
+          note:'Опросили 15 друзей продавца.'},
+        {name:'Средний чек',heads:['Старая','Новая'],rows:[['Чек, ₽','800','800']],
+          note:'Покупают на одинаковую сумму.'}
+      ],
+      proof:[2,3],
+      causes:[
+        ['Пока неясно: такая разница бывает и случайно'],
+        ['Новая кнопка лучше: продаёт на 20 % больше','60 больше 50 на 20 %, это верно. Но две одинаковые кнопки однажды разошлись ещё сильнее.'],
+        ['Кнопки одинаковые: разницы между ними нет','Этого мы тоже не знаем. Гостей слишком мало, чтобы заметить небольшую разницу.']
+      ],
+      truth:'Две одинаковые кнопки дали 48 и 61 покупку: разница 13. Здесь разница 10. По 1 000 гостей мало, по плану нужно 8 000.',
+      steps:[
+        ['Продолжить до 8 000 гостей на кнопку'],
+        ['Остановить тест, пока новая впереди','Лидер менялся за неделю. Если остановиться в удачный день, можно выбрать случайность.'],
+        ['Вернуть старую кнопку и забыть о новой','Новая не проиграла. Мы пока не знаем ответа, и проверку стоит довести до конца.']
+      ],
+      reason:'Число гостей выбирают заранее и ждут его. Тогда случайный удачный день не решает за тебя.',
+      habit:'Умей сказать «пока не знаю» и назвать, чего не хватает'
+    }
+  ];
+  function shuffled(rand){
+    const list=[0,1,2];
+    for(let i=2;i>0;i--){const k=Math.floor(rand()*(i+1));[list[i],list[k]]=[list[k],list[i]];}
+    return list;
+  }
+  class Session {
+    constructor(index,rand=Math.random){
+      this.index=index;this.opened=[];this.extra=0;
+      this.phase='desk';this.cause=this.step=undefined;
+      this.orders=[shuffled(rand),shuffled(rand)];
+    }
+    get file(){return cases[this.index];}
+    get left(){return limit+this.extra-this.opened.length;}
+    // The desk stays open for reading until the cause has been named.
+    get closed(){return this.cause!==undefined;}
+    open(k){
+      if(!this.file.folders[k])return false;
+      if(this.opened.includes(k))return true;
+      if(this.closed||!this.left)return false;
+      this.opened.push(k);return true;
+    }
+    ask(){
+      if(this.closed||this.left||this.opened.length===6)return false;
+      this.extra++;return true;
+    }
+    // Options are passed by their place on the screen.
+    options(){return this.orders[this.phase==='step'?1:0].map(k=>this.file[this.phase==='step'?'steps':'causes'][k][0]);}
+    accuse(){
+      if(this.phase!=='desk'||!this.opened.length)return false;
+      this.phase='cause';return true;
+    }
+    back(){if(this.phase==='cause')this.phase='desk';}
+    pick(place){
+      const part={cause:0,step:1}[this.phase],k=this.orders[part]?.[place];
+      if(k===undefined)return undefined;
+      this[this.phase]=k;
+      this.phase=part?'stepped':'named';
+      return k===0;
+    }
+    advance(){
+      const next={named:'step',stepped:'done'}[this.phase];
+      if(!next)return false;
+      this.phase=next;return true;
+    }
+    get proved(){return this.file.proof.some(k=>this.opened.includes(k));}
+    // A lucky guess or a fourth folder still teaches, but does not earn the seal.
+    get solved(){return this.cause===0&&this.step===0&&this.proved&&!this.extra;}
+    // The habit that failed first, in the order of the investigation.
+    get slip(){return this.solved?'':this.cause!==0?'cause':!this.proved?'proof':this.step!==0?'step':'extra';}
+  }
+  // The cases open one after another. A mistake never blocks the way.
+  const available=(save,k)=>k===0||!!save.inquiry[k-1];
+  const count=(save,what)=>save.inquiry.filter(v=>what==='solved'?v===2:v>0).length;
+  return {cases,limit,Session,available,count};
+})();
+if(typeof module!=='undefined')module.exports=Inquiry;
+
+</script>
+<script>
+'use strict';
+
 const DayStory=(()=>{
   const me='КАНДИДАТ',boss='BIG SCARY BOSS',li='МАСТЕР ЛИ',thought='ПРО СЕБЯ';
   // The last shot shares its framing with the lesson that follows it.
@@ -612,6 +873,8 @@ const Progress=(()=>{
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
+    // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
+    save.inquiry=Array.from({length:6},(_,i)=>[1,2].includes(data?.inquiry?.[i])?data.inquiry[i]:0);
     const checkpoint=day.restore(data?.firstDay);
     if(checkpoint){
       // A corrupt checkpoint must not skip the first lesson.
@@ -665,7 +928,13 @@ const Progress=(()=>{
     row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
     write(save,storage);
   }
-  return {recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  // Only the first attempt counts, because the answer is known after it.
+  function recordInquiry(save,k,solved,storage){
+    if(save.inquiry[k]!==0||k&&!save.inquiry[k-1])return false;
+    save.inquiry[k]=solved?2:1;write(save,storage);
+    return true;
+  }
+  return {recordInquiry,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;
 
@@ -2954,7 +3223,9 @@ const Landmarks=(()=>{
     ['#5ec5db','#34619d','#263e75','#46ffff'],
     ['#74d598','#267f78','#1e4c59','#a0ffac'],
     ['#ed9b6b','#c9734f','#734153','#ffc664'],
-    ['#938bff','#3a68af','#343578','#73efff']
+    ['#938bff','#3a68af','#343578','#73efff'],
+    ['#e6ab88','#ac595a','#6a3e58','#ff9969'],
+    ['#6f8f8b','#8f5148','#4e2f45','#ffc46b']
   ];
   const cache=new Map();
   function roof(x,y,r,p,lights=true){
@@ -3306,6 +3577,35 @@ const Landmarks=(()=>{
     for(const [u,v] of [[-16,-71],[-6,-82],[3,-76],[16,-89]])box(u-2,v-2,5,5,1,cream);
     door(p,43);sign(0,-13,'ТРЕНД',p[3]);
   }
+  // Brick bureau: a slate roof, one late window with a hat in it and a magnifying glass.
+  function bureau(){
+    const p=palettes[12],random=rng(1212);
+    slab(0,0,45,6,['#8b8397','#6d5f78','#463e5c']);
+    slab(0,-6,39,43,p);
+    for(let k=0;k<9;k++)ribbon(0,-45+k*5,38,k%2?'#00000014':'#ffd0a01c');
+    for(const y of [-42,-25])windowRow(0,y,39,4,9,[p[3],'#ffe7a6','#3a3250','#54456a'],random);
+    ribbon(0,-29,40,'#e0a277',2);
+    both(s=>{for(const v of [-39,-1])rect(v,-49+(39-Math.abs(v))/2,2,42,'#00000022');});
+    // Hipped roof with a chimney and a dormer.
+    slab(0,-49,42,3,['#38586a','#dfa67d','#8d6070']);
+    poly(edge,-43,-53,0,-32,43,-53,15,-76,-15,-76);
+    poly('#3f6673',-40,-53,0,-34,-1,-74,-14,-74);poly('#2a4358',0,-34,40,-53,14,-74,0,-74);
+    for(let k=1;k<5;k++){line(-40+k*6,-53-k*4,0,-34-k*8,'#5b8790');line(0,-34-k*8,40-k*6,-53-k*4,'#3c5d72');}
+    rect(-14,-76,29,2,'#86adad');
+    box(18,-83,11,22,1,edge);rect(19,-82,5,20,'#a65f52');rect(24,-82,4,20,'#733f49');rect(17,-85,13,4,edge);rect(18,-84,11,2,'#dba27e');
+    box(-14,-66,24,22,2,edge);rect(-12,-64,20,18,'#ffd27c');rect(-12,-64,20,2,'#fff0b2');
+    poly(edge,-17,-64,-2,-75,13,-64);poly('#5f8d92',-13,-65,-2,-73,9,-65);
+    // Somebody is still working under the lamp.
+    oval(-2,-51,4,4,'#52304a');rect(-8,-55,13,2,'#52304a');box(-5,-59,7,5,1,'#52304a');rect(-7,-48,11,3,'#52304a');
+    rect(-2,-64,1,5,'#c98650');
+    door(p,42);
+    mounted(()=>{
+      line(8,-79,15,-72,edge,6);line(8,-79,15,-72,'#c9743f',3);
+      oval(0,-88,12,12,edge);oval(0,-88,11,11,p[3]);oval(0,-88,8,8,'#2c4a68');oval(0,-88,7,7,'#6fc1d6');
+      rect(-4,-92,4,2,'#eaffff');rect(-4,-90,2,3,'#eaffff');
+    });
+    sign(0,-13,'БЮРО',p[3]);
+  }
   function spriteFor(n){
     if(cache.has(n))return cache.get(n);
     const previous=ctx;
@@ -3313,7 +3613,7 @@ const Landmarks=(()=>{
     const image=layer(),front=layer();
     plate=front.getContext('2d');plate.translate(68,234);
     ctx=image.getContext('2d');
-    at(68,234,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
+    at(68,234,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome,null,bureau][n]);
     const shapes={image,front};
     for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
@@ -3414,7 +3714,7 @@ const Landmarks=(()=>{
         }
       }
       if(n>=8){
-        const h=[-55,-67,-80][n-8];
+        const h={8:-55,9:-67,10:-80,12:-88}[n];
         halo(0,h,48,color,.3+.13*Math.sin(time/650));
         if(n===8)spark(22,-73,cream,round(3+2*Math.sin(time/450)));
         if(n===9){
@@ -3422,6 +3722,15 @@ const Landmarks=(()=>{
           const x=-15+(2-r)*6+round(6+6*Math.sin(time/370));
           rect(x-2,h-8+8*r-3,5,7,edge);
           box(x-2,h-8+8*r-3,5,7,1,'#ffda73');rect(x-1,h-10+8*r,2,2,cream);
+        }
+        if(n===12){
+          // A glint crosses the glass, smoke rises from the chimney.
+          const f=(t=>t<1?t:-1)((time%5200)/700);
+          if(f>=0)spark(-6+round(12*f),-94+round(9*f),cream,round(1+3*Math.sin(Math.PI*f)));
+          for(let k=0;k<3;k++){
+            const u=((time+k*900)%2700)/2700;
+            ctx.save();ctx.globalAlpha=.4*(1-u);oval(23+round(5*Math.sin(u*4+k)),-88-round(u*24),2+round(u*3),2+round(u*2),'#c9c2dc');ctx.restore();
+          }
         }
         if(n===10){
           const q=[[-16,-71],[-6,-82],[3,-76],[16,-89]][Math.floor(time/510)%4];
@@ -6824,7 +7133,7 @@ const CityWorld=(()=>{
   // Trees line the far kerb of an office. An annex takes the middle of one row.
   const annex={4:22,6:22,7:36};
   function forecourt(x,y,p,n,rand){
-    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec','#ff8665'][n];
+    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec','#ff8665','#d9a05c'][n];
     diamond(x,y,60,edge);diamond(x,y-1,59,c);diamond(x,y-1,56,'#49577a');
     for(const s of [-1,1]){
       const h=s===(n%2?1:-1)&&annex[n];
@@ -7077,12 +7386,14 @@ const citySites=[
   [2,0,0,-4],[1,-7,0,1],[5,-3,0,6],[3,-5,0,-4],
   [-4,4,0,3],[-5,-5,0,2]
 ];
+// The investigation bureau stands a block north of the central park.
+const bureauSite=[0,-4,0,-2];
 // The streets across the river are offset by the width of the quay.
 function quayLot(l,row,col){
   const u=213+112*row,v=56+112*col;
   return {px:l.bridgeX+u-v,py:round(l.bridgeY+(u+v)/2),row,col};
 }
-const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101];
+const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101,99];
 function practiceShortcut(w){
   return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
 }
@@ -7104,8 +7415,8 @@ function cityLayout(w,h){
 function blocks(w,h,l=cityLayout(w,h),view={}){
   const {ox,oy,pitch,dock}=l;
   const {scale=l.scale,left:x0=l.padX,top:y0=l.padY}=view;
-  const sites=citySites.map(([i,j,sx,sy])=>({i,j,px:ox+i*pitch+sx,py:oy+j*pitch/2+sy}));
-  sites.push(quayLot(l,1,1),quayLot(l,0,3));
+  const plot=([i,j,sx,sy])=>({i,j,px:ox+i*pitch+sx,py:oy+j*pitch/2+sy});
+  const sites=[...citySites.map(plot),quayLot(l,1,1),quayLot(l,0,3),plot(bureauSite)];
   return sites.map((site,n)=>{
     const {px,py}=site;
     const x=round((px-x0)/scale),y=round((py-y0)/scale);
@@ -7122,9 +7433,12 @@ function mapTargetVisible(b){
   return b.right-b.left>=14&&b.bottom-b.top>=14;
 }
 const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
-function districtStatus(s,n){return n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
+// The rooms where Li trains the player: three workshops and the bureau.
+const trainingRoom=n=>n>=8&&n<=10||n===12;
+function districtStatus(s,n){return n===12?'training':n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
   if(n===11)return {title:'Речной вокзал',description:'Выбери рекламу для парома',state:'ferry',action:'К заданию'};
+  if(n===12)return Bureau.info();
   if(n>=8)return PracticeRules.info(save,n-8);
   const state=districtStatus(save,n),job=companies[n-1],study=companies[Progress.ids.indexOf(save.current)];
   const title=n?job.company:'Чайная Мастера Ли';
@@ -7149,6 +7463,7 @@ function enterCompany(job){
 function visit(n){
   selection=n;
   if(n===11){Harbour.start();return;}
+  if(n===12){Bureau.enter();return;}
   if(n>=8){
     if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
     Workshop.enter(n-8);return;
@@ -7156,7 +7471,7 @@ function visit(n){
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -7201,7 +7516,7 @@ function mapHeader(){
 }
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
-  const text=['Метрики','Расчёт','Графики'][n-8];
+  const text={8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
   if(!text||b.x<8||b.x>w-8)return null;
   const width=76,h=s>2.68?17:18,roof=round(b.y-b.height/s);
   const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2)));
@@ -7268,6 +7583,7 @@ function mapMarker(n,b,state,s,badge){
 }
 function vacancyCard(info,layout){
   if(info.state==='ferry'){Harbour.card(layout);return;}
+  if(info.inquiry){Bureau.card(layout);return;}
   if(info.practice!=null){Workshop.card(info,layout);return;}
   const {title,boss,skill,status,description,grade,state,action:cta}=info;
   const tall=layout.tall,mentor=state==='mentor',locked=state==='locked';
@@ -7340,11 +7656,11 @@ function cityUI(){
   for(const [n,b] of blocks(W,H,layout,view).entries()){
     if(!mapTargetVisible(b))continue;
     const info=mapInfo(save,n);
-    const badge=info.practice!=null?practiceBadge(n,b,view.scale,W,layout.dock):null;
+    const training=trainingRoom(n),badge=training?practiceBadge(n,b,view.scale,W,layout.dock):null;
     mapMarker(n,b,info.state,view.scale,badge);
-    const accessible=info.state==='ferry'?[info.title,info.description]:info.practice!=null?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
+    const accessible=info.state==='ferry'?[info.title,info.description]:training?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
-    if(info.practice!=null)bindPracticeBadge(controls.get('place'+n),b,badge);
+    if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
   ctx.restore();
   CitySecrets.controls(layout,view);
@@ -7363,6 +7679,8 @@ function cityUI(){
 // stay on the UI grid. All pointer hits use the same projection as the art.
 const CityCamera=(()=>{
   const min=.75,max=2.5;
+  // Training rooms carry a sign above the roof.
+  const signed=n=>n>=8&&n<=10||n===12;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function project(world,zoom=1,left=world.padX,top=world.padY){
     zoom=clamp(zoom,min,max);
@@ -7405,7 +7723,7 @@ const CityCamera=(()=>{
     // Leave space for roof badges, the header and the bottom card at high zoom.
     // A classroom has a second click target above its roof. Keep the sign
     // below the profile and the entrance clear of the zoom controls.
-    const lab=n>=8&&n<=10;
+    const lab=signed(n);
     const zoom=Math.min(v.zoom,lab?l.scale*(l.dock-108)/(point.height+20):l.scale*(l.dock-92)/(point.height+30));
     const s=l.scale/zoom;
     return project(l,zoom,point.px-l.viewWidth/(2*zoom),
@@ -7413,7 +7731,7 @@ const CityCamera=(()=>{
   }
   function reveal(n,always=false){
     const b=blocks(W,H,world,view)[n];
-    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(n>=8&&n<=10?74:52)){
+    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(signed(n)?74:52)){
       view=framed(world,view,n,b);
       hover='';dirty=true;
     }
@@ -9611,7 +9929,7 @@ const PracticeMusic=(()=>{
     [0,1,2,3,0,1,5,7,0,1,5,3,4,6,5,7],
     [3,4,2,1,3,4,5,5,4,4,2,1,0,5,3,3]
   ];
-  return parts.map((pattern,k)=>{
+  const rooms=parts.map((pattern,k)=>{
     const step=[.268,.349,.448][k],bars=pattern.length,slots=k?8:6;
     function arrange(index,play){
       const i=index%slots,bar=Math.floor(index/slots)%bars;
@@ -9644,6 +9962,32 @@ const PracticeMusic=(()=>{
     }
     return {step,bars,slots,arrange};
   });
+  // Investigation room: a sleepy walking bass under brushed drums and a muted lead, 12/8.
+  const night=[
+    [33,52,55,60,64],[33,52,55,59,62],[38,53,57,60,64],[38,53,57,60,65],
+    [41,52,57,60,64],[40,53,56,59,62],[33,52,55,60,64],[40,50,56,59,64]
+  ];
+  const lead=[[0,76,3],[4,72,2],[9,74,3],null,[1,77,2],[6,74,4],null,[3,71,3]];
+  const inquiry={step:.226,bars:24,slots:12,arrange(index,play){
+    const i=index%12,bar=Math.floor(index/12)%24,part=Math.floor(bar/8);
+    const [root,...notes]=night[bar%8],next=night[(bar+1)%8][0];
+    const note=(id,n,length,level,pan=0,delay=0)=>play(id,n,length*this.step,level,pan,delay);
+    if(i===0){
+      notes.forEach((n,j)=>note('cloud',n,11.4,.066,j*.18-.27,j*.04));
+      note('kick',-4,1,.07);
+    }
+    if(i%3===0){
+      const walk=[root,root+7,root+12,next+(next>root?-1:2)][i/3];
+      note('bass',walk,i===9?2:2.6,i?.1:.15);
+    }
+    if(i===3||i===9)note('snare',-6,.8,.045,.12);
+    if([0,2,3,6,8,9].includes(i))note('hat',-4,.5,i%3?.024:.04,-.22);
+    if(i===5||i===8&&bar%2)notes.slice(1).forEach((n,j)=>note('keys',n,1.8,.05,-.3,j*.02));
+    if((i===2||i===11)&&bar%4===3)note('plink',notes[(bar+i)%4]+12,3,.05,.45);
+    const tune=lead[bar%8];
+    if(part!==1&&tune&&i===tune[0])note(part?'plink':'keys',tune[1],tune[2]+1,.082,.2,.012);
+  }};
+  return [...rooms,inquiry];
 })();
 if(typeof module!=='undefined')module.exports=PracticeMusic;
 
@@ -9846,6 +10190,27 @@ class OfficeAudio {
       this.labs[id]??=CityRadio.create(this.ctx,this.songs,PracticeMusic[id]);
     }else id=-1;
     this.labs?.forEach((track,i)=>track.update(i===id));
+  }
+  // Steady rain behind a window. It follows the effects volume, so it can play without music.
+  rain(active){
+    const a=this.ctx,on=active&&a?.state==='running'&&!this.muted;
+    if(on&&!this.shower){
+      const n=a.sampleRate*3,buffer=a.createBuffer(1,n,a.sampleRate),data=buffer.getChannelData(0);
+      let low=0;
+      for(let i=0;i<n;i++){
+        low+=.055*(Math.random()*2-1-low);
+        const drop=Math.random()<.0009?.45*(Math.random()*2-1):0;
+        // The two ends fade into silence together, so the loop has no click.
+        data[i]=(low*1.7+drop+.1*(Math.random()*2-1))*Math.min(1,i/900,(n-i)/900);
+      }
+      const source=a.createBufferSource(),tone=a.createBiquadFilter(),gain=a.createGain();
+      source.buffer=buffer;source.loop=true;tone.type='lowpass';tone.frequency.value=2300;gain.gain.value=0;
+      source.connect(tone);tone.connect(gain);gain.connect(this.effects);source.start();
+      this.shower=gain;
+    }
+    if(this.shower&&this.raining!==on){
+      this.raining=on;this.shower.gain.setTargetAtTime(on?.16:0,a.currentTime,on?.7:.12);
+    }
   }
   studyMusic(active,checking){
     const play=!!(active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0);
@@ -13815,7 +14180,7 @@ const Workshop=(()=>{
     cityPanel(x,y,w,25,c);
     trainingCap(x+14,y+12,c);
     label('Практика',x+round((w+21)/2),y+9,c,1,'center',.5);
-    target(id,'Практика с мастером Ли. Три здания',x,y,w,25);
+    target(id,'Практика с мастером Ли. Четыре здания',x,y,w,25);
   }
   function card(info,l){
     const k=info.practice,w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
@@ -13843,25 +14208,33 @@ const Workshop=(()=>{
     note(x+10,y+9,w-20,45);
     Learn.hills(x+w-118,y+10,104,40,reduced.matches?0:clock);
     title('Практика',x+21,y+23,w-130,ink,2,'left');
-    title('5 задач без таймера',x+21,y+40,w-126,Learn.berry,1,'left');
-    const bh=h>=300?34:26,step=(h-72-bh)/3;
+    title('Без таймера',x+21,y+40,w-126,Learn.berry,1,'left');
+    const bh=h>=300?34:26,step=(h-72-bh)/4,roomy=step>=48;
     rooms.forEach((room,k)=>{
       const info=Practice.info(save,k),lock=info.state==='locked',c=lock?Learn.text:room.color;
       const id='lab-go-'+k,v=y+59+step*k,a=x+58,hot=id===hover;
       Learn.row(id,x+10,v,w-20,step-4,c);
       at(x+34,v+step/2-3,()=>{if(lock)ctx.globalAlpha=.55;WorkshopArt.emblem(k,0,0);});
-      title(room.title,a,v+12,w-97,c,1.5,'left');
-      title(room.task,a,v+27,w-92,paper,1,'left');
+      title(room.title,a,v+(roomy?11:10),w-97,c,1.5,'left');
+      if(roomy)title(room.task,a,v+24,w-92,paper,1,'left');
       const r=save.practice[k];
       const text=lock?info.description:r.runs?'Рекорд '+r.best+'/5 · '+r.score+' очков':'Начать тренировку';
       if(!lock&&r.runs){
-        bar(a,v+step-17,48,r.best,5,c);
-        title(text,a+56,v+step-15,w-137,c,1,'left');
-      }else title(text,a,v+step-15,w-77,lock?Learn.coral:c,1,'left');
+        bar(a,v+step-(roomy?14:17),48,r.best,5,c);
+        title(text,a+56,v+step-(roomy?12:15),w-137,c,1,'left');
+      }else title(text,a,v+step-(roomy?12:15),w-77,lock?Learn.coral:c,1,'left');
       if(!lock)Learn.arrow(x+w-26,v+17,hot?gold:c);
       else at(x+w-28,v+15,()=>{ctx.scale(.5,.5);Landmarks.lock();});
       target(id,[room.title,room.task,info.status,text,lock?'Показать на карте':'Начать'].join('. '),x+10,v,w-20,step-4);
     });
+    const {title:name,description:about}=Bureau.info(),v=y+59+step*3,a=x+58,hot=hover==='inq-enter',c='#ffbe65';
+    Learn.row('inq-enter',x+10,v,w-20,step-4,c);
+    at(x+34,v+step/2-3,()=>BureauArt.emblem(0,0));
+    title(name,a,v+(roomy?11:10),w-97,c,1.5,'left');
+    if(roomy)title('Шесть дел: улики, причина, шаг',a,v+24,w-92,paper,1,'left');
+    title(about,a,v+step-(roomy?12:15),w-77,c,1,'left');
+    Learn.arrow(x+w-26,v+17,hot?gold:c);
+    target('inq-enter',[name,about,'Начать'].join('. '),x+10,v,w-20,step-4);
     button('lab-map','Карта',x+11,y+h-bh-8,w-22,bh);
   }
   function enter(k){
@@ -13873,7 +14246,7 @@ const Workshop=(()=>{
     opened=list;audio.stopVoice();
     if(mode!=='lobby'){changeMode('lobby');CityCamera.reveal(selection);}
     hover='';dirty=true;
-    live.textContent=list?'Практика. Выбери здание. Цифры от 1 до 3.':mapInfo(save,selection).title;
+    live.textContent=list?'Практика. Выбери здание. Цифры от 1 до 4.':mapInfo(save,selection).title;
   }
   function mark(answer){
     const s=session;
@@ -13925,6 +14298,7 @@ const Workshop=(()=>{
     if(key==='Escape')id=hint?'lab-close':'lab-map';
     else if(opened){
       if(/^[1-3]$/.test(key))id='lab-go-'+(Number(key)-1);
+      if(key==='4')id='inq-enter';
     }else if(hint||s.checked){
       if(['Enter',' ','ArrowRight'].includes(key))id=hint?'lab-close':s.finished?'lab-list':'lab-next';
     }else if(['?','h','р'].includes(key.toLowerCase()))id='lab-help';
@@ -14143,8 +14517,427 @@ const Workshop=(()=>{
     if(s.finished)results(x,y,w,h);
     else{header(x,y,w,k);question(x,y,w,h);}
   }
-  return {draw,backdrop,art,enter,card,list,shortcut,chooseItem,keypress,description,
+  return {closeList(){opened=false;},draw,backdrop,art,enter,card,list,shortcut,chooseItem,keypress,description,
     get directory(){return opened;},get kind(){return session?.kind??-1;}};
+})();
+
+</script>
+<script>
+'use strict';
+
+// A detective's study on a rainy evening: window, desk lamp, case files and the cat.
+const BureauArt=(()=>{
+  const {halo}=CityPaint;
+  const edge='#14132a',brass='#ffbe65';
+  let sprite;
+  // The wall window, the far edge of the desk and the places of things on it.
+  function plan({x,y,cx,cy,scale,side}){
+    const width=side?x+8:W,desk=round(cy+55*scale)-13,floor=side?H:y+12;
+    const half=Math.min(round(width/2)-9,side?150:148);
+    const base=side?Math.min(floor-10,desk+round((floor-desk)*.62)):y-5;
+    const size=side?Math.min(1.05,width/165):Math.max(.62,Math.min(1.05,(y-31)/88));
+    return {width,desk,floor,half,top:side?39:35,sill:desk-9,base,size,cx};
+  }
+  function folder(x,y,w,h,c,papers=false){
+    if(papers){box(x+4,y-4,w-9,h,1,edge);rect(x+5,y-3,w-11,h-2,'#fff3d4');rect(x+8,y-1,w-20,1,'#c79a86');}
+    box(x-1,y-1,w+2,h+2,2,edge);rect(x,y+2,w,h-2,c);rect(x,y,round(w*.42),3,c);
+    rect(x,y+3,w,1,'#fff2c066');rect(x,y+h-2,w,2,'#00000026');
+  }
+  function backdrop(view){
+    const p=plan(view),{cx,half,top,sill,desk,width}=p,r=rng(7407);
+    rect(0,0,W,H,'#2c2743');
+    for(let a=0;a<W;a+=16){rect(a,0,1,desk,'#231f38');rect(a+1,0,1,desk,'#373052');}
+    rect(0,desk-34,W,3,'#3d3457');rect(0,desk-31,W,34,'#262039');
+    // Night street behind the glass.
+    box(cx-half-5,top-5,2*half+10,sill-top+10,2,edge);
+    box(cx-half-4,top-4,2*half+8,sill-top+8,2,'#6d4552');
+    const h=sill-top;
+    ['#172043','#1f2b52','#2a3862','#3a4670','#51537c'].forEach((c,i)=>rect(cx-half,top+round(h*i/5),2*half,Math.ceil(h/5),c));
+    ctx.save();ctx.beginPath();ctx.rect(cx-half,top,2*half,h);ctx.clip();
+    for(let j=0;j<2;j++)for(let a=cx-half;a<cx+half;){
+      const w=round(12+r()*17),d=round(h*(.2+r()*.34)*(j?.75:1.15)),c=j?'#1b2142':'#273058';
+      rect(a,sill-d,w,d,c);rect(a,sill-d,1,d,'#48548066');
+      if(r()<.3)rect(a+round(w/2),sill-d-7,1,7,c);
+      for(let v=4;v<d-3;v+=6)for(let u=3;u<w-3;u+=5)if(r()>.56)rect(a+u,sill-d+v,2,3,r()>.35?'#ffc978':'#8fb6d8');
+      a+=w+1;
+    }
+    for(const s of [-1,1]){halo(cx+s*half*.6,sill-6,27,'#ff9f5c',.38);rect(cx+s*half*.6,sill-15,1,15,edge);rect(cx+s*half*.6-2,sill-18,5,4,'#ffd48c');}
+    ctx.restore();
+    // The desk with a reading mat.
+    rect(0,desk,W,H-desk,'#4d2c3c');rect(0,desk,W,2,'#c47758');rect(0,desk+2,W,2,'#7f4650');
+    for(let i=0;i<50;i++)rect(r()*width,desk+6+r()*(H-desk),10+r()*32,1,i%3?'#432536':'#613747');
+    // Files wait in front of the lamp where the desk is deep enough.
+    if(view.side&&H-p.base>58)for(const [i,c] of ['#4f7468','#a85f58','#bd8850'].entries())
+      folder(round(width*.24)+i*4,p.base+22+i*5,round(width*.44),21,c,i===2);
+  }
+  // Curtains and bars are painted again in front of the rain.
+  function frame({cx,half,top,sill}){
+    for(const a of [cx-round(half/3),cx+round(half/3)]){rect(a-1,top,4,sill-top,edge);rect(a,top,2,sill-top,'#80505a');}
+    const v=top+round((sill-top)*.34);
+    rect(cx-half,v-1,2*half,4,edge);rect(cx-half,v,2*half,2,'#80505a');
+    for(const s of [-1,1])at(cx+s*half,top-3,()=>{
+      for(let k=0;k<4;k++){
+        const h=sill-top+3-k*k*2;
+        rect(-4+k*4,0,4,h,['#9c4350','#7f3547','#a94c55','#742f42'][k]);
+        rect(-4+k*4,h-2,4,2,'#d98a62');
+      }
+    },s>0);
+    box(cx-half-9,top-8,2*half+18,5,2,edge);rect(cx-half-7,top-7,2*half+14,2,'#cf8559');
+    box(cx-half-7,sill,2*half+14,6,1,edge);rect(cx-half-6,sill+1,2*half+12,3,'#a4615a');
+  }
+  function rain({cx,half,top,sill},t){
+    const w=2*half,h=sill-top;
+    ctx.save();ctx.beginPath();ctx.rect(cx-half,top,w,h);ctx.clip();
+    for(let i=0;i<Math.round(w/3.4);i++){
+      const f=(t*(.13+i%5*.016)+i*61.7)%(h+14),a=((Math.sin(i*12.9898)*43758.5453%1+1)*w+f*.16)%w;
+      rect(cx-half+a,top+f-10,1,4+i%3*2,i%3?'#8ba9d755':'#c2d9f377');
+    }
+    // Slow drops slide down the glass.
+    for(let i=0;i<13;i++){
+      const f=(t*(.0045+i%4*.002)+i*37)%h,a=((Math.sin(i*78.233)*24634.6345%1+1)*w)%w,u=round(1.4*Math.sin(f/7+i));
+      rect(cx-half+a+u,top+f-7,1,7,'#a8c7ee40');rect(cx-half+a+u,top+f,2,2,'#d5e8ffaa');
+    }
+    ctx.restore();
+  }
+  function lampSpot(view){
+    const p=plan(view);
+    return {x:view.side?round(p.width*.2):Math.max(25,round(W*.12)),y:p.base-2,size:p.size};
+  }
+  function lamp(view,on){
+    const {x,y,size}=lampSpot(view),h=round(43*size);
+    if(on){halo(x+7,y-h+12,round(84*size),'#ffb357',.62);halo(x+8,y-1,round(44*size),'#ffd48a',.5,.32);}
+    oval(x,y,11,4,edge);oval(x,y-1,9,3,'#c0804c');
+    path(edge,4,x,y-2,x-5,y-round(h*.5),x+3,y-h+4);path('#e0a45d',2,x,y-2,x-5,y-round(h*.5),x+3,y-h+4);
+    poly(edge,x-2,y-h-3,x+11,y-h-3,x+21,y-h+12,x-10,y-h+12);
+    poly('#347a72',x-1,y-h-1,x+10,y-h-1,x+18,y-h+10,x-7,y-h+10);
+    poly('#5fb39b',x,y-h-1,x+4,y-h-1,x+2,y-h+10,x-7,y-h+10);
+    rect(x-5,y-h+11,21,2,on?'#fff3b8':'#58566f');
+    if(hover==='inq-lamp')spark(x+19,y-h-5,paper,3);
+    return {x:Math.max(0,x-15),y:y-h-7,w:38,h:h+10};
+  }
+  function animate(t,view,options){
+    const {cx,cy,scale,side}=view,p=plan(view),{on}=options;
+    rain(p,t);frame(p);
+    if(!sprite){sprite=document.createElement('canvas');sprite.width=166;sprite.height=136;}
+    const dest=ctx;
+    ctx=sprite.getContext('2d');ctx.clearRect(0,0,166,136);
+    at(83,66,()=>masterLi(t,{...options,desk:(p.desk-cy)/scale}));
+    ctx=dest;ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(sprite,round(cx-83*scale),round(cy-66*scale),round(166*scale),round(136*scale));
+    if(!on)rect(0,0,W,H,'#0a0d2a78');
+    const hit=lamp(view,on);
+    target('inq-lamp',on?'Приглушить лампу':'Зажечь лампу',hit.x,hit.y,hit.w,hit.h);
+    TeaCat.draw({x:side?round(p.width*.68):W-round(42*p.size),y:p.base,size:p.size});
+  }
+  // Magnifying glass over a sheet of evidence.
+  function emblem(x,y){
+    at(x,y,()=>{
+      box(-13,-15,19,27,2,'#8e6a63');box(-12,-14,17,25,1,'#fff1cd');
+      for(let i=0;i<5;i++)rect(-9,-10+i*4,i%2?8:11,1,'#c08a78');
+      line(8,7,15,15,edge,6);line(8,7,15,15,'#c9743f',3);
+      oval(3,0,10,10,edge);oval(3,0,9,9,brass);oval(3,0,6,6,'#79c8dd');
+      rect(-1,-3,3,2,'#f1ffff');rect(-1,-1,1,2,'#f1ffff');
+    });
+  }
+  return {backdrop,animate,emblem,folder};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The investigation room: a shelf of six cases, then folders, a cause and a next step.
+const Bureau=(()=>{
+  const {cases,Session,available,count}=Inquiry;
+  const accent='#ffbe65',closed='#c98f58';
+  const drafts=[];
+  let session=null,folder=-1,changed=0,fresh=false,lit=true;
+  function layout(){
+    const side=W>=407;
+    const w=side?Math.min(430,round(W*.67)):W-14,h=side?Math.min(330,H-43):Math.min(404,Math.max(236,H-100));
+    const x=W-w-7,y=side?round((H+29-h)/2):H-h-7;
+    const cx=round(side?x/2:W/2);
+    const scale=side?Math.min((x-5)/143,(H-38)/175):Math.min(1.83,(y-31)/129,W/163);
+    const cy=side?round(H*.5):round(y-61*scale-2);
+    return {x,y,w,h,cx,cy,scale,side};
+  }
+  const backdrop=()=>BureauArt.backdrop(layout());
+  function art(t){
+    const age=reduced.matches?2400:clock-changed;
+    const good=session?.phase==='named'&&session.cause===0||session?.phase==='stepped'&&session.step===0;
+    BureauArt.animate(t,layout(),{on:lit,age,arrival:age,bright:good,success:good&&!reduced.matches?age:-1,
+      talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking()});
+  }
+  function info(){
+    const n=count(save),solved=count(save,'solved');
+    return {inquiry:true,state:'training',title:'Расследование',grade:'Аналитика',status:'Открыто',
+      description:n?'Разобрано '+n+' из 6 · раскрыто '+solved:'Шесть дел. Найди причину по уликам'};
+  }
+  function card(l){
+    const {title,grade,description}=info(),w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
+    cityPanel(x,y,w,h,accent);
+    const tx=x+59,end=x+w-(l.tall?11:89);
+    box(x+7,y+7,45,45,4,ink);BureauArt.emblem(x+29,y+31);
+    label(title,tx,y+8,accent,1.5,'left',.5);
+    label(grade+' · Мастер Ли',tx,y+24,paper,1,'left',.5);
+    if(l.tall||w>=406){trainingCap(x+w-49,y+10,'#68ffe2');label('Тренажёр',x+w-49,y+18,'#68ffe2',1,'center',.5);}
+    wrap(description,end-tx,1).forEach((s,i)=>label(s,tx,y+36+i*11,ice,1,'left',.5));
+    action('inq-enter','К делам',l.tall?x+9:x+w-83,l.tall?y+h-33:y+(w>=406?30:18),l.tall?w-18:75,true);
+  }
+  function enter(){
+    selection=12;session=null;folder=-1;changed=clock;
+    changeMode('inquiry');audio.mentor(4);
+  }
+  function show(next){
+    folder=-1;session=next;changed=clock;hover='';
+  }
+  function rustle(up=true){
+    audio.tone(up?900:1500,up?2100:800,.11,.13,0,'noise');audio.tone(up?1500:900,up?900:600,.09,.08,.07,'noise');
+  }
+  function react(good){
+    audio.mentor(good?3:2,good);
+    if(good)StudyFX.earn();
+    else audio.tone(360,262,.25,.1,0,'triangle');
+  }
+  function pick(k){
+    const s=session,good=s.pick(k);
+    if(good===undefined)return;
+    changed=clock;
+    // The attempt is spent as soon as an answer has been shown.
+    if(s.phase==='stepped'||!good){
+      if(Progress.recordInquiry(save,s.index,s.phase==='stepped'&&s.solved))fresh=true;
+    }
+    react(good);
+  }
+  function chooseItem(id){
+    if(id==='inq-enter'){Workshop.closeList();enter();return;}
+    if(id==='inq-lamp'){
+      lit=!lit;audio.tone(lit?700:480,lit?980:330,.05,.16,0,'triangle');
+      live.textContent=lit?'Лампа зажжена.':'Лампа приглушена. Слышно дождь.';
+      return;
+    }
+    if(mode!=='inquiry')return;
+    const s=session;
+    if(id==='inq-map'){
+      audio.stopVoice();changeMode('lobby');CityCamera.reveal(selection);
+      live.textContent=info().title;return;
+    }
+    if(id==='inq-list'||id==='inq-shelf'){show(null);audio.stopVoice();}
+    else if(id.startsWith('inq-case-')){
+      const k=Number(id.slice(9));
+      if(!cases[k]||!available(save,k)){audio.tone(290,220,.16,.08);return;}
+      // An unfinished case keeps its folders, so leaving does not give new ones.
+      if(!drafts[k]||drafts[k].phase==='done'){drafts[k]=new Session(k);fresh=false;}
+      show(drafts[k]);audio.mentor(4);
+    }else if(!s)return;
+    else if(id.startsWith('inq-folder-')){
+      const k=Number(id.slice(11));
+      if(s.phase!=='desk')return;
+      if(!s.open(k)){
+        audio.tone(290,220,.16,.08);
+        live.textContent='Три папки уже открыты. Назови причину или возьми ещё одну без печати.';
+        return;
+      }
+      folder=k;changed=clock;rustle();
+    }else if(id==='inq-close'){folder=-1;rustle(false);}
+    else if(id==='inq-more'){if(s.ask())rustle();}
+    else if(id==='inq-accuse'){if(s.accuse()){folder=-1;changed=clock;audio.mentor(3);}}
+    else if(id==='inq-desk'){s.back();rustle(false);}
+    else if(id.startsWith('inq-pick-'))pick(Number(id.slice(9)));
+    else if(id==='inq-next'&&s.advance()){
+      changed=clock;
+      if(s.phase==='done'&&s.solved)StudyFX.earn(true);else audio.mentor(3);
+    }
+    hover='';announce();
+  }
+  function keypress(key){
+    const s=session,go=['Enter',' ','ArrowRight'].includes(key),n=/^[1-6]$/.test(key)?Number(key)-1:-1;
+    let id;
+    if(key==='Escape')id=!s?'inq-map':folder>=0?'inq-close':s.phase==='cause'?'inq-desk':'inq-list';
+    else if(!s){
+      if(n>=0)id='inq-case-'+n;
+      else if(go)id='inq-case-'+Math.max(0,save.inquiry.indexOf(0));
+    }else if(folder>=0){if(go)id='inq-close';}
+    else if(s.phase==='desk'){
+      if(n>=0)id='inq-folder-'+n;
+      else if(go&&s.opened.length)id='inq-accuse';
+    }else if(s.phase==='cause'||s.phase==='step'){if(n>=0&&n<3)id='inq-pick-'+n;}
+    else if(go)id=s.phase==='done'?(s.index<5?'inq-case-'+(s.index+1):'inq-list'):'inq-next';
+    if(!id)return false;
+    choose(id);return true;
+  }
+  const table=f=>f.rows.map(([name,...v])=>name+': '+v.map((n,i)=>(f.heads[i]+' '+n)).join(', ')).join('. ');
+  function verdict(){
+    const s=session,f=s.file,step=s.phase==='stepped',k=step?s.step:s.cause;
+    const good=k===0,names=f.proof.map(i=>'«'+f.folders[i].name+'»');
+    const why=(step?f.steps:f.causes)[k][1];
+    const proof=step?'':s.proved?'Улика: папка '+names[f.proof.findIndex(i=>s.opened.includes(i))]:
+      'Улика осталась в папке '+names[0];
+    return {good,proof,title:step?(good?'Верный шаг':'Есть шаг лучше'):good?'Причина найдена':'Ложный след',
+      text:good?(step?f.reason:f.truth):why+'\n'+(step?f.steps[0][0]+'. '+f.reason:f.truth)};
+  }
+  function summary(){
+    const s=session;
+    return {'':'Причина, улика и шаг верны.',
+      cause:'Первая версия увела в сторону. Теперь этот приём с тобой.',
+      proof:'Ответ верный, но нужная папка осталась закрытой. Версии нужна улика.',
+      step:'Причина найдена, а шаг не попал в неё. Проверяй, что именно он исправит.',
+      extra:'Ответ верный. Для печати нужно уложиться в три папки.'}[s.slip];
+  }
+  function description(){
+    const s=session;
+    if(!s)return 'Расследование. Выбери дело. '+info().description;
+    const f=s.file;
+    if(folder>=0)return 'Папка '+f.folders[folder].name+'. '+table(f.folders[folder])+'. '+f.folders[folder].note;
+    if(s.phase==='desk')return f.title+'. '+f.brief+' Можно открыть папок: '+s.left;
+    if(s.phase==='done')return (s.solved?'Дело раскрыто. ':'Дело разобрано. ')+summary()+' Приём: '+f.habit;
+    if(s.phase==='cause')return 'В чём причина? '+s.options().join('. ');
+    if(s.phase==='step')return 'Что делать дальше? '+s.options().join('. ');
+    const v=verdict();
+    return [v.title,v.text,v.proof].filter(Boolean).join('. ');
+  }
+  // A round wax seal for a solved case and a plain tick for a studied one.
+  function seal(x,y,r,solved){
+    if(!solved){oval(x,y,r,r,Learn.edge);oval(x,y,r-1,r-1,'#6e7da0');Learn.tick(x,y,paper);return;}
+    for(let i=0;i<8;i++)oval(x+round(Math.cos(i*.785)*r*.72),y+round(Math.sin(i*.785)*r*.72),round(r*.42),round(r*.42),'#8f2c3e');
+    oval(x,y,r-1,r-1,'#cf4a4f');oval(x,y,r-3,r-3,'#a93445');
+    Learn.star(x,y,gold);
+  }
+  function list(x,y,w,h){
+    const {title,row,text}=Learn,n=count(save,'solved');
+    title('Дела на столе',x+12,y+18,w*.5,paper,1.5,'left');
+    title('Раскрыто '+n+' из 6',x+w-12,y+18,w*.42,n?gold:text,1,'right');
+    const top=y+34,dx=(w-22+6)/2,dy=(h-44)/3;
+    cases.forEach((c,k)=>{
+      const open=available(save,k),state=save.inquiry[k],id='inq-case-'+k;
+      const a=round(x+11+k%2*dx),b=round(top+Math.floor(k/2)*dy),u=Math.floor(dx-6),v=Math.floor(dy-5);
+      row(id,a,b,u,v,open?accent:text,state===0&&open);
+      const tone=open?hover===id?gold:paper:'#8d86a8',mid=b+round(v/2)-1;
+      if(state)seal(a+17,mid,11,state===2);
+      else{box(a+7,mid-9,20,18,3,Learn.edge);title(String(k+1),a+17,mid,18,open?accent:'#8d86a8',1.5);}
+      centerText(c.title,a+31+(u-36)/2,mid-(v>=58?26:21),u-37,v>=58?34:29,tone,1.5);
+      title(state===2?'Раскрыто':state?'Разобрано':open?c.level:'После дела '+k,a+31+(u-36)/2,mid+(v>=58?19:16),u-37,
+        state===2?gold:open?Learn.jade:'#8d86a8',1);
+      target(id,['Дело '+(k+1),c.title,c.place,state===2?'Раскрыто':state?'Разобрано':open?'Новое':'Откроется после дела '+k].join('. '),a,b,u,v);
+    });
+  }
+  function header(x,y,w){
+    const s=session,step={desk:0,cause:1,named:1,step:2,stepped:2,done:3}[s.phase];
+    Learn.title('Дело '+(s.index+1)+' · '+s.file.place,x+12,y+18,w-120,paper,1.5,'left');
+    ['Улики','Причина','Шаг'].forEach((_,i)=>{
+      const a=x+w-62+i*22;
+      if(i)rect(a-15,y+17,8,2,i<=step?accent:'#554c71');
+      box(a-5,y+12,12,12,3,i<step?Learn.jade:i===step?accent:'#554c71');
+      if(i<step)Learn.tick(a+1,y+18,ink);else label(String(i+1),a+1,y+15,i===step?ink:Learn.text,1,'center',.5);
+    });
+  }
+  function tile(k,x,y,w,h){
+    const s=session,f=s.file.folders[k],open=s.opened.includes(k),spent=!open&&!s.left;
+    const id='inq-folder-'+k,on=hover===id,lift=on&&!spent?1:0;
+    const c=spent?'#6b5a6c':open?'#f3cf8d':on?'#e9b16c':closed;
+    BureauArt.folder(x+1,y+5-lift,w-2,h-7,c,open);
+    centerText(f.name,x+w/2,y+9-lift,w-10,h-14,spent?'#b8a9b6':ink,1.25);
+    target(id,'Папка '+f.name+(open?'. Открыта':spent?'. Закрыта, три папки уже выбраны':''),x,y,w,h);
+  }
+  function desk(x,y,w,h){
+    const s=session,bottom=y+h-10,bh=h>286?32:26,top=y+34;
+    const area=bottom-top-bh-6,grid=Math.min(round(area*.52),124),caption=17;
+    const brief=area-grid-caption;
+    Learn.note(x+11,top,w-22,brief,accent);
+    centerText(s.file.brief,x+w/2,top+1,w-42,brief-7,ink,1.5,.25);
+    const cy=top+brief+round(caption/2)+1,n=s.left;
+    Learn.title(n?s.extra?'Можно открыть ещё одну папку':'Открой три папки из шести · осталось '+n:'Папки выбраны. Их можно перечитать',x+w/2,cy,w-26,n?accent:Learn.text,1);
+    const dx=(w-22+5)/3,dy=grid/2,g=top+brief+caption;
+    for(let k=0;k<6;k++)tile(k,round(x+11+k%3*dx),round(g+Math.floor(k/3)*dy),Math.floor(dx-5),Math.floor(dy-3));
+    const b=bottom-bh+2;
+    if(!s.opened.length){centerText('Подумай, какая папка быстрее всего проверит твою версию.',x+w/2,b,w-30,bh-2,Learn.text,1);return;}
+    const more=!n&&s.opened.length<6,mw=more?Math.min(104,round(w*.36)):0;
+    if(more)Learn.button('inq-more','Ещё папка',x+11,b,mw,bh,false,'Открыть ещё одну папку. Дело останется без печати');
+    Learn.button('inq-accuse','Назвать причину',x+11+(more?mw+5:0),b,w-22-(more?mw+5:0),bh,!n,undefined,1);
+  }
+  function reading(x,y,w,h){
+    const f=session.file.folders[folder],bottom=y+h-10,bh=h>286?32:26,top=y+36;
+    const page=bottom-bh-6-top,left=x+23,right=x+w-23,n=f.heads.length;
+    Learn.note(x+11,top,w-22,page,accent);
+    Learn.title(f.name,left,top+13,w-60,Learn.berry,2,'left');
+    const dy=Math.min(23,Math.floor((page-26-13-32)/f.rows.length)),size=dy>=17?1.5:1;
+    const wide=Math.max(...f.rows.flatMap(r=>r.slice(1)).concat(f.heads).map(s=>measure(s,size,.5)))+11;
+    const column=i=>right-(n-1-i)*wide,head=top+30;
+    f.heads.forEach((s,i)=>label(s,column(i),head-3,'#87606a',1,'right',.5));
+    f.rows.forEach((r,j)=>{
+      const v=head+7+j*dy;
+      if(j%2===0)box(left-5,v,right-left+10,dy-1,2,'#f3d9a866');
+      const room=column(0)-wide-left+8,t=measure(r[0],size,.25)<=room?size:1;
+      label(r[0],left,v+round((dy-7*t)/2),ink,t,'left',.25);
+      r.slice(1).forEach((s,i)=>label(s,column(i),v+round((dy-7*size)/2),'#2c5a9c',size,'right',.5));
+    });
+    const end=head+7+dy*f.rows.length;
+    centerText(f.note,x+w/2,end+3,w-54,Math.min(46,top+page-end-9),ink,1.25,.25);
+    Learn.button('inq-close','К папкам',x+11,bottom-bh+2,w-22,bh,true,undefined,-1);
+  }
+  function question(x,y,w,h){
+    const s=session,cause=s.phase==='cause',bottom=y+h-10,bh=h>286?30:25,c=x+w/2;
+    let top=y+34;const end=cause?bottom-bh-4:bottom+2;
+    const dy=Math.min(cause?56:58,Math.floor((end-top-18)/3)),spare=end-top-18-3*dy;
+    if(spare>58){
+      Learn.note(x+11,top,w-22,spare-5,accent);
+      centerText(cause?s.file.brief:s.file.truth,c,top+1,w-42,spare-13,ink,1.5,.25);top+=spare;
+    }else top+=Math.floor(spare/2);
+    Learn.title(cause?'В чём причина?':'Что делать дальше?',c,top+7,w-30,accent,1.5);
+    s.options().forEach((text,k)=>{
+      const id='inq-pick-'+k,v=top+18+k*dy,u=dy-4,on=hover===id;
+      Learn.row(id,x+11,v,w-22,u,accent);
+      box(x+19,v+round(u/2)-10,18,18,3,on?gold:Learn.edge);
+      Learn.title(String(k+1),x+28,v+round(u/2)-1,15,on?ink:accent,1);
+      centerText(text,x+42+(w-60)/2,v+1,w-66,u-4,on?gold:paper,1.5);
+      target(id,text,x+11,v,w-22,u);
+    });
+    if(cause)Learn.button('inq-desk','Перечитать папки',x+11,bottom-bh+2,w-22,bh,false,undefined,-1);
+  }
+  function response(x,y,w,h){
+    const v=verdict(),bottom=y+h-10,bh=h>286?32:26,c=x+w/2,tint=v.good?Learn.jade:Learn.coral;
+    Learn.title(v.title,c,y+43,w-30,tint,h>267?2:1.5);
+    const top=y+56,foot=v.proof?17:3,page=bottom-bh-top-foot;
+    Learn.note(x+11,top,w-22,page,tint);
+    centerText(v.text,c,top+1,w-42,page-7,ink,1.5,.25);
+    if(v.good)StudyFX.sweep(x+11,top,w-22,page);
+    if(v.proof)Learn.title(v.proof,c,top+page+9,w-26,session.proved?gold:Learn.coral,1);
+    Learn.button('inq-next',session.phase==='named'?'Дальше':'Итог дела',x+11,bottom-bh+2,w-22,bh,true,undefined,1);
+  }
+  function results(x,y,w,h){
+    const s=session,bottom=y+h-10,bh=h>286?32:26,c=x+w/2,solved=s.solved;
+    const b=bottom-bh+2,top=y+34,area=b-top-5,last=s.index===5;
+    const r=area>190?19:13,first=r*2+6;
+    seal(c,top+r,r,solved);
+    Learn.title(solved?'Дело раскрыто!':'Дело разобрано',c,top+first+7,w-30,solved?gold:paper,area>190?2:1.5);
+    const page=Math.min(92,round(area*.36)),p=b-page-6;
+    const note=fresh?summary():summary()+' Печать даёт только первая попытка.';
+    centerText(note,c,top+first+16,w-34,p-top-first-17,Learn.text,1.25);
+    Learn.note(x+11,p,w-22,page,solved?gold:Learn.jade);
+    Learn.title('Приём сыщика',c,p+11,w-50,Learn.berry,1);
+    centerText(s.file.habit,c,p+17,w-44,page-26,ink,1.5,.5);
+    const half=round((w-27)*.4);
+    Learn.button('inq-shelf','Все дела',x+11,b,last?w-22:half,bh,last);
+    if(!last)Learn.button('inq-case-'+(s.index+1),'Дело '+(s.index+2),x+16+half,b,w-27-half,bh,true,undefined,1);
+  }
+  function draw(){
+    const {x,y,w,h,cx,cy,scale}=layout(),s=session;
+    StudyFX.draw(cx,cy,scale);
+    if(s)Learn.button('inq-list','Дела',6,6,61);else Learn.button('inq-map','Карта',6,6,61);
+    soundControl(W-33,6,audio.muted);
+    const name=s?s.file.title:'Расследование',size=measure(name,1.5,.5)<W-158?1.5:1,tw=measure(name,size,.5)+27;
+    Learn.frame(round((W-tw)/2),6,tw,27,accent);
+    Learn.title(name,W/2,18,tw-14,accent,size);
+    Learn.frame(x,y,w,h,accent);
+    if(!s){list(x,y,w,h);return;}
+    header(x,y,w);
+    if(folder>=0)reading(x,y,w,h);
+    else if(s.phase==='desk')desk(x,y,w,h);
+    else if(s.phase==='cause'||s.phase==='step')question(x,y,w,h);
+    else if(s.phase==='done')results(x,y,w,h);
+    else response(x,y,w,h);
+  }
+  return {info,card,enter,layout,backdrop,art,draw,chooseItem,keypress,description,get session(){return session;}};
 })();
 
 </script>
@@ -16382,6 +17175,7 @@ function makeRoom(){
   if(mode==='title')TitleScreen.skyline();
   else if(mode==='prologue')DayComic.backdrop();
   else if(mode==='practice')Workshop.backdrop();
+  else if(mode==='inquiry')Bureau.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
@@ -16425,6 +17219,7 @@ function announce(){
   if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':'Настройки музыки, эффектов и анимации.';
   else if(mode==='prologue')live.textContent=DayComic.description();
   else if(mode==='practice')live.textContent=Workshop.description();
+  else if(mode==='inquiry')live.textContent=Bureau.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
@@ -16439,7 +17234,7 @@ function announce(){
 function changeMode(next){
   CityCamera.cancel();
   mode=next;paused=false;tapped=-1;hover='';dirty=true;keys.blur();
-  if(!inTeaRoom()&&!(mode==='prologue'&&DayComic.quiz()))TeaCat.leave();
+  if(!inTeaRoom()&&mode!=='inquiry'&&!(mode==='prologue'&&DayComic.quiz()))TeaCat.leave();
   makeRoom();
   if(next==='lobby')CityCamera.reveal(selection);
   announce();
@@ -16479,6 +17274,7 @@ function choose(id) {
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
+  else if(mode==='inquiry'||mode==='lobby'&&id.startsWith('inq-'))Bureau.chooseItem(id);
   else if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
   else if(mode==='title')TitleScreen.chooseItem(id);
   else if(mode==='prologue')DayComic.chooseItem(id);
@@ -16633,6 +17429,10 @@ document.addEventListener('keydown',e=>{
     if(Workshop.keypress(key))e.preventDefault();
     return;
   }
+  if(mode==='inquiry'){
+    if(Bureau.keypress(key))e.preventDefault();
+    return;
+  }
   if(mode==='course'){
     if(LiCourse.keypress(key))e.preventDefault();
     return;
@@ -16750,7 +17550,7 @@ function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
     if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
-    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='inquiry'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
@@ -16760,6 +17560,7 @@ function draw() {
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);
     if(mode==='prologue')DayComic.art();
     if(mode==='practice')Workshop.art(reduced.matches?800:clock);
+    if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -16776,6 +17577,7 @@ function draw() {
     if(mode==='title')TitleScreen.ui(clock);
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
+    else if(mode==='inquiry')Bureau.draw();
     else if(mode==='course')LiCourse.draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -16857,7 +17659,8 @@ function frame(now) {
   TitleScreen.update();
   const day=mode==='prologue';
   audio.cityMusic(!document.hidden&&mode==='lobby');
-  audio.practiceMusic(mode==='practice'&&!document.hidden?Workshop.kind:-1);
+  audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
+  audio.rain(!document.hidden&&mode==='inquiry');
   audio.studyMusic(!document.hidden&&(inTeaRoom()||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);

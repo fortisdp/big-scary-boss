@@ -466,7 +466,7 @@ function draw() {
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
     if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
-    if(!dirty&&clock-prevArt<(mode==='title'||StudyFX.active()||TeaCat.active()?33:intro||mode==='prologue'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
     if(mode==='lobby'){

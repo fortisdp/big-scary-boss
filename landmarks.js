@@ -503,5 +503,5 @@ const Landmarks=(()=>{
       }
     });
   }
-  return {paint,lock};
+  return {paint,lock,image:n=>spriteFor(n).image};
 })();

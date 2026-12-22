@@ -236,9 +236,9 @@ const TeaRoom=(()=>{
       ctx.restore();
     }
   }
-  function pot(x,y,t){
+  function pot(x,y,t,held=false){
     at(x,y,()=>{
-      oval(0,6,25,5,'#321f34');oval(0,4,23,4,'#543044');
+      if(!held){oval(0,6,25,5,'#321f34');oval(0,4,23,4,'#543044');}
       path(edge,6,13,-14,21,-18,26,-15,24,-5,15,0);
       path('#598984',2,15,-14,22,-16,25,-13,22,-6,15,-1);
       poly(edge,-9,-10,-29,-20,-31,-15,-17,1,-9,3);
@@ -246,7 +246,7 @@ const TeaRoom=(()=>{
       box(-18,-18,36,26,10,edge);box(-15,-16,30,21,8,'#285066');box(-13,-15,22,16,6,jade);
       rect(-9,-12,5,2,'#b4b48f');rect(-14,-4,28,2,'#cf995d');
       box(-12,-21,24,6,2,edge);rect(-8,-19,16,2,'#f2bd6e');oval(0,-22,4,3,edge);
-      vapor(-26,-20,t);
+      if(!held)vapor(-26,-20,t);
     });
   }
   function kitten(x,y,t){

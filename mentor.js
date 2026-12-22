@@ -144,6 +144,13 @@ function masterLi(t,options={}){
     ax=round(-42-6*point+beat*4);
     ay=round(43-point*10+beat*(options.practice===1?5:2)-m.nod*6);
   }
+  // In the pouring shot the near arm follows the handle of the pot.
+  if(options.serving){
+    sleeve(-39,45,true);
+    box(24,39,19,14,5,ink);box(26,41,15,10,4,rose);
+    for(let i=0;i<3;i++)box(28+i*4,41,4,7,2,skin);
+    return;
+  }
   sleeve(ax,ay,false);
   at(ax,ay,()=>{
     if(options.practice>=0)WorkshopArt.tool(options.practice,t,point);

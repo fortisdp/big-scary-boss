@@ -134,5 +134,5 @@ const TeaCat=(()=>{
     target('petCat','Погладить рыжего кота',round(x-35*size),round(y-41*size),
       round(70*size),round(50*size));
   }
-  return {face,spot,pose,draw,active,pet,leave};
+  return {face,spot,pose,body,draw,active,pet,leave};
 })();

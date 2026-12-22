@@ -2,7 +2,7 @@
 
 const CityWorld=(()=>{
   const {edge,cream,diamond,slab,halo,light,streetLamp,tree,tower,person}=CityPaint;
-  let ground,layer,layout,points,lamps=[],steam=[],lanes=[],boatPath;
+  let ground,back,layer,layout,points,lamps=[],steam=[],lanes=[],scenes=[],boats=[],hoist;
   function road(x,y,p,rand){
     diamond(x,y,p-12,'#15192e');
     diamond(x,y+1,p-14,'#474d77');
@@ -28,8 +28,8 @@ const CityWorld=(()=>{
       }
     }
   }
-  function park(x,y,p,rand){
-    // A shallow circular basin at the end of the pedestrian square.
+  function park(x,y){
+    // A shallow circular basin at the end of the pedestrian square. Its jets are animated.
     for(const [r,c] of [[51,'#aa7e80'],[48,'#ecc192'],[45,'#604c6e'],[39,'#9b7180'],[32,'#433854']])
       oval(x,y,r,round(r*.48),c);
     for(let k=0;k<16;k++){
@@ -37,16 +37,38 @@ const CityWorld=(()=>{
       rect(x+42*Math.cos(a)-1,y+20*Math.sin(a)-1,3,2,'#ffdf90');
     }
     for(const s of [-1,1]){
-      for(let i=0;i<5;i++)tree(x+s*(21+i*10),y+s*(31-i*5),7+i%3,i===2);
+      for(let i=0;i<5;i++)tree(x+s*(21+i*10),y-31+i*5,7+i%3,i===2);
       streetLamp(x+55*s,y+2);lamps.push([x+55*s,y-11,cream]);
     }
     for(const [r,c] of [[29,edge],[27,'#b7aac0'],[24,'#57729e'],[22,'#1f7d9c'],[19,'#3db5d2']])
       oval(x,y-1,r,round(r/2),c);
-    for(const s of [-1,1])for(let j=0;j<3;j++){
-      const d=j*4;path('#b2faff',1,x,y-26+d,x+6*s,y-28+d,x+(13-d/2)*s,y-22+d,x+16*s,y-4);
+    for(const [r,c] of [[9,edge],[8,'#cdbabb'],[6,'#4fa8c4']])oval(x,y-12,r,round(r*.45),c);
+    rect(x-3,y-11,7,9,edge);rect(x-2,y-10,5,8,'#a58d9c');rect(x-2,y-10,2,8,'#d9c6c0');
+    for(const s of [-1,1]){
+      for(let i=0;i<3;i++)CityPaint.bush(x+s*(24+i*9),y+30-i*4,5,i===1);
+      CityPaint.bench(x+s*40,y+17,s>0);
     }
-    rect(x-3,y-31,6,28,'#54b8fd');rect(x-1,y-32,3,25,cream);halo(x,y-17,35,'#58dbff',.8);
-    for(let i=0;i<6;i++)lamps.push([x+rand()*30-15,y-6-rand()*25,'#bcf7ff']);
+  }
+  const cargo=[['#c07869','#993e4f','#572f4e'],['#6591a9','#346587','#233958'],['#e8a05f','#ab5e43','#713e4c']];
+  function container(x,y,colors){
+    slab(x,y,14,10,colors);
+    for(let m=2;m<14;m+=3){
+      rect(x-m,y-m/2-2,1,8,'#ffffff40');
+      rect(x+m,y-m/2-2,1,8,'#14132b80');
+    }
+  }
+  // The crane unloads this barge. Its middle berth is left for the moving container.
+  function barge(x,y){
+    const {iso,face,seam,block,pane}=CityPaint;
+    at(x,y,()=>{
+      face('#0c17386e',[-9,-31,-3],[11,-31,-3],[11,51,-3],[-9,51,-3]);
+      face(edge,[-9,-24,2],[0,-34,3],[9,-24,2],[9,49,2],[9,49,-4],[-9,49,-4]);
+      face('#7a3048',[9,-24,1],[9,48,1],[9,48,-3],[9,-24,-3]);face('#99404f',[-8,48,1],[8,48,1],[8,48,-3],[-8,48,-3]);
+      face('#6b6d8f',[-8,-24,2],[0,-32,2],[8,-24,2],[8,48,2],[-8,48,2]);seam('#f0c48a',1,[-8,48,2],[8,48,2],[8,-24,2],[0,-32,2]);
+      container(...iso(0,-16,2),cargo[1]);container(...iso(0,16,2),cargo[0]);
+      block(-6,31,2,12,13,10,['#e6d3c4','#fff0d6','#b8939c']);pane(-4,44,6,8,4,'u','#ffd98f');for(const v of [32,38])pane(6,v,6,4,4,'v','#ffd98f');
+      const [a,b]=iso(0,36,12);rect(a,b-8,1,8,edge);light(a,b-9,cream,9);
+    });
   }
   function crane(x,y){
     const iron='#432d4b',beam='#e69442';
@@ -62,81 +84,60 @@ const CityWorld=(()=>{
     rect(x-26,y-84,89,8,iron);
     for(let i=-25;i<59;i+=7)path(beam,1,x+i,y-83,x+i+3,y-77,x+i+7,y-83);
     rect(x-26,y-85,89,2,'#ffbb57');rect(x-27,y-78,91,2,'#c96e3c');
+    slab(x-19,y-70,6,8,['#7c8aa8','#4d5678','#27324f']);
     box(x+2,y-79,14,13,2,edge);rect(x+5,y-77,9,9,beam);rect(x+7,y-76,6,5,cream);
-    rect(x+47,y-76,1,26,iron);rect(x+50,y-76,1,26,iron);
-    box(x+46,y-53,7,7,2,edge);rect(x+48,y-51,3,3,gold);
     lamps.push([x,y-100,red],[x+62,y-85,red]);
+    hoist=[x,y];
   }
-  function cottage(x,y,r,rand){
-    const roof=rand()>.5?'#aa4c59':'#406c91';
-    slab(x,y,r,13,['#904757','#8c7893','#555676']);
-    const b=y-13,d=r/2;
-    poly(edge,x-r-3,b,x-r/2,b-d-10,x+2,b-d-13,x+r+3,b,x,b+d+3);
-    poly(roof,x-r-2,b-1,x-r/2,b-d-9,x+r/2,b-8,x,b+d);
-    poly('#703e5a',x-r/2,b-d-9,x,b-d-10,x+r+1,b-1,x+r/2,b-7);
-    path('#dd9481',1,x-r-1,b,x,b+d,x+r+1,b);
-    for(const s of [-1,1])for(let k=0;k<3;k++)rect(x+s*(5+k*5),y+d-10-k*2.5,3,4,rand()>.6?'#ffde9d':'#273c62');
-    rect(x-3,y+d-6,5,6,edge);
+  // One container travels from the barge to the stacks and back again. Every stop is
+  // [second, place, rope]: place 0 is the barge, place 1 the stack, rope 1 is lowered.
+  const berth=[24,-39],stack=[49,-27];
+  const shift=[[0,0,0],[2,0,1],[3,0,1],[5,0,0],[9,1,0],[11,1,1],[12,1,1],[14,1,0],[18,1,0],[20,1,1],[21,1,1],[23,1,0],[27,0,0],[29,0,1],[30,0,1],[32,0,0],[36,0,0]];
+  function lift(t){
+    if(!hoist)return;
+    const [x,y]=hoist,now=t/1000%36,n=shift.findIndex(([at])=>at>now)-1;
+    const [[a,p,r],[b,o,s]]=[shift[n],shift[n+1]],q=(now-a)/(b-a),ease=q*q*(3-2*q);
+    const place=p+(o-p)*ease,rope=r+(s-r)*ease,[u,floor]=berth.map((v,i)=>round(v+(stack[i]-v)*place));
+    const hook=round(-55+(floor+55)*rope),held=now>=2.5&&now<11.5||now>=20.5&&now<29.5;
+    const [cu,cv]=held?[u,hook]:now>=11.5&&now<20.5?stack:berth;
+    container(x+cu,y+cv,cargo[2]);
+    rect(x+u-4,y-77,9,4,edge);rect(x+u-3,y-76,7,2,'#ffbb57');
+    for(const k of [-3,3])rect(x+u+k,y-73,1,hook-10+73,edge);
+    rect(x+u-5,y+hook-12,11,3,edge);rect(x+u-4,y+hook-11,9,1,'#ffbb57');
   }
-  function port(x,y,rand){
-    for(let j=0;j<4;j++){
-      const x0=x-30+j*16,y0=y-12+j*8;
-      slab(x0,y0,14,14,['#796886','#614769','#353652']);
-      for(let i=0;i<4;i++)line(x0-8+i*3,y0-14+i*1.5,x0+2+i*3,y0-19+i*1.5,'#c98782');
-    }
-    for(const u of [-21,-5]){
-      const a=x+u,b=y+u/2-5;
-      rect(a-4,b-47,8,36,edge);rect(a-2,b-47,4,36,'#ab5659');
-      for(let j=0;j<3;j++)rect(a-3,b-42+j*10,6,4,'#e7ac89');
-      steam.push([a,b-47,rand()*2400]);
-    }
-    tree(x-45,y+4,8);tree(x-57,y-3,6);
-    for(const s of [-1,1]){
-      for(let j=0;j<3;j++)slab(x+s*(25+j*10),y-s*(14-j*5),8,6,['#c07f69','#a95350','#704863']);
-      streetLamp(x+s*23,y+18);
+  // Smoke leaves a chimney as a thin trail, spreads and drifts off with the breeze.
+  function smoke(x,y,t,size){
+    for(let k=0;k<6;k++){
+      const q=(t/5600+k/6)%1,r=round((1+q*4.4)*size);
+      const u=round(x+q*q*13*size+Math.sin(q*7+x)*1.5),v=round(y-1-q*38*size);
+      ctx.save();ctx.globalAlpha*=.36*Math.min(1,q*9)*(1-q);
+      oval(u,v,r,r,'#cbbfe0');
+      if(r>1)oval(u-1,v-1,r-1,r-1,'#f3e8f2');
+      ctx.restore();
     }
   }
-  function billboard(x,y){
-    // The local cinema advertises the game above a row of late-night shops.
-    slab(x,y,34,18,['#555b85','#695576','#473456']);
-    CityPaint.ribbon(x,y-17,35,'#fa8e6e',2);
-    for(const s of [-1,1])for(let i=0;i<5;i++){
-      const a=x+s*(5+i*6),b=round(y+2-i*3);
-      rect(a-2,b,4,8,edge);rect(a-1,b+1,3,6,i%3?'#ffe69b':'#ff8d71');
-    }
-    for(const s of [-1,1])rect(x+s*18,y-38,3,24,edge);
-    box(x-35,y-49,71,31,3,edge);box(x-33,y-47,67,27,2,'#d16671');rect(x-31,y-45,63,23,'#401e44');
-    label('BIG SCARY',x,y-43,'#ff9a76',1,'center',0);
-    label('BOSS',x,y-33,'#fff0a9',1,'center',1);
-    for(let i=0;i<7;i++)rect(x-30+i*10,y-47,2,1,cream);
-    halo(x,y-35,46,'#ff574a',.44,.67);
-    lamps.push([x-32,y-46,'#ffd071'],[x+31,y-46,'#ffd071']);
-    streetLamp(x+28,y+13);tree(x-33,y+4,6);
+  function port(x,y,rand,flip){
+    at(x,y,()=>{
+      for(let j=0;j<4;j++){
+        const a=-30+j*16,b=-12+j*8;
+        slab(a,b,14,14,flip?['#5f6f8d','#46587a','#2c3657']:['#796886','#614769','#353652']);
+        for(let i=0;i<4;i++)line(a-8+i*3,b-14+i*1.5,a+2+i*3,b-19+i*1.5,flip?'#86a9bd':'#c98782');
+        for(const k of [-9,-5])rect(a+k,b-5+(k+14)/2,3,5,j%2?'#ffcf83':'#3a3a5e');
+      }
+      for(const u of flip?[-13]:[-21,-5]){
+        const b=u/2-5;
+        rect(u-4,b-47,8,36,edge);rect(u-2,b-47,4,36,'#ab5659');
+        for(let j=0;j<3;j++)rect(u-3,b-42+j*10,6,4,'#e7ac89');
+        steam.push([x+(flip?-u:u),y+b-47,rand()*2400]);
+      }
+      tree(-45,4,8);tree(-57,-3,6);
+      for(const s of [-1,1]){
+        for(let j=0;j<3;j++)slab(s*(25+j*10),-s*(14-j*5),8,6,['#c07f69','#a95350','#704863']);
+        streetLamp(s*23,18);
+      }
+    },flip);
   }
-  function arcade(x,y){
-    // A bright open-air diner on the promenade.
-    slab(x-15,y+1,27,15,['#90c9ca','#7284a4','#475474']);
-    for(const dx of [-23,-15,-7]){
-      rect(x+dx-2,y-14,5,12,edge);rect(x+dx-1,y-13,3,8,'#ffc581');
-    }
-    for(const s of [-1,1]){
-      rect(x+s*27,y-18,4,26,edge);rect(x+s*27+1,y-18,2,26,'#ffbf82');
-    }
-    slab(x,y-12,44,6,['#5682a1','#ab365b','#802955']);
-    diamond(x,y-18,41,'#eb5a5f');diamond(x,y-18,34,'#f9c284');diamond(x,y-18,31,'#7e4961');
-    CityPaint.ribbon(x,y-15,44,'#ffb764',2);
-    for(const sign of [-1,1])for(let i=0;i<6;i++)rect(x+sign*(3+7*i),y+5-i*3.5,3,2,cream);
-    rect(x+15,y-45,2,27,edge);
-    box(x-4,y-53,41,16,3,edge);box(x-2,y-51,37,12,2,'#ef595f');
-    label('24/7',x+16,y-49,cream,1,'center',1);
-    halo(x+16,y-45,27,'#ff5b57',.64);halo(x,y+3,44,'#ffbe69',.66,.61);
-    for(const [u,v] of [[-41,9],[-24,19],[-6,26]]){
-      oval(x+u,y+v,6,3,edge);rect(x+u-1,y+v-5,2,5,edge);
-      oval(x+u,y+v-5,5,2,'#ff9868');rect(x+u-1,y+v-9,2,4,paper);
-    }
-    streetLamp(x+39,y+14,false);
-  }
-  function streetFurniture(x,y,n,rand){
+  function streetFurniture(x,y,n){
     for(const side of [-1,1]){
       for(let i=0;i<4;i++){
         const a=x+side*(44+i*6),b=round(y+17-i*3);
@@ -152,61 +153,30 @@ const CityWorld=(()=>{
         rect(a-3,b-14,7,4,'#499ba9');rect(a-2,b-13,5,1,'#ffeaa7');
       }
     }
-    const sign=n%2?1:-1;
-    if(n===1||n===0||n===2){
-      const a=x+sign*55,b=y-14;
-      tree(a,b,8,n===0);tree(a+sign*13,b+5,7,n===0);
-    }
-    if(n===0)for(const s of [-1,1]){
-      tree(x+s*51,y+5,8,true);
-      light(x+s*26,y+18,'#ffd180',10);
-    }
-    if(n===4||n===7||n===6){
-      const a=x+sign*53,b=y-11;
-      tower(a,b,13,n===7?36:22,rand,false);
-      CityPaint.ribbon(a,b-11,13,n===7?'#58f0ff':'#898fff');
-    }
   }
-  function neighbourhood(x,y,p,row,rand){
-    const tall=row<0;
-    if(row>=2&&rand()>.37){
-      for(const [a,b] of [[0,-18],[-36,0],[39,1],[0,18]]){
-        cottage(x+a,y+b,18,rand);tree(x+a+20,y+b+5,6);
-      }
-    }else{
-      const lots=[[0,-23],[-43,0],[-6,1],[38,2],[0,22]];
-      for(const [a,b] of lots){
-        const r=round(13+rand()*9);
-        const h=round((tall?24:12)+rand()*(row< -1?67:row===-1?31:20));
-        tower(x+a,y+b,r,h,rand,tall);
-        if(rand()>.42)lamps.push([x+a,y+b-h+1,'#ffc465']);
-      }
-    }
-    if(rand()>.3)streetLamp(x+44,y+20,false);
-    for(let i=0;i<4;i++)tree(x-39-i*10,y+22-i*5,5+round(rand()*2));
-  }
+  // Trees line the far kerb of an office. An annex takes the middle of one row.
+  const annex={4:22,6:22,7:36};
   function forecourt(x,y,p,n,rand){
     const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec','#ff8665'][n];
-    if(n===0){
-      diamond(x,y,p-24,'#34635d');diamond(x,y,p-31,'#193955');
-      diamond(x,y,65,'#dac086');diamond(x,y,63,'#524463');
-    }
     diamond(x,y,60,edge);diamond(x,y-1,59,c);diamond(x,y-1,56,'#49577a');
     for(const s of [-1,1]){
-      for(let j=0;j<5;j++){
-        const k=round((.45+.34*rand())*p);
-        const u=y-(p-k)*.5+11+rand()*9;
-        tree(x+k*s,u,round(5+rand()*6),n===0||n===3&&j%2);
+      const h=s===(n%2?1:-1)&&annex[n];
+      for(let j=0;j<4;j++){
+        const k=45+j*11,v=y-round((p-k)/2)+15;
+        if(h&&j===2){
+          tower(x+53*s,y-11,13,h,rand,false);
+          CityPaint.ribbon(x+53*s,y-22,13,n===7?'#58f0ff':'#898fff');
+        }
+        if(!h||j===3)tree(x+k*s,v,6+Math.floor(rand()*3),n===3&&j%2>0);
       }
       const k=round(p*.48);
-      streetLamp(x+s*k,y+(p-k)*.5-9,n!==7&&n!==4);
+      streetLamp(x+s*k,y+(p-k)*.5-14,n!==7&&n!==4);
     }
   }
-  function quayLine(x){return layout.oy+layout.pitch*layout.river/2-(x-layout.ox)/2;}
+  const quayLine=x=>River.quayLine(layout,x);
   function freightYard(bridgeX){
     const {width,bottom}=layout;
     const rand=rng(922);
-    const cargo=[['#c07869','#993e4f','#572f4e'],['#6591a9','#346587','#233958'],['#e8a05f','#ab5e43','#713e4c']];
     for(let x=0;x<width;x++){
       const y=quayLine(x);
       rect(x,y+146,1,23,edge);rect(x,y+147,1,20,'#303451');
@@ -217,27 +187,10 @@ const CityWorld=(()=>{
       }
     }
     // The through road runs on from the bridge through the dockyards.
-    for(let i=124;bridgeX+i<width;i++){
+    for(let i=112;bridgeX+i<width;i++){
       const x=bridgeX+i,y=quayLine(x)+i;
       rect(x,y-10,1,23,edge);rect(x,y-9,1,20,'#424561');
       if(i%13<6)rect(x,y,1,1,'#eaaa75');
-    }
-    for(let x=bridgeX-57;x<width+25;x+=64){
-      const y=quayLine(x)+129;
-      if(y>bottom+45||Math.abs(x-bridgeX-131)<36)continue;
-      for(let j=0;j<3;j++){
-        const u=x+j*16-16,v=y+8-j*8;
-        for(let k=0;k<(rand()>.6?2:1);k++){
-          const h=v-10*k;
-          slab(u,h,14,10,cargo[Math.floor(rand()*3)]);
-          for(let m=2;m<14;m+=3){
-            rect(u-m,h-m/2-2,1,8,'#ffffff40');
-            rect(u+m,h-m/2-2,1,8,'#14132b80');
-          }
-        }
-      }
-      streetLamp(x-28,y+29,false);
-      light(x+13,y-24,'#ff7649');
     }
     // A second street lattice starts on the far side of the quay. The bridge
     // continues between the first two columns, never through a building.
@@ -252,20 +205,49 @@ const CityWorld=(()=>{
         lots.push({x,y,row,col});
       }
     }
-    lots.sort((a,b)=>a.y-b.y);
+    return lots.sort((a,b)=>a.y-b.y);
+  }
+  // Low houses, sports and workshops keep the south bank calm next to the harbour.
+  const quayside={
+    0:{'-3':'works','-2':'basketball','-1':'fountain',0:'market',1:'row',6:'gazebo'},
+    1:{'-2':'homes','-1':'depot',0:'quarter',2:'homes',3:'row',4:'quarter',5:'oak'},
+    2:{'-1':'glass',0:'quarter',1:'homes',2:'works',4:'football'},
+    3:{0:'gazebo',2:'quarter',3:'homes'},
+    4:{1:'homes',2:'garden'}
+  };
+  function southBank(lots,attractions,bridgeX){
+    const {width,bottom}=layout,rand=rng(922);
+    for(let x=bridgeX-57;x<width+25;x+=64){
+      const y=quayLine(x)+129;
+      // Leave the road off the bridge and the foot of the crane free.
+      if(y>bottom+45||[131,262].some(d=>Math.abs(x-bridgeX-d)<36))continue;
+      for(let j=0;j<3;j++){
+        // The crane needs one low stack to put its load on.
+        const high=rand()>.6&&!(x===bridgeX+327&&j===0)?2:1;
+        for(let k=0;k<high;k++)container(x+j*16-16,y+8-j*8-10*k,cargo[Math.floor(rand()*3)]);
+      }
+      streetLamp(x-28,y+29,false);
+      light(x+13,y-24,'#ff7649');
+    }
+    // The crane stands on the quay wall, clear of the road that leaves the bridge.
+    const foot=[bridgeX+262,quayLine(bridgeX+262)+122];
+    barge(foot[0]+berth[0],foot[1]+berth[1]+3);crane(...foot);
     for(const {x,y,row,col} of lots){
+      const own=rng(6100+row*211+(col+20)*37);
       const active=points.findIndex(b=>b.row===row&&b.col===col);
       if(active>=0){
         const {px,py}=points[active];
-        forecourt(px,py,112,active,rand);
-        streetFurniture(px,py,active,rng(732+active));continue;
+        forecourt(px,py,112,active,own);
+        streetFurniture(px,py,active);continue;
       }
+      const spot=attractions.find(p=>p.row===row&&p.col===col),corner=Pastimes.quay(row,col);
+      if(spot){CitySecrets.paint(spot);continue;}
+      if(corner){Pastimes.draw(corner,x,y,lamps);continue;}
       if(Harbour.lot(x,y,row,col,lamps))continue;
-      const a=(col+2*row+1000)%8;
-      const kind=row===0?['market','row','garden','depot','row','depot','court','orchard'][a]:
-        ['court','depot','towers','glass','towers','row','depot','towers'][a];
-      if(kind==='towers')neighbourhood(x,y,112,0,rand);
+      const kind=quayside[row]?.[col]||'homes';
+      if(kind==='homes'||kind==='quarter')Townscape[kind](x,y,own,steam);
       else Districts.draw(kind,x,y,lamps);
+      if(Districts.lively.has(kind))scenes.push([kind,x,y]);
     }
     // A lit pedestrian promenade and moorings continue past the freight depot.
     for(let x=bridgeX-111;x> -48;x-=53){
@@ -273,65 +255,11 @@ const CityWorld=(()=>{
       if(y>bottom-88)continue;
       streetLamp(x,y+132,true);tree(x-14,y+140,8);tree(x+12,y+126,7,true);
       if((bridgeX-x-111)%159!==0)continue;
-      for(let i=0;i<28;i++)rect(x-i,y+108-i*.5,7,3,i%4?'#976364':'#664754');
-      for(const s of [-1,1]){
-        const a=x-11+s*13,b=y+98-7*s;
-        poly(edge,a-13,b-6,a-3,b-6,a+13,b+3,a+10,b+7,a-5,b+3);
-        poly('#e5b697',a-11,b-5,a-3,b-4,a+11,b+3,a+8,b+5,a-4,b+1);
-        line(a-2,b,a-2,b-17,cream);
-        poly(s<0?'#58bed5':'#fa7366',a,b-16,a+9,b-2,a,b-5);
-        light(a,b-16,cream,7);
-      }
-    }
-  }
-  function water(rand,bridgeX){
-    const {width,height}=layout;
-    for(let x=0;x<width;x++){
-      const y=quayLine(x);
-      rect(x,y-3,1,120,'#22345c');
-      for(const [off,c] of [[-3,'#9297af'],[-2,'#686a8c'],[1,'#3a3d68'],[6,'#1b2244'],
-        [10,'#294c78'],[18,'#283e75'],[36,'#21396f'],[69,'#283f75'],[93,'#334877'],[103,'#202342'],[109,'#956d7c'],[113,'#443f68']])
-        rect(x,y+off,1,121-off,c);
-      if(y+113<height)rect(x,y+113,1,height,'#3e4165');
-    }
-    for(let i=0;i<width*3;i++){
-      const x=rand()*width,d=rand()*91;
-      rect(x,quayLine(x)+d+9,2+rand()*7,1,rand()>.54?'#73bbf23b':'#13234966');
-    }
-    for(let x=8;x<width;x+=31){
-      const y=quayLine(x);
-      rect(x,y,4,11,edge);
-      const c=rand()>.55?'#ffac64':'#4bc6ff';
-      halo(x,y+21,22,c,.21,1.37);
-      for(let k=0;k<10;k++)rect(x-3+rand()*5,y+10+rand()*30,rand()*7,1,c+'70');
-    }
-    freightYard(bridgeX);
-  }
-  function bridge(x,y,deck){
-    if(deck){
-      for(let i=-29;i<148;i++){
-        const a=x+i,b=y+i/2;
-        rect(a,b-10,1,29,edge);rect(a,b-9,1,19,'#704363');rect(a,b-7,1,14,'#272942');
-        rect(a,b-5,1,10,'#4e4766');if(i%13<6)rect(a,b,1,1,'#eaaa75');
-        rect(a,b+11,1,3,'#a35b62');
-      }
-      return;
-    }
-    for(const side of [-1,1]){
-      for(let j=0;j<2;j++){
-        const a=x+18+j*80,b=y+9+j*40+side*9;
-        rect(a-4,b-42,9,47,edge);rect(a-2,b-40,5,43,'#8f4359');rect(a-2,b-37,1,39,'#ff8663');
-        rect(a-3,b-40,7,2,'#f3a967');
-        if(side===-1)rect(a-2,b-36,4,19,'#d47360');
-        lamps.push([a,b-43,red]);light(a,b-42,'#ff5656');
-      }
-      for(let i=-19;i<137;i++){
-        const v=(i-18)/80,a=x+i,b=y+i/2+side*9;
-        const drop=(v<0?-v:v>1?v-1:2.75*v*(1-v))*43;
-        const top=round(b-40+Math.min(37,drop*(v<0||v>1?2:1)));
-        if(i%7===0)rect(a,top,1,b-top,'#64384c');
-        rect(a,top-1,1,3,'#512f4c');rect(a,top-1,1,1,'#ee896c');
-      }
+      // The jetty nearest to the terminal belongs to the ferry.
+      const ferry=Math.abs(x-points[11].px+91)<30;
+      for(let i=0;i<28;i++)rect(x-i,y+(ferry?105:108)-i*.5,7,ferry?7:3,i%4?'#976364':'#664754');
+      if(ferry)for(const i of [2,14,26])rect(x-i,y+102-i*.5,2,5,edge);
+      else for(const s of [-1,1])boats.push([x-12+s*14,y+98-7*s,s<0?'#58bed5':'#fa7366']);
     }
   }
   function build(){
@@ -343,7 +271,7 @@ const CityWorld=(()=>{
     ground=document.createElement('canvas');ground.width=width;ground.height=height;
     ctx=ground.getContext('2d');
     const rand=rng(3541),plots=[];
-    lamps=[];steam=[];lanes=[];
+    lamps=[];steam=[];lanes=[];scenes=[];boats=[];
     rect(0,0,width,height,'#272946');
     const span=Math.ceil(width/2/p)+1;
     const from=-Math.ceil(oy*2/p)-2,to=Math.ceil((height-oy)*2/p)+2;
@@ -355,58 +283,53 @@ const CityWorld=(()=>{
     }
     lanes=MotorPool.routes(layout,rand).filter(([s,b])=>!Townscape.lane(layout,s,b));
     const {bridgeX,bridgeY}=layout;
-    boatPath={bridgeX,bridgeY};
-    water(rand,bridgeX);
-    bridge(bridgeX,bridgeY,true);
+    River.water(layout,rand);River.prepare();
+    const southLots=freightYard(bridgeX);
+    Townscape.rails(layout);
+    // Lots beyond the tram street get their own layer, because the tram passes in front.
+    back=document.createElement('canvas');back.width=width;back.height=oy;
     layer=document.createElement('canvas');layer.width=width;layer.height=height;
-    ctx=layer.getContext('2d');
+    const far=back.getContext('2d'),near=layer.getContext('2d');
+    ctx=far;
     Townscape.station(layout,lamps);
+    ctx=near;
     Gardens.draw(layout);
     Townscape.walks(layout,lamps,rng(816));
     const attractions=CitySecrets.places(layout);
     for(const {x,y,i,j} of plots){
+      ctx=Townscape.behindTram(i,j)?far:near;
+      // A seed per plot keeps every other building in place when one of them changes.
+      const own=rng(5000+(i+20)*97+(j+30)*1009);
       const n=points.findIndex(b=>b.i===i&&b.j===j);
-      if(n>=0){
-        forecourt(points[n].px,points[n].py,p,n,rand);
-        streetFurniture(points[n].px,points[n].py,n,rng(732+n));continue;
+      if(n===0)continue;
+      if(n>0){
+        forecourt(points[n].px,points[n].py,p,n,own);
+        streetFurniture(points[n].px,points[n].py,n);continue;
       }
       if(Gardens.contains(i,j,layout)||Townscape.grove(i,j))continue;
-      const spot=attractions.find(q=>q.i===i&&q.j===j);
+      const spot=attractions.find(q=>q.i===i&&q.j===j),corner=Pastimes.site(i,j);
       if(spot){
-        const a=spot.x,b=spot.base;
-        if(spot.id!=='pool'){
-          diamond(x,y,78,'#414867');diamond(x,y,74,'#253352');
-          for(const s of [-1,1]){
-            line(x+s*58,y+3,x+s*12,y+26,'#737693',2);
-            for(let k=0;k<4;k++)tree(x+s*(62-10*k),y-4-5*k,6+k%3,spot.id==='coffee'&&k===2);
-            if(spot.id==='cinema'||spot.id==='light'){
-              slab(x+s*41,y+7,12,9,['#65749a','#7e5876','#333b5f']);
-              CityPaint.ribbon(x+s*41,y,12,s>0?'#ea9267':'#a574d0');
-            }
-          }
-        }
-        if(spot.id==='pool')park(a,b,Math.min(p,106),rand);
-        else if(spot.id==='coffee')arcade(a,b);
-        else if(spot.id==='cinema'){
-          crane(a-33,b-10);
-          billboard(a,b);
-        }else CitySecrets.kiosk(spot);
-      }else if(j+i===river-1&&i>2&&i%2===1)port(x,y,rand);
+        if(spot.id==='pool')park(x,y);
+        else CitySecrets.paint(spot);
+      }else if(corner)Pastimes.draw(corner,x,y,lamps);
+      else if(j+i===river-1&&i>2&&i%2===1)port(x,y,own,i%4===1);
       else{
-        const district=Districts.site(i,j);
-        if(district)Districts.draw(district,x,y,lamps);
-        else Townscape.neighbourhood(i,j,x,y,rand,lamps,cottage);
+        const kind=Districts.site(i,j)||Townscape.kind(i,j);
+        if(Districts.lively.has(kind))scenes.push([kind,x,y]);
+        if(Townscape.lots[kind])Townscape.lots[kind](x,y,own,steam,lamps);
+        else Districts.draw(kind,x,y,lamps);
       }
     }
+    ctx=near;
+    at(bridgeX,bridgeY,River.truss);
+    for(const [x,y] of River.beacons())lamps.push([bridgeX+x,bridgeY+y,red]);
+    southBank(southLots,attractions,bridgeX);
     for(let x=14;x<width;x+=62){
       if(Math.abs(x-bridgeX)<36)continue;
       streetLamp(x,quayLine(x)-3,x%4===0);
     }
-    if(bridgeX+150<width+35)crane(bridgeX+158,quayLine(bridgeX+158)+153);
-    bridge(bridgeX,bridgeY,false);
-    CitySecrets.fixture(layout);
     const haze=ctx.createLinearGradient(0,0,0,oy*.89);
-    haze.addColorStop(0,'#4c5081a8');haze.addColorStop(.66,'#6652ac2d');haze.addColorStop(1,'#283a6800');
+    haze.addColorStop(0,'#4c508170');haze.addColorStop(.6,'#6652ac22');haze.addColorStop(1,'#283a6800');
     rect(0,0,width,oy,haze);
     for(const {x,y,i,j} of plots){
       if((i+j)%4===0)halo(x+45,y+14,59,'#337cf7',.32,.56);
@@ -425,20 +348,6 @@ const CityWorld=(()=>{
       const x=(k*width+t/130)%(width+14)-7,y=b+x*s/2-10;
       if(visible(x,y)&&y<quayLine(x)-14&&y<bottom+15)person(x,y,t,colors[i%5]);
     }
-    const rand=rng(511);
-    for(let k=0;k<148;k++){
-      const x=rand()*width,d=rand()*89+11,y=quayLine(x)+d;
-      if(y>bottom+50)continue;
-      const v=(Math.sin(t/520+k)+1)/2;
-      rect(x+v*3,y,2+v*6,1,d<28?'#e9f3ff83':'#70ccff8e');
-    }
-    const x=(t/71+boatPath.bridgeX-58)%(width+55)-28;
-    at(x,quayLine(x)+57,()=>{
-      poly('#97cbec80',-28,6,-17,3,4,-3,-16,9,-28,14);
-      poly(edge,-14,2,9,-9,17,-7,9,1,-6,10,-14,8);
-      poly('#dd8a6b',-14,2,9,-9,17,-7,7,-1,-5,5,-14,6);
-      slab(-1,0,7,6,['#ffdfb4','#c36b66','#684360']);light(4,-7,cream,8);
-    });
   }
   function draw(t){
     const cityView=CityCamera.view;
@@ -447,22 +356,23 @@ const CityWorld=(()=>{
     const visible=(x,y,r=60)=>x>x0-r&&x<x0+w+r&&y>y0-r&&y<y0+h+r;
     ctx.save();ctx.imageSmoothingEnabled=false;
     ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.translate(-x0,-y0);
-    ctx.drawImage(ground,0,0);traffic(t,visible);ctx.drawImage(layer,0,0);
+    ctx.drawImage(ground,0,0);River.draw(layout,t,visible);traffic(t,visible);
+    ctx.drawImage(back,0,0);Townscape.tram(layout,t);ctx.drawImage(layer,0,0);
 
+    // Windows and lanterns breathe softly. Aviation lights pulse a little stronger.
     for(const [i,[x,y,c]] of lamps.entries()){
-      if(visible(x,y,9)&&(t+377*i)%2240<1290)light(x,y,c,7);
+      if(!visible(x,y,9))continue;
+      const wave=Math.sin(t/(c===red?620:1500)+i*2.4);
+      ctx.save();ctx.globalAlpha=c===red?.5+.5*wave:.74+.26*wave;light(x,y,c,7);ctx.restore();
     }
-    for(const {i,j,px,py} of points){
-      const cycle=round(t/840)+i*89+j*19;
-      const n=Math.abs(cycle%7);
-      if(n>3)continue;
-      const offset=18+6*n;
-      rect(px-offset,py+round(10-offset*.5),2,3,'#fff49daf');
-    }
-    for(const [x,y,seed] of steam)for(let i=0;i<4;i++){
-      const d=((t+seed)/125+i*7)%28;
-      oval(round(x+Math.sin(d*.31)*3+d*.46),round(y-d),round(3+d/4),round(3+d/6),'#c7b3e030');
-    }
+    for(const [x,y,seed,size=1] of steam)if(visible(x,y,50))smoke(x,y,t+seed,size);
+    Harbour.sailing(points[11],t);
+    for(const [x,y,sail] of boats)if(visible(x,y))at(x,y,()=>River.mooring(sail,t+x*37));
+    if(visible(layout.bridgeX+60,layout.bridgeY,140))River.bulbs(layout,t);
+    lift(t);
+    for(const [kind,x,y] of scenes)if(visible(x,y,90))Districts.animate(kind,x,y,t);
+    Pastimes.animate(layout,t,visible);
+    CitySecrets.loops(layout,t,visible);
     for(const [n,b] of points.entries()){
       const {px:x,py:y}=b;
       if(!visible(x,y,towerHeights[n]+66))continue;
@@ -470,10 +380,9 @@ const CityWorld=(()=>{
       const state=districtStatus(save,n);
       Landmarks.paint(n,x,y,state,selection===n,t);
     }
-    if(visible(layout.ox-277,layout.oy-532,190))Townscape.tram(layout,t);
     Townscape.busker(layout,t);
     Gardens.animate(layout,t);
-    Harbour.sailing(points[11],t);
+    Harbour.gulls(layout,t,visible);
     const vignette=ctx.createRadialGradient(x0+w/2,y0+h*.4,h*.21,x0+w/2,y0+h*.4,Math.hypot(w,h)/2);
     vignette.addColorStop(0,'#14123b00');vignette.addColorStop(.72,'#15194206');vignette.addColorStop(1,'#110f3566');
     rect(x0,y0,w,h,vignette);

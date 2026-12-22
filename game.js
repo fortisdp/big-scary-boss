@@ -2,7 +2,7 @@
 
 const stage=document.querySelector('#game');
 const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
-const room=document.createElement('canvas'),cityFrame=document.createElement('canvas');
+const room=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
 const query=new URLSearchParams(window.location.search);
@@ -85,16 +85,10 @@ function makeRoom(){
   const viewport=city?cityLayout(W,H):{width:W,height:H};
   if(city){
     CityCamera.prepare(viewport);
-    // The world stays cached at native resolution. Only copy the visible
-    // rectangle, with room for the widest permitted zoom, into the frame.
-    const w=Math.ceil(viewport.viewWidth/.75),h=Math.ceil(viewport.viewHeight/.75);
-    if(cityFrame.width!==w||cityFrame.height!==h){cityFrame.width=w;cityFrame.height=h;}
-    if(scene.width!==viewport.viewWidth||scene.height!==viewport.viewHeight){
-      scene.width=viewport.viewWidth;scene.height=viewport.viewHeight;
-    }
     cityBackground();
     return;
   }
+  Object.assign(scene.style,{width:'',height:'',imageRendering:''});
   const {width,height}=viewport;
   if(room.width!==width||room.height!==height){
     room.width=width;room.height=height;
@@ -116,6 +110,14 @@ function makeRoom(){
     if(mode==='intro')storyBackdrop(storyboard[slide][0],game.job);
     else floorArt(game.id);
   });
+}
+// One pixel of the scene is one pixel of the world at any zoom. The browser scales the
+// finished picture once, so thin outlines stay whole when the map is zoomed out.
+function cityScene(){
+  const {world:l,view:{zoom}}=CityCamera,seen=[l.viewWidth/zoom,l.viewHeight/zoom],[w,h]=seen.map(Math.ceil);
+  if(scene.width!==w||scene.height!==h){scene.width=w;scene.height=h;}
+  const sharp=stage.clientWidth*devicePixelRatio>=seen[0];
+  Object.assign(scene.style,{width:w/seen[0]*100+'%',height:h/seen[1]*100+'%',imageRendering:sharp?'':'auto'});
 }
 function resize(){
   const vw=window.visualViewport?.width||innerWidth, vh=window.visualViewport?.height||innerHeight;
@@ -468,14 +470,10 @@ function draw() {
     if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
     if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
+    if(mode==='lobby')cityScene();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
-    if(mode==='lobby'){
-      const viewport=ctx,{zoom}=CityCamera.view;
-      ctx=cityFrame.getContext('2d');
-      cityArt(reduced.matches?0:clock);
-      ctx=viewport;ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(cityFrame,0,0,cityFrame.width*zoom,cityFrame.height*zoom);
-    }else ctx.drawImage(room,0,0);
+    if(mode==='lobby')cityArt(reduced.matches?0:clock);
+    else ctx.drawImage(room,0,0);
     const study=inTeaRoom();
     if(mode==='title')TitleScreen.draw(reduced.matches?2400:clock);
     if(mode==='prologue')DayComic.art();

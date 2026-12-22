@@ -2,7 +2,7 @@
 
 // Unique silhouettes keep workplaces identifiable even before they unlock.
 const Landmarks=(()=>{
-  const {slab,diamond,ribbon,edge,cream,windowRow,roofVent,halo,light}=CityPaint;
+  const {slab,diamond,ribbon,edge,cream,caption,windowRow,roofVent,halo,light}=CityPaint;
   const palettes=[
     ['#47aaa2','#b24849','#702c43','#ffab47'],
     ['#db7860','#ba5445','#743854','#ffb048'],
@@ -45,11 +45,19 @@ const Landmarks=(()=>{
     box(-11,y-19,23,4,1,edge);rect(-10,y-18,21,2,p[3]);
     for(let k=0;k<3;k++)rect(-8-k*2,y+k*2,17+4*k,2,['#9991a6','#737196','#52547b'][k]);
   }
+  // A name plate is kept on its own sheet as well, to be painted again above the glow.
+  let plate;
+  function mounted(paint){
+    const scene=ctx;
+    paint();ctx=plate;paint();ctx=scene;
+  }
   function sign(x,y,msg,c,fill='#1b2344'){
     const w=measure(msg)+10;
-    box(x-w/2-1,y-1,w+2,16,3,edge);
-    box(x-w/2,y,w,13,2,c);box(x-w/2+1,y+1,w-2,11,2,fill);
-    label(msg,x,y+3,c,1,'center');rect(x-w/2+4,y+13,w-8,1,'#080f22');
+    mounted(()=>{
+      box(x-w/2-1,y-1,w+2,16,3,edge);
+      box(x-w/2,y,w,13,2,c);box(x-w/2+1,y+1,w-2,11,2,fill);
+      caption(msg,x,y+3,c);rect(x-w/2+4,y+13,w-8,1,'#080f22');
+    });
   }
   function pagoda(){
     const p=palettes[0];
@@ -102,8 +110,11 @@ const Landmarks=(()=>{
     for(let j=-12;j<15;j+=4)line(j-13,-29-j/2,j+13,-16-j/2,'#7881a0');
     roofVent(-17,-22,6);
     door(p,33);
-    box(-21,-28,44,16,3,edge);box(-19,-26,40,12,2,'#783449');
-    label('MEDIA',1,-24,cream,1,'center',.5);
+    for(const x of [-15,15])rect(x,-13,3,6,edge);
+    mounted(()=>{
+      box(-21,-28,44,16,3,edge);box(-19,-26,40,12,2,'#783449');
+      caption('MEDIA',1,-24,cream);
+    });
     line(12,-35,18,-28,edge,5);line(12,-35,18,-28,gold,2);
     oval(9,-37,8,8,edge);oval(9,-37,6,6,'#ff5141');oval(7,-39,2,2,'#ffac6e');oval(22,-38,3,3,cream);
   }
@@ -213,7 +224,7 @@ const Landmarks=(()=>{
       box(x-3,y,7,11,3,edge);rect(x-1,y+2,3,7,'#ff855b');rect(x,y+3,1,4,cream);
     }
     oval(0,-47,15,15,edge);oval(0,-47,12,12,'#ffc05d');oval(0,-47,10,10,'#68223f');
-    label('$',0,-54,paper,2,'center',.5);
+    caption('$',0,-54,paper,2);
     door(p,43);sign(0,-19,'БАНК','#ffb495','#672d48');
   }
   function nexus(){
@@ -359,9 +370,11 @@ const Landmarks=(()=>{
     if(cache.has(n))return cache.get(n);
     const previous=ctx;
     const layer=()=>{const c=document.createElement('canvas');c.width=136;c.height=272;return c;};
-    const image=layer();ctx=image.getContext('2d');
+    const image=layer(),front=layer();
+    plate=front.getContext('2d');plate.translate(68,234);
+    ctx=image.getContext('2d');
     at(68,234,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
-    const shapes={image};
+    const shapes={image,front};
     for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
       for(let x=-d;x<=d;x++)for(let y=-d;y<=d;y++)ctx.drawImage(image,x,y);
@@ -497,11 +510,14 @@ const Landmarks=(()=>{
       if(n===0)for(const s of [-1,1])halo(30*s,-6,15,'#ff7833',.74);
       if(n===1)halo(5,-33,24,'#ff7b3a',.35);
       if(n===7)halo(14,-160,31,'#4ffbee',.67);
-      if(n&&n<8&&(time/800+n*.46)%2<1){
+      if(n&&n<8){
+        // The roof beacon fades in and out.
         const y=[-70,-38,-59,-89,-98,-123,-145,-219][n];
-        light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);
+        ctx.save();ctx.globalAlpha=.5+.5*Math.sin(time/640+n*1.4);
+        light([0,22,21,0,14,0,0,-7][n],y,n===7?red:color,9);ctx.restore();
       }
     });
+    ctx.drawImage(b.front,x-68,y-234);
   }
   return {paint,lock,image:n=>spriteFor(n).image};
 })();

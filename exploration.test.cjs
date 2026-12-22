@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const Camera=require('./camera.js'),Secrets=require('./city-secrets.js');
-const {cityLayout,blocks}=require('./city.js');
+const {cityLayout,blocks,quayLot}=require('./city.js');
 const {TeaRoomMusic}=require('./study-music.js');
 const round=global.round=Math.round;
 const screens=[[310,705],[310,671],[310,480],[310,336],[370,336],[410,322],[480,300],[480,270],[653,270]];
@@ -34,7 +34,11 @@ test('All ten secrets are reachable and their hits match the moving world across
     const l=cityLayout(w,h),spots=Secrets.places(l);
     assert.equal(new Set(spots.map(p=>p.id)).size,10);
     for(const p of spots){
-      if(p.id!=='bridge'){
+      if(p.row!=null){
+        const {px,py}=quayLot(l,p.row,p.col);
+        assert.deepEqual([p.x,p.base],[px,py]);
+        assert.ok(!blocks(w,h,l).some(b=>b.row===p.row&&b.col===p.col));
+      }else if(p.id!=='bridge'){
         assert.ok((p.i+p.j)%2===0&&p.i+p.j<l.river);
         assert.ok(!blocks(w,h,l).some(b=>b.i===p.i&&b.j===p.j));
       }

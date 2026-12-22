@@ -2,7 +2,7 @@
 
 const DayStory=(()=>{
   const me='КАНДИДАТ',boss='BIG SCARY BOSS',li='МАСТЕР ЛИ',thought='ПРО СЕБЯ';
-  // The last three shots are playable only after the lesson and its exercise.
+  // The last shot shares its framing with the lesson that follows it.
   const shots=[
     [3,'','Новый город. Новая жизнь.'],
     [3,thought,'Первое собеседование. Только бы не опоздать…'],
@@ -25,15 +25,12 @@ const DayStory=(()=>{
     [4,me,'Я приехал работать стажёром. Он спросил про CTR, про клики… и я всё провалил.'],
     [4,li,'Ты не провалил. Ты узнал, чего пока не знаешь. Всему можно научиться.'],
     [4,li,'Моей чайной нужна реклама. Поможешь мне, а я научу тебя всему, о чём спрашивают такие начальники.'],
-    [2,li,'Начнём с простого. Что такое клик?'],
-    [4,li,'Иди. И помни: он тоже когда-то был стажёром.'],
-    [3],
-    [3,boss,'А, опять вы? Ну, удивите меня.']
+    [2,li,'Начнём с простого. Что такое клик?']
   ].map(([seconds,speaker='',text=''],i)=>({
-    speaker,text,act:i<5?0:i<14?1:i<16?2:i<22?3:4,
+    speaker,text,act:i<5?0:i<14?1:i<16?2:3,
     action:seconds*1000,duration:seconds*1000+(text?900+text.length*28:0)
   }));
-  const acts=['Приезд','Собеседование','Улица','Чайная','Второй шанс'];
+  const acts=['Приезд','Собеседование','Улица','Чайная'];
   const quiz=[
     ['Объявление чайной увидели 1000 раз. На него нажали 30 раз. Сколько кликов?',['1000','30','970'],1,
       'Клик — это нажатие на объявление. Считай только нажатия.',
@@ -47,8 +44,9 @@ const DayStory=(()=>{
     const {step,index}=raw;
     if(step==='award'||step==='done')return {step:'done'};
     if(['skip','study','invited','city'].includes(step))return {step};
-    if(step==='return'&&!Number.isInteger(index))return {step:'film',index:0};
-    const ranges={film:[0,21],quiz:[0,quiz.length-1],return:[22,24]};
+    // The retired walk back to the office was only reachable after the exercise.
+    if(step==='return')return Number.isInteger(index)?{step:'invited'}:{step:'film',index:0};
+    const ranges={film:[0,shots.length-1],quiz:[0,quiz.length-1]};
     if(Object.hasOwn(ranges,step)){
       const [min,max]=ranges[step];
       return {step,index:Number.isInteger(index)&&index>=min&&index<=max?index:min};
@@ -57,8 +55,8 @@ const DayStory=(()=>{
     if(['bus','interview','offer','desk','tea','count','sign','orders'].includes(step))
       return {step:'film',index:0};
   }
-  const pending=d=>['film','study','quiz','return'].includes(d?.step);
-  const invited=d=>['return','invited'].includes(d?.step);
+  const pending=d=>['film','study','quiz'].includes(d?.step);
+  const invited=d=>d?.step==='invited';
   const earned=d=>invited(d)||d?.step==='done';
   function ready(save,job){
     return job.id==='ads'&&save.lessons.ads[0]&&['study','city','quiz'].includes(save.firstDay?.step);

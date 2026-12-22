@@ -1,18 +1,17 @@
 'use strict';
 
 const DayComic=(()=>{
-  let day,replay,entered,auto,moved=true,feedback='',unveil=-Infinity;
+  let day,replay,entered,auto,moved=true,feedback='',unveil=-Infinity,leaving=null;
+  const caption=document.createElement('canvas');
   const quiz=()=>day.step==='quiz';
   const shot=()=>DayStory.shots[day.index];
   const task=()=>DayStory.quiz[day.index];
   const answer=()=>feedback==='right'?task().success:feedback==='wrong'?task().hint:task().question;
-  const tea=()=>quiz()||day.index>=16&&day.index<=22;
+  const tea=()=>quiz()||day.index>=16;
   const elapsed=()=>clock-entered;
-  const returning=()=>day.step==='return';
-  const last=()=>day.index===(returning()?24:21);
-  const position=()=>day.index-(returning()?22:0);
-  const count=()=>returning()?3:22;
-  const stepLabel=()=>String(position()+1).padStart(2,'0')+' / '+count();
+  const count=()=>DayStory.shots.length;
+  const last=()=>day.index===count()-1;
+  const stepLabel=()=>String(day.index+1).padStart(2,'0')+' / '+count();
   function description(){
     if(quiz())return 'Мастер Ли. '+answer();
     return DayStory.acts[shot().act]+'. Кадр '+stepLabel()+'. '+shot().speaker+' '+shot().text;
@@ -43,20 +42,44 @@ const DayComic=(()=>{
   function finish(){
     DayAudio.stop();
     if(replay){TitleScreen.enter();return;}
-    if(returning()){
-      Progress.recordDay(save,{step:'invited'});
-      startLevel(companies[0],false,true);
-    }else{
-      Progress.recordDay(save,{step:'study'});
-      studyJob=companies[0];
-      if(last()&&!reduced.matches)unveil=clock;
-      startLesson(0);
+    Progress.recordDay(save,{step:'study'});
+    studyJob=companies[0];
+    if(last()&&!reduced.matches){
+      // Keep the caption as it was, so it can leave while the lesson arrives.
+      const shown=document.querySelector('#ui');
+      caption.width=shown.width;caption.height=shown.height;caption.getContext('2d').drawImage(shown,0,0);
+      const {scale,left,sy,top,space}=framing();
+      leaving={scale,left,sy,top,space,W,H};unveil=clock;
     }
+    startLesson(0);
   }
-  function reveal(){
-    const age=clock-unveil;
-    if(age>=550||reduced.matches)return;
-    ctx.save();ctx.globalAlpha=1-between(age,20,550);rect(0,0,W,H,paper);ctx.restore();
+  // The office is waiting: the exercise ends with the real interview.
+  function invite(){
+    DayAudio.stop();
+    if(replay){TitleScreen.enter();return;}
+    Progress.recordDay(save,{step:'invited'});
+    startLevel(companies[0],false,true);
+  }
+  // From film to lesson without a cut. The camera settles on the place where Li
+  // stands in the lesson, the caption fades and the lesson panel slides in.
+  function reveal(draw){
+    const age=clock-unveil,from=leaving;
+    if(age>=1250||reduced.matches||!from||from.W!==W||from.H!==H||mode!=='lesson'){leaving=null;draw();return;}
+    const move=between(age,0,760),fade=1-between(age,560,1060),target=studyLayout();
+    const mix=(a,b)=>a+(b-a)*move,scale=mix(from.scale,target.scale);
+    const left=mix(from.left,W/2-240*target.scale),sy=mix(from.sy,target.cy-111*target.scale);
+    if(fade>0){
+      ctx.save();ctx.globalAlpha=fade;
+      const top=mix(from.top,0),bottom=mix(from.top+from.space,H);
+      ctx.save();ctx.globalAlpha=fade*(1-move);backdrop();ctx.restore();
+      ctx.beginPath();ctx.rect(0,top,W,bottom-top);ctx.clip();
+      project(DayFilm.render(21,DayStory.shots[21].duration+age),left,sy,scale);
+      ctx.restore();
+    }
+    const gone=1-between(age,0,330);
+    if(gone>0){ctx.save();ctx.globalAlpha=gone;ctx.drawImage(caption,0,0,W,H);ctx.restore();}
+    const come=between(age,620,1200);
+    ctx.save();ctx.globalAlpha=come;ctx.translate(0,round((1-come)*46));draw();ctx.restore();
   }
   function next(){
     if(last())finish();
@@ -69,7 +92,7 @@ const DayComic=(()=>{
       }
       if(id==='day-next'&&feedback==='right'){
         if(day.index+1<DayStory.quiz.length)enter('quiz',day.index+1);
-        else enter('return',22);
+        else invite();
         return;
       }
       if(!feedback&&/^day-choice-[0-2]$/.test(id)){
@@ -83,7 +106,7 @@ const DayComic=(()=>{
     }
     if(id==='day-skip')finish();
     else if(id==='day-next'||id==='day-picture')next();
-    else if(id==='day-prev'&&position()>0)enter(day.step,day.index-1);
+    else if(id==='day-prev'&&day.index>0)enter(day.step,day.index-1);
     else if(id==='day-auto'){
       auto=!auto;dirty=true;
       if(auto&&elapsed()>=shot().duration)next();
@@ -133,27 +156,41 @@ const DayComic=(()=>{
     const rand=rng(77);
     for(let i=0;i<84;i++)rect(rand()*W,rand()*H,1,1,'#ffe7c453');
   }
-  const stills={2:1900,3:935,5:1300,6:2100,10:1690,12:1500,13:1500,16:2700,17:2400,18:5400,20:3000,21:2000,22:2000,23:2600};
+  const stills={2:1900,3:935,5:1300,6:2100,7:1300,8:1500,10:2300,11:3000,12:1500,16:2700,17:2400,18:5400,20:3000,21:1200};
+  // Position of the 480 × 270 picture inside the window.
+  function framing(){
+    const {top,y,tall}=layout(),exercise=quiz(),space=y-top+(tall?-6:3);
+    const scale=exercise?Math.min(space/183,W/250):Math.min(Math.max(W/480,space/270),space/228,W/246);
+    const left=round((W-round(480*scale))/2),sy=round(top+Math.min(0,(space-270*scale)/2+(exercise?17:13)*scale));
+    return {scale,left,sy,top,space,y,tall};
+  }
+  // On wide windows the scenery continues past the 16:9 picture and darkens
+  // gradually. Beyond the painted margin it repeats as a reflection.
+  function project(source,left,sy,scale){
+    const w=source.width*scale,h=270*scale,x=round(left-DayFilm.margin*scale),right=round(x+w);
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(source,x,round(sy),right-x,round(h));
+    if(left<=0)return;
+    const strip=Math.min(240,Math.ceil(x/scale)),span=round(strip*scale);
+    for(const side of [-1,1]){
+      if(x>0){
+        ctx.save();ctx.translate(side<0?x:right,round(sy));ctx.scale(-1,1);
+        ctx.drawImage(source,side<0?0:source.width-strip,0,strip,270,side<0?0:-span,0,span,round(h));
+        ctx.restore();
+      }
+      const far=side<0?0:W,near=side<0?left:W-left,g=ctx.createLinearGradient(near,0,far,0);
+      g.addColorStop(0,'#13112900');g.addColorStop(1,left>90?'#131129e8':'#13112980');
+      ctx.fillStyle=g;ctx.fillRect(Math.min(near,far),round(sy),Math.abs(far-near),round(h));
+    }
+  }
   function art(){
-    const {top,y,tall}=layout();
+    const {scale,left,sy,top,space,y,tall}=framing();
     const still=reduced.matches,exercise=quiz();
     const age=exercise?clock:still?stills[day.index]??shot().action*.71:Math.min(elapsed(),shot().duration);
     const index=exercise?19:day.index;
-    const t=exercise?(still?1110:1100+age%2000):!auto&&index===21?Math.min(age,DayStory.shots[21].duration-1150):age;
-    const source=DayFilm.render(index,t);
-    const space=y-top+(tall?-6:3);
-    const scale=exercise?Math.min(space/183,W/250):Math.min(Math.max(W/480,space/270),space/228,W/246);
-    const w=round(480*scale),h=round(270*scale),left=round((W-w)/2);
-    const sy=round(top+Math.min(0,(space-h)/2+(exercise?17:13)*scale));
-    ctx.imageSmoothingEnabled=false;
+    const source=DayFilm.render(index,exercise?(still?1110:1100+age%2000):age);
     ctx.save();ctx.beginPath();ctx.rect(0,top,W,space);ctx.clip();
-    if(left>0){
-      // Extend the edge colours into dim wings on ultrawide screens.
-      ctx.drawImage(source,0,0,16,270,0,sy,left,h);
-      ctx.drawImage(source,464,0,16,270,W-left-1,sy,left+1,h);
-      rect(0,top,W,space,'#131129aa');
-    }
-    ctx.drawImage(source,left,sy,w,h);
+    project(source,left,sy,scale);
     if(!still&&!exercise&&moved&&age<145){
       ctx.globalAlpha=1-between(age,0,145);rect(0,top,W,space,ink);
     }
@@ -180,14 +217,14 @@ const DayComic=(()=>{
   function ui(){
     if(quiz()){exerciseUI();return;}
     const {x,y,w,h,tall,top}=layout(),{act,speaker,text,duration}=shot();
-    const color=[gold,'#ffa080',Learn.sky,Learn.jade,gold][act],header=tall?top-37:7;
+    const color=[gold,'#ffa080',Learn.sky,Learn.jade][act],header=tall?top-37:7;
     const name=DayStory.acts[act],nw=measure(name,1,.5);
     const full=nw+73<W-167;
     box(7,header,full?nw+69:55,23,4,'#15142deb');
     label(stepLabel(),14,header+8,color,1,'left',.5);
     if(full)label(name,67,header+8,paper,1,'left',.5);
-    const skip=replay?'В меню':returning()?'К боссу':'Пропустить';
-    Learn.button('day-skip',skip,W-153,header,83,25,false,replay?'Завершить просмотр':returning()?'Начать собеседование':'Пропустить и начать урок');
+    const skip=replay?'В меню':'Пропустить';
+    Learn.button('day-skip',skip,W-153,header,83,25,false,replay?'Завершить просмотр':'Пропустить и начать урок');
     panel(W-64,header,25,25);
     const c=hover==='day-auto'?gold:paper;
     if(auto){rect(W-57,header+7,3,11,c);rect(W-50,header+7,3,11,c);}
@@ -195,8 +232,8 @@ const DayComic=(()=>{
     target('day-auto',auto?'Остановить автопоказ':'Включить автопоказ',W-64,header,25,25);
     soundControl(W-33,header,audio.muted);
     target('day-picture','Следующий кадр',0,header+28,W,y-header-28);
-    const prev=position()>0;
-    const next=last()?replay?'В меню':returning()?'Начать':'К уроку':'Далее';
+    const prev=day.index>0;
+    const next=last()?replay?'В меню':'К уроку':'Далее';
     const base=y+h-38;
     if(text){
       Learn.frame(x,y,w,h,color);
@@ -217,8 +254,8 @@ const DayComic=(()=>{
     const unit=(w-20)/count();
     for(let i=0;i<count();i++){
       const u=x+10+unit*i;
-      rect(u,y+h-7,unit-2,2,i<position()?color:'#70607f');
-      if(i===position())rect(u,y+h-7,(unit-2)*(auto&&!reduced.matches?Math.min(1,elapsed()/duration):1),2,paper);
+      rect(u,y+h-7,unit-2,2,i<day.index?color:'#70607f');
+      if(i===day.index)rect(u,y+h-7,(unit-2)*(auto&&!reduced.matches?Math.min(1,elapsed()/duration):1),2,paper);
     }
   }
   return {start,exercise,quiz,tea,description,backdrop,art,ui,update,reveal,chooseItem,keypress,medal:DayFilm.medal};

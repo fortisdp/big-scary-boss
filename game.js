@@ -6,9 +6,11 @@ const room=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
 const query=new URLSearchParams(window.location.search);
+// ?hired=1…7 opens the city right after that many successful interviews, unsaved.
+const preview=/^[1-7]$/.test(query.get('hired'))?Number(query.get('hired')):0;
 const save=query.get('intro')==='1'?{...Progress.migrate(),playtest:true,preview:true}:
-  query.get('test')==='1'?Progress.playtest():Progress.read();
-if(save.playtest)document.title=(save.preview?'Первый день · ':'Тест 100% · ')+document.title;
+  preview?Progress.playtest(preview):query.get('test')==='1'?Progress.playtest():Progress.read();
+if(save.playtest)document.title=(save.preview?'Первый день · ':preview?'После собеседования '+preview+' · ':'Тест 100% · ')+document.title;
 const controls=new Map();
 const used=new Set();
 const systemMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,7 +43,7 @@ function target(id,caption,x,y,w,h) {
     el.dataset.action=id;
     if(id.startsWith('place')||id.startsWith('secret-'))el.className='city-target';
     el.addEventListener('click',event=>{
-      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))){
+      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))&&Guide.lit!==Number(id.slice(5))){
         tapped=selection=Number(id.slice(5));CityCamera.reveal(selection);dirty=true;return;
       }
       choose(id);
@@ -103,6 +105,8 @@ function makeRoom(){
   else if(mode==='prologue')DayComic.backdrop();
   else if(mode==='practice')Workshop.backdrop();
   else if(mode==='inquiry')Bureau.backdrop();
+  else if(mode==='hired')Hiring.backdrop();
+  else if(mode==='desk')Desk.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
@@ -147,6 +151,8 @@ function announce(){
   else if(mode==='prologue')live.textContent=DayComic.description();
   else if(mode==='practice')live.textContent=Workshop.description();
   else if(mode==='inquiry')live.textContent=Bureau.description();
+  else if(mode==='hired')live.textContent=Hiring.description();
+  else if(mode==='desk')live.textContent=Desk.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
@@ -198,6 +204,9 @@ function choose(id) {
   audio.start();
   if(Volume.handle(id))return;
   if(id==='petCat'&&used.has(id))TeaCat.pet();
+  else if(mode==='hired')Hiring.chooseItem(id);
+  else if(mode==='desk')Desk.chooseItem(id);
+  else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
@@ -217,10 +226,15 @@ function choose(id) {
     visit(0);
   }
   else if(id==='menu'){
-    if(inTeaRoom()&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
-    const hired=mode==='playing'&&game.phase==='hired';
-    audio.stopVoice();changeMode('lobby');
-    if(hired)CityCamera.reveal(selection);
+    const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
+    if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
+    audio.stopVoice();
+    if(hired&&game.promoted)Hiring.start(companies[game.job.index]);
+    else{
+      changeMode('lobby');
+      // After a lesson the map points at the company it was for.
+      if(lessons&&Guide.goal())Guide.show(Guide.goal());
+    }
   }
   else if(mode==='course')LiCourse.chooseItem(id);
   else if(id==='teaCourse'&&inTeaRoom())LiCourse.open(mode==='lesson');
@@ -258,8 +272,10 @@ function choose(id) {
       CityCamera.reveal(selection);
       live.textContent=mapInfo(save,selection).title;
     }
-  }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
-    visit(id==='visit'?selection:Number(id.slice(5)));
+  }else if(mode==='lobby'&&id==='rematch')startLevel(companies[selection-1]);
+  else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
+    if(id==='visit'&&districtStatus(save,selection)==='lessons')Guide.mentor(companies[selection-1]);
+    else visit(id==='visit'?selection:Number(id.slice(5)));
   }else if(mode==='intro'){
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
@@ -342,6 +358,7 @@ document.addEventListener('keydown',e=>{
     if((Atlas.open?Atlas:Harbour).keypress(key))e.preventDefault();
     return;
   }
+  if(mode==='lobby'&&Guide.keypress(key)){e.preventDefault();return;}
   if(mode==='lobby'&&!careerOpen&&!Workshop.directory&&CityCamera.key(key)){e.preventDefault();return;}
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='prologue'){
@@ -358,6 +375,10 @@ document.addEventListener('keydown',e=>{
   }
   if(mode==='inquiry'){
     if(Bureau.keypress(key))e.preventDefault();
+    return;
+  }
+  if(mode==='hired'||mode==='desk'){
+    if((mode==='desk'?Desk:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='course'){
@@ -476,8 +497,8 @@ function draw() {
   if(Volume.open&&!dirty)return;
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
-    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='inquiry'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
@@ -488,6 +509,8 @@ function draw() {
     if(mode==='prologue')DayComic.art();
     if(mode==='practice')Workshop.art(reduced.matches?800:clock);
     if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
+    if(mode==='hired')Hiring.art();
+    if(mode==='desk')Desk.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -505,6 +528,8 @@ function draw() {
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
     else if(mode==='inquiry')Bureau.draw();
+    else if(mode==='hired')Hiring.ui();
+    else if(mode==='desk')Desk.ui();
     else if(mode==='course')LiCourse.draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -566,6 +591,8 @@ function frame(now) {
     clock+=dt;
     updateTimer(now);
     if(mode==='prologue')DayComic.update();
+    if(mode==='hired')Hiring.update();
+    Guide.update();
     if(mode==='intro')entryAudio(storyboard[slide],clock-slideTime);
     if(mode==='lesson'&&lesson.step==='check'){
       const age=clock-studyTime;
@@ -588,7 +615,7 @@ function frame(now) {
   audio.cityMusic(!document.hidden&&mode==='lobby');
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||mode==='hired'||mode==='desk'||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
@@ -612,5 +639,7 @@ function bindPages(){
     else choose(dx<0?'forward':'backCard');
   });
 }
-bindPages();CityCamera.bind();resize();announce();TitleScreen.boot();draw();
+bindPages();CityCamera.bind();resize();announce();TitleScreen.boot();
+if(preview)Hiring.start(companies[preview-1]);
+draw();
 requestAnimationFrame(frame);

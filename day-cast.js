@@ -60,12 +60,12 @@ const DayCast=(()=>{
   }
   // Head and shoulders at a desk, reduced once per expression. (0,0) is the bridge
   // of the glasses, as in Applicant.
-  function bust(n,k,pose={}){
-    const key=['bust',n,k,...Object.values(pose)].join();
+  function bust(n,k,{build=.5,...pose}={}){
+    const key=['bust',n,k,build,...Object.values(pose)].join();
     if(!heads.has(key)){
       const big=Object.assign(document.createElement('canvas'),{width:228,height:334}),previous=ctx;
       ctx=big.getContext('2d');
-      at(114,90,()=>{Applicant.clothes(n,0,.5);Applicant.face(n,{shine:2,...pose});});
+      at(114,90,()=>{Applicant.clothes(n,0,build);Applicant.face(n,{shine:2,...pose});});
       ctx=previous;heads.set(key,reduce(big,round(228*k),round(334*k)));
     }
     ctx.drawImage(heads.get(key),round(-114*k),round(-90*k));

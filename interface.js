@@ -317,7 +317,7 @@ function resultCard(W,y,game) {
     label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
     const summary=game.promoted?'Повышение · '+Career.role(save)+' · Серия '+game.bestChain:'Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id];
     Learn.title(summary,mid,y+30,w-14,game.promoted?gold:ice,1);
-    Learn.button('menu','На карту',mid-80,y+43,160,25,true);
+    Learn.button('menu',game.promoted?'Дальше':'На карту',mid-80,y+43,160,25,true);
   }else{
     label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
     centerText(game.solution,mid,y+15,w-25,26);

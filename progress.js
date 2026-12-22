@@ -45,8 +45,9 @@ const Progress=(()=>{
     return save;
   }
   // Use the same lesson and rank rules as a completed campaign, without reading a real save.
-  function playtest(){
-    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+  // `count` stops it after that many interviews.
+  function playtest(count=ids.length){
+    const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     return {...restore({interviews}),playtest:true};
   }
   function migrate(v1){

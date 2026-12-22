@@ -885,8 +885,9 @@ const Progress=(()=>{
     return save;
   }
   // Use the same lesson and rank rules as a completed campaign, without reading a real save.
-  function playtest(){
-    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+  // `count` stops it after that many interviews.
+  function playtest(count=ids.length){
+    const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     return {...restore({interviews}),playtest:true};
   }
   function migrate(v1){
@@ -3699,7 +3700,18 @@ const Landmarks=(()=>{
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-234);
     }
+    // The company the player is heading for breathes with warm light.
+    const call=typeof Guide==='undefined'?0:Guide.beacon(n);
+    if(call>0){
+      halo(x,y-round(towerHeights[n]*.45),round(76+towerHeights[n]*.32),'#ffd76a',.62*call);
+      halo(x,y+12,88,'#ffe08a',.7*call,.46);
+      ctx.save();ctx.globalAlpha=call;ctx.drawImage(b.selected,x-68,y-234);ctx.restore();
+    }
     ctx.drawImage(b.image,x-68,y-234);
+    if(call>0){
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.42*call;
+      ctx.drawImage(b.image,x-68,y-234);ctx.restore();
+    }
     if(locked){
       ctx.save();ctx.globalAlpha=.74;ctx.drawImage(b.dim,x-68,y-234);ctx.restore();
       at(x,y-round(towerHeights[n]*.4),lock);
@@ -7451,7 +7463,7 @@ function mapInfo(save,n){
     state==='mentor'?'Уроки и репетиция без таймера':
     state==='interview'?'Можно идти на собеседование':best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
   const grade=job?.role||'',boss=cityBosses[n];
-  const action=state==='locked'?'К офису '+(n-1):state==='mentor'||state==='lessons'?'К урокам':state==='passed'?'Повторить':'В офис';
+  const action=state==='locked'?'К офису '+(n-1):state==='mentor'?'К урокам':state==='lessons'?'К наставнику':state==='passed'?'Рабочее место':'В офис';
   return {state,title,grade,status,description,action,best,skill,boss};
 }
 function enterCompany(job){
@@ -7468,8 +7480,13 @@ function visit(n){
     if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
     Workshop.enter(n-8);return;
   }
-  if(n)enterCompany(companies[n-1]);
-  else openSchool(companies[Progress.ids.indexOf(save.current)]);
+  if(!n){openSchool(companies[Progress.ids.indexOf(save.current)]);return;}
+  // A company answers according to the way already made: the player's own desk, the
+  // interview, or a note about what has to be learned first.
+  const job=companies[n-1],state=Progress.status(save,job.id);
+  if(state==='passed')Desk.open(job);
+  else if(state==='interview')startLevel(job);
+  else Guide.open(n);
 }
 if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
 function miniPerson(x,y,player,stride){
@@ -7575,7 +7592,7 @@ function mapMarker(n,b,state,s,badge){
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
   if(badge){drawPracticeBadge(b,badge,on,locked);return;}
-  if(on){
+  if(on&&n!==Guide.lit){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
     poly(gold,b.x-5,cy-6,b.x+6,cy-6,b.x,cy);
@@ -7590,7 +7607,8 @@ function vacancyCard(info,layout){
   const w=Math.min(W-10,476),x=round((W-w)/2),y=layout.dock+1,h=H-y-6;
   const col=locked?'#ffaf94':state==='lessons'?gold:mint;
   const picture=49,tx=x+picture+17;
-  const right=x+w-10,buttonW=tall?w-18:Math.min(100,round(w*.235));
+  const own=state==='passed';
+  const right=x+w-10,buttonW=tall?own?round(w*.58):w-18:Math.min(own?108:100,round(w*.255));
   const actionX=tall?x+9:right-buttonW,actionY=tall?y+h-32:y+27;
   cityPanel(x,y,w,h,'#8996bb');
   box(x+6,y+5,picture+4,picture+4,3,ink);
@@ -7641,6 +7659,18 @@ function vacancyCard(info,layout){
   if(locked&&measure(help,1,.5)> (tall?w-20:nameWidth))help='Пройди офис '+(selection-1)+' · '+companies[selection-2].company;
   if(!tall&&measure(help,1)>nameWidth)help=locked?'Сначала пройди офис '+(selection-1):mentor?'Занимайся без таймера':'Пройди три урока';
   line(help,tall?x+10:tx,y+(tall?61:47),tall?w-20:nameWidth,locked?'#ffb194':paper);
+  if(own){
+    // The desk is always open. The interview can be taken again for a better result.
+    if(tall){
+      action('visit',cta,actionX,actionY,buttonW,true);
+      action('rematch','Повторить',actionX+buttonW+6,actionY,w-24-buttonW,false,'Повторить собеседование');
+      if(measure(heading,size,.5)+measure(status,1,.5)+7<right-tx)label(status,right,y+10,col,1,'right',.5);
+    }else{
+      action('visit',cta,actionX,y+6,buttonW,true);
+      action('rematch','Повторить',actionX,y+h-31,buttonW,false,'Повторить собеседование');
+    }
+    return;
+  }
   if(!tall)label(status,actionX+buttonW/2,y+11,col,1,'center',.5);
   else if(measure(heading,size,.5)+measure(status,1,.5)+7<right-tx)label(status,right,y+10,col,1,'right',.5);
   else if(locked)label(status,right,y+34,col,1,'right',.5);
@@ -7652,8 +7682,10 @@ function cityUI(){
   if(Atlas.open){Atlas.draw();return;}
   if(Harbour.open){Harbour.draw();return;}
   const {world:layout,view}=CityCamera;
+  if(Guide.touring){Guide.ui(blocks(W,H,layout,view),layout,view);return;}
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
-  for(const [n,b] of blocks(W,H,layout,view).entries()){
+  const points=blocks(W,H,layout,view);
+  for(const [n,b] of points.entries()){
     if(!mapTargetVisible(b))continue;
     const info=mapInfo(save,n);
     const training=trainingRoom(n),badge=training?practiceBadge(n,b,view.scale,W,layout.dock):null;
@@ -7662,13 +7694,16 @@ function cityUI(){
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
     if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
+  if(Guide.lit&&mapTargetVisible(points[Guide.lit]))Guide.sign(Guide.lit,points[Guide.lit],view.scale,layout.dock);
   ctx.restore();
   CitySecrets.controls(layout,view);
+  Guide.pointer(points,layout,view);
   CityCamera.controls();
   Atlas.shortcut(layout);
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
+  if(Guide.note){used.clear();Guide.card();}
 }
 
 </script>
@@ -7704,7 +7739,13 @@ const CityCamera=(()=>{
     world=next;
     return world;
   }
+  // The guide flies the camera along a planned route.
+  function look({x,y,w}){
+    const zoom=world.viewWidth/w;
+    view=project(world,zoom,x-w/2,y-world.viewBottom/(2*zoom));
+  }
   function move(factor,x=W/2,y=world.dock/2,dx=0,dy=0){
+    Guide.interrupt();
     view=around(world,view,factor,x,y,dx,dy);
     // Once the current building has left the frame, let a nearby location
     // take the card. Moving the camera never enters a building.
@@ -7782,7 +7823,7 @@ const CityCamera=(()=>{
       target(id,name,x+dx,y,w,25);
     }
   }
-  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
+  function enabled(){return mode==='lobby'&&!Guide.busy&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
   function point(e){
     const r=stage.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
@@ -7813,6 +7854,7 @@ const CityCamera=(()=>{
       if(!pointers.size)blockClick=false;
       if(!enabled()||e.button!==0||pointers.size>=2)return;
       if(e.target!==ui&&!e.target.classList.contains('city-target'))return;
+      Guide.interrupt();
       const p=point(e);
       if(p.y>=world.dock)return;
       pointers.set(e.pointerId,p);
@@ -7841,7 +7883,7 @@ const CityCamera=(()=>{
       if(blockClick&&e.detail>0){e.preventDefault();e.stopPropagation();}
     },true);
   }
-  return {arrive,framed,project,around,prepare,command,key,controls,bind,cancel,reveal,
+  return {arrive,framed,look,project,around,prepare,command,key,controls,bind,cancel,reveal,
     get world(){return world;},get view(){return view;},get moving(){return pointers.size>0;}};
 })();
 if(typeof module!=='undefined')module.exports=CityCamera;
@@ -10749,7 +10791,7 @@ function resultCard(W,y,game) {
     label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
     const summary=game.promoted?'Повышение · '+Career.role(save)+' · Серия '+game.bestChain:'Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id];
     Learn.title(summary,mid,y+30,w-14,game.promoted?gold:ice,1);
-    Learn.button('menu','На карту',mid-80,y+43,160,25,true);
+    Learn.button('menu',game.promoted?'Дальше':'На карту',mid-80,y+43,160,25,true);
   }else{
     label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
     centerText(game.solution,mid,y+15,w-25,26);
@@ -15706,12 +15748,12 @@ const DayCast=(()=>{
   }
   // Head and shoulders at a desk, reduced once per expression. (0,0) is the bridge
   // of the glasses, as in Applicant.
-  function bust(n,k,pose={}){
-    const key=['bust',n,k,...Object.values(pose)].join();
+  function bust(n,k,{build=.5,...pose}={}){
+    const key=['bust',n,k,build,...Object.values(pose)].join();
     if(!heads.has(key)){
       const big=Object.assign(document.createElement('canvas'),{width:228,height:334}),previous=ctx;
       ctx=big.getContext('2d');
-      at(114,90,()=>{Applicant.clothes(n,0,.5);Applicant.face(n,{shine:2,...pose});});
+      at(114,90,()=>{Applicant.clothes(n,0,build);Applicant.face(n,{shine:2,...pose});});
       ctx=previous;heads.set(key,reduce(big,round(228*k),round(334*k)));
     }
     ctx.drawImage(heads.get(key),round(-114*k),round(-90*k));
@@ -17534,15 +17576,851 @@ const Workplaces=(()=>{
 <script>
 'use strict';
 
+// Words for the sketches that follow every successful interview, and for the step
+// after them. No drawing here, so the whole route can be checked without a browser.
+const HiringStory=(()=>{
+  const bosses=['УСАЧ','КОТ','МАДАМ ВОРОНКА','АНАЛИТИК','БРОКЕР БЫК','ГРАФ ДЕНЬГУЛОВ','РОБОТ'];
+  // The boss, the desk, the agency, what the hero has learned there.
+  const texts={
+    ads:['Вы приняты! Усы одобряют.','Твой первый стол. Ещё вчера на нём играли в пинг-понг.',
+      'Отсюда твоя реклама расходится по всему городу.','CTR и CPC уже считаю в уме.'],
+    social:['Мур-р. Вы приняты! Тунец по пятницам.','Новый стол, кольцевая лампа и сосед снизу. Он спит до обеда.',
+      'Здесь знают каждого подписчика по имени. Или по кличке.','ER и NPS больше не пугают.'],
+    funnel:['Карты не солгали. Вы приняты!','Свечи, карты, ноутбук. Шар подскажет, где теряются клиенты.',
+      'Сюда заходят из любопытства, а выходят с покупкой.','Путь от TOFU до BOFU знаю наизусть.'],
+    analytics:['Все цифры за вас. Вы приняты!','Тишина, два экрана и графики во всю стену.',
+      'В этих башнях у каждого решения есть цифра.','LTV и CAC сходятся с первого раза.'],
+    traffic:['Продано! То есть вы приняты!','Здесь всё движется. И графики, и часы, и ставки.',
+      'Здесь покупают внимание за доли секунды.','В RTB и UTM ориентируюсь без подсказок.'],
+    finance:['Вы приняты. Работа не высосет из вас все силы. Обещаю.','Свечи, гроссбух и сейф за спиной. Считать придётся точно.',
+      'Банк, где каждая монета на счету. Даже ночью.','ROMI, EBITDA, OPEX. И ни капли страха.'],
+    strategy:['Бип! Кандидат принят. Добро пожаловать на самый верх!','Кабинет с видом на Землю. Отсюда видно весь рынок.',
+      'Эту башню ты видел ещё из автобуса. Теперь ты здесь работаешь.','Семь компаний позади. А ведь всё началось с одного клика.']
+  };
+  const ready='Думаю, теперь я готов переходить на следующий уровень.';
+  const kinds=['hands','desk','house','later'];
+  function shots(job,next){
+    const [hello,desk,house,learned]=texts[job.id];
+    return [
+      [bosses[job.index],hello],
+      [job.role+' · твоё рабочее место',desk],
+      [job.company,house],
+      ['Прошло время…',next?learned+' '+ready:learned]
+    ].map(([title,text],i)=>({kind:kinds[i],title,text,duration:3300+text.length*42}));
+  }
+  // Where the road leads now. An imported save can hold gaps behind the current company.
+  function goal(save,companies){
+    const open=c=>!save.interviews[c.id].passed;
+    return companies.find(c=>c.id===save.current&&open(c))||companies.find(open);
+  }
+  const count=n=>['','один урок','два урока','три урока'][n];
+  // The note over a building that is not ready to receive the player yet.
+  function advice(save,companies,job,status){
+    const level='Уровень '+(job.index+1)+' · '+job.topic;
+    if(status==='locked'){
+      const first=goal(save,companies);
+      return {level,text:'Сюда берут после уровня '+job.index+'. Сейчас твоя цель — '+first.company+'.',action:'Показать цель',target:first.index+1};
+    }
+    const left=save.lessons[job.id].filter(done=>!done).length;
+    return {level,text:'Чтобы попасть на собеседование, '+(left===3?'пройди у Мастера Ли ':'осталось пройти у Мастера Ли ')+count(left)+' темы «'+job.topic+'».',action:'К наставнику',target:0};
+  }
+  return {shots,goal,advice,ready,bosses};
+})();
+if(typeof module!=='undefined')module.exports=HiringStory;
+
+</script>
+<script>
+'use strict';
+
+// The four pictures behind the sketches: the handshake, the desk, the agency and the
+// evening some time later. Each one is 480 × 270 with a margin of 80 on both sides,
+// and everything that matters stays between x 117 and 363.
+const HiringArt=(()=>{
+  const {halo}=CityPaint,{margin}=Workplaces;
+  const night='#17142c',wide=480+2*margin;
+
+  // ---------- 1. The boss has come round the desk ----------
+  function trousers(x,y,w,c,shine){
+    at(x,0,()=>{
+      poly(night,-w,y,w,y,w+3,272,2,272,0,y+34,-2,272,-w-3,272);
+      poly(c,-w+3,y,w-3,y,w,272,4,272,1,y+22,-1,y+22,-4,272,-w,272);
+      both(()=>line(-round(w*.55),y+12,-round(w*.62),272,shine));
+    });
+  }
+  function skirt(x,y,c,shine){
+    at(x,0,()=>{
+      poly(night,-47,y,47,y,66,272,-66,272);poly(c,-44,y,44,y,63,272,-63,272);
+      for(const [a,b] of [[-26,-40],[-9,-13],[9,14],[26,41]])line(a,y+6,b,272,shine);
+      both(()=>path('#d9914b',2,-50,y+22,-26,y+27,0,y+28));
+    });
+  }
+  // The lower half of the hero's coat. The portrait itself ends at the chest.
+  function coat(n){
+    const [dark,cloth,light]=DayCast.suit(n)||['#1b4355','#307875','#6cb39c'];
+    poly(night,-37,56,37,56,39,95,4,100,0,93,-4,100,-39,95);
+    poly(cloth,-34,56,34,56,36,92,6,97,1,66,-1,66,-6,97,-36,92);
+    poly(dark,17,56,34,56,36,92,24,94);rect(0,64,1,29,night);
+    both(()=>{rect(-30,81,15,3,night);rect(-30,81,15,1,light);});
+    oval(-5,84,2,2,'#e9b45c');
+  }
+  // The hero's hand is nearer to us. The boss's hand comes from the right, behind it,
+  // with the thumb over the top and the fingertips showing below.
+  function bossHand(id){
+    const [hi,skin,shade]=materials[id];
+    if(id===1){
+      oval(4,0,18,17,ink);oval(4,-1,16,15,shade);oval(4,-2,16,14,skin);oval(6,-8,10,6,hi);
+      for(const x of [1,9])rect(x,-15,2,6,shade);
+      return;
+    }
+    if(id===5){
+      box(-10,-17,31,33,8,ink);box(-8,-15,27,29,7,'#57384a');box(-5,-14,21,6,3,'#8d6170');rect(-2,-13,11,1,'#c08e95');
+      rect(-10,0,29,3,ink);return;
+    }
+    poly(ink,-8,-9,2,-13,19,-12,19,12,2,13,-8,11);
+    poly(shade,-6,-7,3,-11,19,-10,19,10,3,11,-6,9);
+    poly(skin,-6,-7,3,-11,19,-10,19,5,2,8,-6,6);rect(4,-10,13,2,hi);
+  }
+  function grip(id){
+    const [hi,skin,shade]=materials[id],edge=night,palm='#e78060',lit='#ffc18a',rim='#ffe0a5';
+    if(id!==1&&id!==5)for(const [x,y] of [[-9,8],[-3,10],[3,10]]){
+      box(x-3,y-3,8,9,3,ink);box(x-2,y-2,6,7,2,shade);box(x-2,y-2,5,5,2,skin);rect(x-1,y+2,2,1,hi);
+    }
+    box(-15,-10,20,21,6,edge);box(-14,-8,17,17,5,palm);box(-14,-8,16,13,4,lit);rect(-10,-7,9,1,rim);
+    for(const [i,w] of [14,16,15,11].entries()){
+      const y=-10+i*5;
+      box(-1,y,w+2,7,3,edge);box(-1,y+1,w,5,2,palm);box(-1,y+1,w,4,2,lit);rect(w-5,y+2,3,1,rim);
+    }
+    if(id===1||id===5)return;
+    poly(ink,14,-15,2,-17,-9,-14,-11,-10,-8,-7,4,-8,14,-6);
+    poly(shade,14,-13,2,-15,-8,-12,-8,-9,4,-10,14,-8);
+    poly(skin,14,-13,2,-15,-8,-12,-7,-10,4,-11,14,-10);rect(-6,-13,6,1,hi);
+  }
+  function handshake(job){
+    const id=job.art,n=job.index+1,k=.72,[hx,hy,bx,by,cx,cy]=[168,100,302,92,208,172];
+    const [dark,cloth,light]=suits[id];
+    floorArt(id);floorDetail(id,1300,2);
+    halo(cx,cy-34,118,'#ffe2a0',.42);
+    if(id===1)at(bx,34,()=>tabbyTail(1300,3,{reach:0}));
+    if(id===4)skirt(bx,196,dark,cloth);else trousers(bx,196,44,dark,cloth);
+    // His other hand rests behind his back.
+    at(bx,0,()=>{shoulder(id,-47,by+32,-67,by+70);sleeve(id,-67,by+70,-38,by+99);},true);
+    at(bx,by,()=>{
+      if(id===6)cape(false,1300);
+      torso(id,40,3,1300,false);if(id>=4)costume(id,1300,3);
+    });
+    trousers(hx,188,25,'#2a2745','#3b3a5c');
+    at(hx,hy,()=>{
+      at(0,0,()=>{
+        DayCast.sleeve(k,[-52,102],[-50,136],DayCast.suit(n));
+        box(-44,93,16,19,6,night);box(-42,95,12,15,5,'#e78060');box(-42,95,11,13,4,'#ffc18a');
+        for(const x of [-39,-36,-33])rect(x,103,1,6,'#d8785c');
+      },true);
+      coat(n);
+      ctx.save();ctx.beginPath();ctx.rect(-70,-90,140,158);ctx.clip();DayCast.bust(n,k,{build:.25,look:3});ctx.restore();
+    });
+    at(bx,by,()=>bossHead(id,3,false,false,true,true,756,{}));
+    at(bx,0,()=>{shoulder(id,-47,by+32,-53,by+73);sleeve(id,-53,by+73,cx-bx+20,cy);});
+    at(cx,cy,()=>bossHand(id));
+    at(hx+4,hy,()=>DayCast.sleeve(k,[-32,107],[(cx-hx-17)/k,(cy-hy)/k],DayCast.suit(n)));
+    at(cx,cy,()=>grip(id));
+    for(const [x,y,s] of [[122,58,3],[136,42,2],[346,34,3],[362,52,2],[236,44,2],[240,62,3]])spark(x,y,'#ffef9e',s);
+  }
+  // ---------- 3. The agency ----------
+  function house(job){
+    Commute.facade(job);Commute.doors(1500,job);
+    // Morning light falls out of the open door on the pavement.
+    halo(240,206,92,'#ffd28a',.5,.3);
+    DayCast.dress(job.index+1);
+    DayCast.side(196,218,1200,{amount:0,mood:'calm',look:3,carry:true,wave:1});
+    DayCast.dress(0);
+  }
+  // ---------- 4. Some time later ----------
+  // What he is thinking about: the next building on the map, or the click it all began with.
+  const thoughts=new Map();
+  function thought(next){
+    if(!thoughts.has(next)){
+      const image=Landmarks.image(next),k=Math.min(.84,58/towerHeights[next]);
+      thoughts.set(next,DayCast.reduce(image,round(image.width*k),round(image.height*k)));
+    }
+    return thoughts.get(next);
+  }
+  function cloud(x,y,c,d){
+    for(const [dx,dy,rx,ry] of [[-26,8,20,20],[-24,-10,20,17],[0,-17,25,17],[25,-9,20,18],[27,10,19,19],[0,16,27,19],[0,0,30,22]])
+      oval(x+dx,y+dy,rx+d,ry+d,c);
+  }
+  function later(job,next){
+    Workplaces.draw(job.art,1300,{rank:job.index+1,evening:true,thinking:true});
+    const x=316,y=60,sky='#fff6dc';
+    for(const [dx,dy,r] of [[-29,35,5],[-35,46,3]]){oval(x+dx,y+dy,r+2,r+2,night);oval(x+dx,y+dy,r,r,sky);}
+    cloud(x,y,night,3);cloud(x,y,sky,0);cloud(x-1,y-2,'#fffdf0',-3);
+    if(next){
+      const small=thought(next),k=small.width/Landmarks.image(next).width;
+      oval(x,y+28,30,4,'#e9cfa0');
+      ctx.drawImage(small,round(x-68*k),round(y+29-234*k));
+    }else{
+      at(x-8,y-14,()=>{
+        poly(night,-3,-5,24,15,13,17,20,31,12,35,5,21,-3,28);poly('#fffdf0',0,1,17,13,8,15,15,29,12,31,5,17,0,22);
+      });
+      for(const [a,b,c,d] of [[-20,-26,-26,-32],[-8,-30,-8,-38],[4,-25,10,-31],[-24,-14,-33,-14]])line(x+a,y+b,x+c,y+d,'#ef7f5a',2);
+    }
+  }
+  function paint(kind,job,next){
+    if(kind==='hands')handshake(job);
+    else if(kind==='desk')Workplaces.draw(job.art,1300,{rank:job.index+1});
+    else if(kind==='house')house(job);
+    else later(job,next);
+  }
+
+  // ---------- From a picture to a page of the sketchbook ----------
+  // Pencil: a contour where the brightness jumps, hatching where it is dark. Paint: the
+  // colours of the picture, laid in broad strokes that stop short of the pencil frame.
+  const page=[246,232,201],graphite=[[70,60,92],[122,110,136],[177,163,166]];
+  const hash=(a,b=0)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);};
+  function sketch(kind,job,next,x,y,w,h){
+    const source=Object.assign(document.createElement('canvas'),{width:w,height:h}),previous=ctx;
+    ctx=source.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;ctx.translate(-x,-y);
+    try{paint(kind,job,next);}finally{ctx=previous;}
+    const src=source.getContext('2d').getImageData(0,0,w,h).data,n=w*h;
+    const light=new Float32Array(n),bins=new Uint32Array(256);
+    for(let i=0;i<n;i++){
+      light[i]=.3*src[i*4]+.59*src[i*4+1]+.11*src[i*4+2];bins[light[i]|0]++;
+    }
+    // Night scenes keep white paper too: the tone is stretched between their own extremes.
+    const level=share=>{let sum=0;for(let v=0;v<256;v++)if((sum+=bins[v])>=share*n)return v;return 255;};
+    const low=level(.04),high=Math.max(low+40,level(.93));
+    const lines=new Uint8Array(n*3),colors=new Uint8Array(n*3),drawn=new Float32Array(n),wet=new Float32Array(n);
+    const rows=Math.ceil((h+w*.1)/9)+1,edge=Math.min(26,w*.052);
+    for(let v=0,i=0;v<h;v++)for(let u=0;u<w;u++,i++){
+      const l=light[i],grain=hash(u,v),fiber=(hash(u>>1,(v>>1)+90)-.5)*7;
+      const around=Math.max(u?light[i-1]:l,u<w-1?light[i+1]:l,v?light[i-w]:l,v<h-1?light[i+w]:l)-l;
+      const tone=1-Math.max(0,Math.min(1,(l-low)/(high-low)));
+      let mark=around>62?0:around>30?1:around>15?2:-1;
+      if(mark<0&&grain<.86){
+        const d=(u+v)%5,e=(u-v+900)%6;
+        if(tone>.84&&(d===0||e===0))mark=1;
+        else if(tone>.62&&d===0)mark=1;
+        else if(tone>.4&&(u+v)%8===0)mark=2;
+      }
+      const o=mark<0?page:graphite[mark];
+      // Strokes run across the sheet with a slight tilt, each one ends where it likes.
+      const slope=v+u*.1,row=Math.floor(slope/9),within=slope-row*9;
+      const left=4+edge*hash(row,1),right=4+edge*hash(row,2),shaky=2*hash(v,row);
+      const reach=Math.min(u-left-shaky,w-1-u-right-shaky,v-3-3*hash(u>>3,3),h-1-v-4-3*hash(u>>3,4));
+      const covered=reach>=0&&!(within<1&&reach<34*hash(row,5));
+      const rim=covered&&reach<1.6?.8:1;
+      for(let k=0;k<3;k++){
+        lines[i*3+k]=o[k]+fiber;
+        colors[i*3+k]=covered?Math.min(255,(src[i*4+k]*.93+page[k]*.07)*rim+fiber*.9):lines[i*3+k];
+      }
+      drawn[i]=.78*(u+v*.8)/(w+h*.8)+.22*hash(Math.floor((u-v)/5),7);
+      wet[i]=.72*row/rows+.28*(row%2?1-u/w:u/w);
+    }
+    const result=Object.assign(document.createElement('canvas'),{width:w,height:h}),c=result.getContext('2d');
+    const image=c.createImageData(w,h),d=image.data;
+    let last=-1;
+    // 0…1 draws the pencil lines, 1…2 lays the colours.
+    function at(progress){
+      progress=Math.max(0,Math.min(2,progress));
+      if(progress===last)return result;
+      last=progress;
+      const pencil=progress*1.02,brush=(progress-1)*1.02;
+      for(let i=0;i<n;i++){
+        const from=wet[i]<brush?colors:drawn[i]<pencil?lines:null;
+        for(let k=0;k<3;k++)d[i*4+k]=from?from[i*3+k]:page[k];
+        d[i*4+3]=255;
+      }
+      c.putImageData(image,0,0);return result;
+    }
+    return {at};
+  }
+  return {paint,sketch,wide,margin};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The boss said yes. Four pages of a sketchbook follow: the handshake, the desk, the
+// agency and an evening some time later. Then the camera shows the way on (guide.js).
+const Hiring=(()=>{
+  const slate='#46406b',wood=['#4a2b3a','#33213a','#231a33'];
+  let job,next,index=0,entered=0,replay=false,back=null,shots=[];
+  const pages=new Map(),snapshot=document.createElement('canvas');
+  const elapsed=()=>clock-entered,last=()=>index===shots.length-1;
+  const shot=()=>shots[index];
+  // Drawing takes the first two seconds of a page.
+  const pencil=820,brush=[640,1900];
+  function progress(){
+    if(reduced.matches)return 2;
+    const t=elapsed();
+    return t<brush[0]?Math.min(1,t/pencil):t<pencil?t/pencil:1+between(t,...brush);
+  }
+  function description(){
+    return 'Тебя взяли на работу. Рисунок '+(index+1)+' из '+shots.length+'. '+shot().title+'. '+shot().text;
+  }
+  function open(i){
+    index=i;entered=clock;hover='';
+    changeMode('hired');
+    if(i===0&&!replay)audio.reward(true);
+    if(i===0)audio.mumble(job.art,5,1,.5);
+  }
+  // `onEnd` runs instead of the map when the pages are opened again from the desk.
+  function start(company,{again=false,onEnd=null}={}){
+    job=company;replay=again;back=onEnd;pages.clear();
+    const goal=HiringStory.goal(save,companies);
+    next=again?companies[job.index+1]:goal;
+    shots=HiringStory.shots(job,next);
+    open(0);
+  }
+  function finish(){
+    audio.stopVoice();
+    if(back){back();return;}
+    // The page stays for a moment over the map, while the camera leaves the office.
+    const page=document.querySelector('#scene'),text=document.querySelector('#ui');
+    snapshot.width=text.width;snapshot.height=text.height;
+    const c=snapshot.getContext('2d');c.imageSmoothingEnabled=false;
+    c.drawImage(page,0,0,snapshot.width,snapshot.height);c.drawImage(text,0,0);
+    Guide.tour(job.index+1,next?next.index+1:0,snapshot);
+  }
+  function forward(){if(last())finish();else open(index+1);}
+  function chooseItem(id){
+    if(id==='hired-skip')finish();
+    else if(id==='hired-prev'&&index>0)open(index-1);
+    else if(id==='hired-next'||id==='hired-page'){
+      // The first tap completes the drawing, the second one turns the page.
+      if(id==='hired-page'&&progress()<2){entered=clock-brush[1];dirty=true;}
+      else forward();
+    }
+  }
+  function keypress(key){
+    if(key==='Escape')choose('hired-skip');
+    else if(['ArrowRight','Enter',' '].includes(key))choose('hired-next');
+    else if(['ArrowLeft','Backspace'].includes(key))choose('hired-prev');
+    else return false;
+    return true;
+  }
+  let heard=0;
+  function update(){
+    const t=elapsed(),was=heard;heard=t;
+    // Quick pencil strokes, then a softer brush.
+    const each=t<pencil?92:t<brush[1]?168:0;
+    if(each&&Math.floor(was/each)!==Math.floor(t/each)){
+      if(t<pencil)audio.tone(2300+900*Math.random(),1500,.07,.045,0,'noise');
+      else audio.tone(620+260*Math.random(),420,.15,.05,0,'noise');
+    }
+    if(t>brush[1]+500&&!last()&&!pages.has(key(index+1)))page(index+1);
+    if(!reduced.matches&&t>=shot().duration)forward();
+  }
+
+  // ---------- The page ----------
+  function layout(){
+    const tall=H>W*1.24,w=Math.min(W-(tall?12:14),tall?440:566),x=round((W-w)/2);
+    const tw=tall?w-26:w-84,size=1.5,lineH=14;
+    const rows=Math.max(...shots.map(s=>wrap(s.text,tw,size).length));
+    const words=(tall?24:19)+rows*lineH,header=tall?38:4,footer=tall?42:4;
+    const ph=Math.min(252,H-header-footer-words-24),h=ph+words+24;
+    const free=H-header-footer-h,badge=tall&&free>=96;
+    const y=badge?header+78+round((free-78)*.42):header+round(free*(tall?.4:.5));
+    return {tall,w,x,y,h,ph,pw:w-20,px:x+10,py:y+14,words,tw,size,lineH,badge,header};
+  }
+  function key(i){const {pw,ph}=layout();return [i,pw,ph].join();}
+  function page(i){
+    const id=key(i);
+    if(!pages.has(id)){
+      const {pw,ph}=layout(),kind=shots[i].kind;
+      const top=round((kind==='later'?18:26)-(ph-196)*.36);
+      pages.set(id,HiringArt.sketch(kind,job,next&&next.index+1,240-round(pw/2),top,pw,ph));
+    }
+    return pages.get(id);
+  }
+  function backdrop(){
+    const g=ctx.createLinearGradient(0,0,0,H);
+    wood.forEach((c,i)=>g.addColorStop(i/2,c));rect(0,0,W,H,g);
+    const rand=rng(311);
+    for(let y=-6;y<H;y+=34){
+      rect(0,y,W,2,'#1c152b');rect(0,y+2,W,1,'#6b4150');
+      for(let i=0;i<W/17;i++)rect(rand()*W,y+6+rand()*25,8+rand()*42,1,rand()<.6?'#2b1c33':'#583545');
+    }
+    CityPaint.halo(W*.5,H*.36,Math.max(W,H)*.62,'#ffb066',.5);
+    const {x,y,w,h,pw,ph,px,py}=layout();
+    // The pad: a few sheets, the top one is in use.
+    box(x+3,y+7,w,h,5,'#0f0b1fa8');
+    for(const [d,c] of [[5,'#a98b72'],[3,'#d3b793'],[1,'#e7d2ab']]){box(x,y+d,w,h,4,'#4b3346');box(x+1,y+d,w-2,h-1,4,c);}
+    box(x,y,w,h,4,'#4b3346');box(x+1,y+1,w-2,h-2,3,'#f6e8c9');
+    for(let i=0;i<w*h/240;i++)rect(x+3+rand()*(w-7),y+3+rand()*(h-6),2,1,rand()<.5?'#fbf1d8':'#eddcb8');
+    for(let u=x+12;u<x+w-9;u+=11){
+      rect(u-1,y+4,4,4,'#4b3346');
+      rect(u,y-4,2,10,'#17142c');rect(u,y-4,1,9,'#c9c3d8');rect(u+1,y-3,1,2,'#fffdf0');
+    }
+    // A pencil frame, drawn by hand: the lines overshoot at the corners.
+    for(const [a,b,c,d] of [[-5,-3,pw+4,-3],[-3,-1,pw+2,-1],[-3,-6,-3,ph+5],[-1,-2,-1,ph+2],[-6,ph+2,pw+5,ph+2],[-2,ph,pw+1,ph],[pw+2,-5,pw+2,ph+6],[pw,-1,pw,ph+1]])
+      line(px+a,py+b,px+c,py+d,a+b<-6?'#8a7d93':'#cdbda4');
+  }
+  function art(){
+    const {px,py}=layout();
+    ctx.drawImage(page(index).at(progress()),px,py);
+  }
+  // The employee pass lies above the pad on a tall phone.
+  function pass(){
+    const {y,header}=layout(),w=Math.min(W-40,250),h=62,x=round((W-w)/2),top=round((header+y-6-h)/2)+2;
+    rect(x+w/2-13,top-22,26,26,'#17142c');rect(x+w/2-10,top-24,20,27,'#c9503f');rect(x+w/2-4,top-24,3,27,'#ff8d63');
+    box(x+2,top+4,w,h,6,'#0f0b1f90');box(x,top,w,h,6,'#17142c');box(x+2,top+2,w-4,h-4,5,'#f3efe2');
+    box(x+2,top+2,w-4,15,5,'#2f7784');rect(x+2,top+11,w-4,6,'#2f7784');box(x+w/2-12,top+4,24,5,2,'#17142c');
+    box(x+9,top+21,34,34,3,'#17142c');ctx.imageSmoothingEnabled=false;ctx.drawImage(Career.image(job.index+1),x+11,top+23,30,30);
+    label('ПРОПУСК СОТРУДНИКА',x+51,top+22,'#7a6f86',1,'left',.5);
+    const fit=(text,y,c)=>label(text,x+51,y,c,measure(text,1.5,.5)<=w-60?1.5:1,'left',.5);
+    fit(job.company,top+33,slate);fit(job.role,top+46,'#b03f35');
+  }
+  function ui(){
+    const L=layout(),{tall,x,y,w,h,px,py,pw,ph,tw,size,lineH}=L,{title,text,duration}=shot();
+    target('hired-page',last()?'Закрыть альбом':'Следующий рисунок',px,py,pw,ph);
+    if(L.badge)pass();
+    // Words are written under the picture. They appear together with the colours.
+    const cx=round(W/2),age=reduced.matches?1e4:elapsed(),top=py+ph+(tall?9:7);
+    label(title,cx,top,'#b03f35',1,'center',.5);
+    ctx.save();ctx.globalAlpha=between(age,240,760);
+    const rows=balanced(text,tw,size),space=y+h-9-(top+10);
+    const start=top+11+Math.max(0,round((space-rows.length*lineH)/2));
+    rows.forEach((row,i)=>richLabel(row,cx,start+i*lineH,slate,size,'center',.5));
+    ctx.restore();
+    const n=shots.length,unit=Math.min(26,round((w-40)/n)),from=round(cx-unit*n/2);
+    for(let i=0;i<n;i++){
+      rect(from+i*unit+2,y+h-7,unit-4,2,i<index?'#d9623f':'#d8c39c');
+      if(i===index)rect(from+i*unit+2,y+h-7,(unit-4)*(reduced.matches?1:Math.min(1,elapsed()/duration)),2,'#d9623f');
+    }
+    const caption=last()?back?'Готово':'На карту':'Дальше';
+    if(tall){
+      const by=Math.min(H-36,y+h+12);
+      if(index)Learn.button('hired-prev','Назад',x+4,by,88,29,false,'Предыдущий рисунок',-1);
+      Learn.button('hired-next',caption,x+w-116,by,112,29,true,caption,1);
+    }else{
+      const by=py+ph+round((y+h-py-ph)/2)-15;
+      if(index)Learn.button('hired-prev','',x+8,by,24,29,false,'Предыдущий рисунок',-1);
+      Learn.button('hired-next','',x+w-37,by,29,30,true,caption,1);
+    }
+    Learn.button('hired-skip','Пропустить',W-121,7,83,25,false,'Пропустить рисунки');
+    soundControl(W-33,7,audio.muted);
+  }
+  return {start,description,backdrop,art,ui,update,chooseItem,keypress,get job(){return job;}};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The desk stays the player's own after the sketches: one per company, reached from the
+// map or from the desk next door. The interview and the four pages can be opened again.
+const Desk=(()=>{
+  let job;
+  const view=document.createElement('canvas');view.width=640;view.height=270;
+  const mine=()=>companies.filter(c=>save.interviews[c.id].passed);
+  const accuracy=()=>save.interviews[job.id].bestAccuracy;
+  function open(company){
+    job=company;selection=job.index+1;audio.stopVoice();changeMode('desk');
+    audio.tone(392,523,.22,.08);audio.tone(659,659,.3,.05,.1);
+  }
+  function description(){
+    return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'');
+  }
+  function leave(){changeMode('lobby');CityCamera.reveal(selection);}
+  function step(by){
+    const list=mine(),i=list.indexOf(job);
+    if(list.length>1)open(list[(i+by+list.length)%list.length]);
+  }
+  function chooseItem(id){
+    if(id==='desk-map')leave();
+    else if(id==='desk-next'){changeMode('lobby');Guide.show(Guide.goal());}
+    else if(id==='desk-again')startLevel(job);
+    else if(id==='desk-story'){const own=job;Hiring.start(own,{again:true,onEnd:()=>open(own)});}
+    else if(id==='desk-left')step(-1);
+    else if(id==='desk-right')step(1);
+  }
+  function keypress(key){
+    if(key==='Escape')choose('desk-map');
+    else if(key==='ArrowLeft')choose('desk-left');
+    else if(key==='ArrowRight')choose('desk-right');
+    else if(['Enter',' '].includes(key))choose(Guide.goal()?'desk-next':'desk-map');
+    else return false;
+    return true;
+  }
+  // The picture fills the window. On a tall phone it keeps the desk and the hero whole.
+  function layout(){
+    const tall=H>W*1.24,h=tall?106:64,w=Math.min(W-10,tall?440:500),x=round((W-w)/2),y=H-h-5;
+    const space=tall?y-4:H,scale=Math.min(Math.max(W/640,space/270),W/246);
+    const left=round(W/2-320*scale),ph=round(270*scale);
+    const top=tall?Math.max(0,round((space-ph)*.5)):-round(Math.min(18*scale,ph-H+14*scale));
+    return {tall,x,y,w,h,scale,left,top,ph};
+  }
+  function backdrop(){
+    const {top,ph}=layout(),tint=stageColors[job.art];
+    const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#14132c');g.addColorStop(.5,'#2b2549');g.addColorStop(1,'#14132c');rect(0,0,W,H,g);
+    if(top>0){rect(0,top-2,W,2,tint);rect(0,top+ph,W,2,tint);}
+  }
+  function art(t){
+    const {left,top,scale,ph}=layout(),previous=ctx;
+    ctx=view.getContext('2d');ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Workplaces.margin,0);
+    Workplaces.draw(job.art,t,{rank:job.index+1});ctx.restore();ctx=previous;
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(view,left,top,round(640*scale),ph);
+  }
+  function ui(){
+    const {tall,x,y,w,h,top}=layout(),next=Guide.goal(),best=accuracy();
+    const role='Рабочее место · '+job.role,plate=round(Math.max(measure(job.company,1.5,.5),measure(role,1,.5)))+24;
+    const py=tall&&top>50?Math.min(top-44,round(top*.5)-10):7;
+    cityPanel(7,py,plate,37,stageColors[job.art]);
+    label(job.company,19,py+8,gold,1.5,'left',.5);label(role,19,py+23,paper,1,'left',.5);
+    soundControl(W-33,py,audio.muted);
+    if(mine().length>1){
+      const v=tall?round(H*.36):round(H*.42);
+      Learn.button('desk-left','',7,v,25,34,false,'Предыдущее рабочее место',-1);
+      Learn.button('desk-right','',W-32,v,25,34,false,'Следующее рабочее место',1);
+    }
+    cityPanel(x,y,w,h,'#8996bb');
+    const buttons=[['desk-again','Ещё раз к боссу'],['desk-story','Как меня взяли'],['desk-map','На карту'],next?['desk-next','К уровню '+next]:null].filter(Boolean);
+    const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+42:y+7,bw=(gw-6)/cols;
+    buttons.forEach(([id,caption],i)=>{
+      const wide=i===buttons.length-1&&buttons.length%2===1;
+      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'));
+    });
+    const room=tall?w-20:w-264-30,tx=x+11;
+    const line=(text,y,c)=>label(text,tx,y,c,1,'left',measure(text,1,.5)<=room?.5:0);
+    line(best?'Лучшая точность '+best+'%':'Собеседование пройдено',y+(tall?10:13),mint);
+    line(next?'Дальше · '+companies[next-1].company:'Пройдены все семь компаний',y+(tall?24:29),ice);
+    if(!tall)line('Навык · '+job.topic,y+45,paper);
+  }
+  return {open,description,backdrop,art,ui,chooseItem,keypress,get job(){return job;}};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The way on. After an interview the camera leaves the office, flies to the next company
+// and gives the map back. That company keeps glowing until the player is hired there, and
+// a click on it says what is missing and who can help.
+const Guide=(()=>{
+  let trip=null,note=0,lit=0,litFrom=-Infinity,arrived=0;
+  const cover=document.createElement('canvas');
+
+  // ---------- Camera moves ----------
+  // A shot is the centre of the visible map and its width, all in world pixels.
+  const world=()=>CityCamera.world;
+  function shotOf(v){
+    const {viewWidth,viewBottom}=world();
+    return {x:v.left+viewWidth/(2*v.zoom),y:v.top+viewBottom/(2*v.zoom),w:viewWidth/v.zoom};
+  }
+  const settled=s=>{
+    const {viewWidth,viewBottom}=world(),zoom=viewWidth/s.w;
+    return shotOf(CityCamera.project(world(),zoom,s.x-s.w/2,s.y-viewBottom/(2*zoom)));
+  };
+  const spot=n=>blocks(W,H,world(),CityCamera.view)[n];
+  function closeUp(n){
+    const {viewWidth,viewBottom}=world(),b=spot(n);
+    const zoom=Math.min(2.3,viewBottom/(b.height+84),viewWidth/170);
+    return settled({x:b.px,y:b.py-b.height/2+4,w:viewWidth/zoom});
+  }
+  // The general plan: the company and the tea house together when both fit.
+  function plan(n){
+    const {viewWidth,viewBottom,scale}=world(),b=spot(n),tea=spot(0);
+    const wide=Math.abs(b.px-tea.px)+190,high=Math.max(b.py,tea.py)-Math.min(b.py-b.height,tea.py-tea.height)+100*scale;
+    const fits=Math.min(viewWidth/wide,viewBottom/high),zoom=Math.max(.75,Math.min(1,fits));
+    const w=viewWidth/zoom,h=viewBottom/zoom,s=scale/zoom;
+    const mid=(lo,hi,a,b)=>lo>hi?(a+b)/2:Math.max(lo,Math.min(hi,(a+b)/2));
+    // Keep the header, the zoom buttons and the sign above the roof clear of the company.
+    const x=mid(b.px+60+14*s-w/2,b.px-60-14*s+w/2,b.px,tea.px);
+    const y=mid(b.py+20+40*s-h/2,b.py-b.height-78*s+h/2,b.py-b.height/2,tea.py-40);
+    return settled({x,y,w});
+  }
+  // Pull back, travel, close in, with one steady perceived speed. After van Wijk and Nuij,
+  // “Smooth and efficient zooming and panning”.
+  function flight(a,b){
+    const r=1.3,dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    if(d<2){
+      const k=Math.log(b.w/a.w);
+      return {length:Math.abs(k)/r,at:u=>({x:a.x+dx*u,y:a.y+dy*u,w:a.w*Math.exp(k*u)})};
+    }
+    const root=(w,sign)=>{
+      const q=(b.w*b.w-a.w*a.w+sign*r**4*d*d)/(2*w*r*r*d);
+      return Math.log(Math.sqrt(q*q+1)-q);
+    };
+    const r0=root(a.w,1),r1=root(b.w,-1),length=(r1-r0)/r;
+    return {length,at:u=>{
+      if(u>=1)return b;
+      const s=r*length*u+r0,k=a.w/(r*r*d)*(Math.cosh(r0)*Math.tanh(s)-Math.sinh(r0));
+      return {x:a.x+dx*k,y:a.y+dy*k,w:a.w*Math.cosh(r0)/Math.cosh(s)};
+    }};
+  }
+  const pace=(a,b,min=900)=>Math.max(min,Math.min(3200,700+780*flight(a,b).length));
+
+  // ---------- The tour ----------
+  const touring=()=>!!trip?.scenes;
+  function light(n,delay=0){
+    if(lit!==n){lit=n;litFrom=clock+delay;}
+  }
+  const goal=()=>{const c=HiringStory.goal(save,companies);return c?c.index+1:0;};
+  function run(stops){
+    let from=stops[0].view,time=0;
+    const scenes=[];
+    for(const stop of stops){
+      const ms=stop===stops[0]?0:pace(from,stop.view);
+      const path=flight(from,stop.view);
+      scenes.push({...stop,path,start:time,fly:ms,end:time+ms+stop.hold});
+      time+=ms+stop.hold;from=stop.view;
+    }
+    return scenes;
+  }
+  function tour(from,to,page){
+    note=0;lit=0;arrived=0;selection=from;
+    changeMode('lobby');
+    cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
+    const fresh=typeof Modes!=='undefined'?Modes.unlockedBy(from):null;
+    const last=companies[from-1],next=companies[to-1];
+    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи когда захочешь.'}];
+    if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:'Открылось новое место',text:fresh.title+'. Загляни потренироваться.'});
+    if(next)stops.push({view:closeUp(to),hold:2300,n:to,title:'Следующая цель · уровень '+to,text:next.company+'. Тема «'+next.topic+'».'},
+      {view:plan(to),hold:500,n:to,title:'Что делать дальше',text:'Нажми на мигающее здание.'});
+    else stops.push({view:settled({x:spot(0).px+180,y:spot(0).py-80,w:world().viewWidth/.75}),hold:1500,n:0,title:'Весь город за тебя',text:'Семь собеседований из семи. Рабочие места и чайная открыты всегда.'});
+    trip={scenes:run(stops),to,world:world(),start:clock,index:-1};
+    if(reduced.matches){end();return;}
+    CityCamera.look(stops[0].view);
+    dirty=true;announce();
+  }
+  function end(){
+    const to=trip.to,final=trip.scenes.at(-1).view;
+    trip=null;selection=to;tapped=-1;hover='';
+    CityCamera.look(settled(final));light(to);arrived=clock;
+    if(to)portraitTime=clock;
+    live.textContent=to?'Управление картой снова у тебя. Следующая цель — '+companies[to-1].company+'.':'Управление картой снова у тебя.';
+    dirty=true;
+  }
+  // A short flight outside the tour. Any touch of the map takes the camera back.
+  function fly(view,then=null){
+    if(reduced.matches){CityCamera.look(view);dirty=true;then?.();return;}
+    const from=shotOf(CityCamera.view);
+    trip={path:flight(from,view),fly:pace(from,view,650)*.8,view,then,world:world(),start:clock};
+  }
+  function show(n){
+    selection=n;tapped=n;portraitTime=clock;fly(plan(n));
+  }
+  function mentor(job){
+    note=0;selection=0;hover='';dirty=true;
+    audio.tone(330,620,.5,.05);
+    fly(closeUp(0),()=>openSchool(job));
+  }
+  function interrupt(){if(trip&&!trip.scenes&&!trip.then){trip=null;dirty=true;}}
+  function update(){
+    const n=mode==='lobby'?goal():0;
+    if(mode!=='lobby'){trip=null;note=0;return;}
+    if(!touring())light(n,600);
+    if(!trip)return;
+    // A new window size makes the planned route useless.
+    if(trip.world!==world()){
+      if(trip.scenes)end();
+      else{const {then}=trip;trip=null;then?.();}
+      return;
+    }
+    const age=clock-trip.start;
+    if(!trip.scenes){
+      const u=Math.min(1,age/trip.fly);
+      CityCamera.look(trip.path.at(ease(u)));dirty=true;
+      if(u>=1){const {then}=trip;trip=null;then?.();}
+      return;
+    }
+    const i=trip.scenes.findIndex(s=>age<s.end);
+    if(i<0){end();return;}
+    const s=trip.scenes[i];
+    if(i!==trip.index){
+      trip.index=i;trip.landed=false;
+      if(s.fly)audio.tone(210,560,Math.min(1.4,s.fly/1000),.055,0,'noise');
+      live.textContent=s.title+'. '+s.text;
+    }
+    const u=s.fly?Math.min(1,(age-s.start)/s.fly):1;
+    if(u>=1&&!trip.landed){
+      trip.landed=true;selection=s.n;portraitTime=clock;
+      if(s.n===trip.to&&trip.to){light(trip.to);audio.reward(true);}
+      else if(i)audio.reward();
+    }
+    CityCamera.look(s.path.at(ease(u)));dirty=true;
+  }
+
+  // ---------- The glow ----------
+  // 0…1 for the building that waits for the player. It fades in, then breathes.
+  function beacon(n){
+    if(!n||n!==lit||mode!=='lobby')return 0;
+    if(reduced.matches)return .55;
+    const age=clock-litFrom;
+    return age<=0?0:Math.min(1,age/900)*(.5-.5*Math.cos(age/1000*Math.PI*1.35));
+  }
+  function sign(n,b,s,dock){
+    if(n!==lit||b.x<4||b.x>W-4)return;
+    const text='Уровень '+n,w=round(measure(text,1.5,.5))+20,h=20;
+    const age=clock-litFrom,pop=reduced.matches?1:between(age,250,700);
+    if(pop<=0)return;
+    const hop=reduced.matches?0:round(2.5*Math.abs(Math.sin(age/370)));
+    const x=round(Math.max(5,Math.min(W-w-5,b.x-w/2)));
+    const y=round(Math.max(x<184?52:36,b.y-towerHeights[n]/s-h-13)-hop);
+    if(y+h>dock-34)return;
+    const mid=Math.max(x+12,Math.min(x+w-12,b.x)),on=hover==='place'+n;
+    ctx.save();ctx.globalAlpha=pop;
+    box(x-2,y-1,w+4,h+3,5,ink);poly(ink,mid-9,y+h,mid+10,y+h,mid,y+h+10);
+    box(x,y,w,h,4,'#b45a2c');box(x,y,w,h-2,4,on?'#fff0b0':gold);rect(x+4,y+1,w-8,1,'#fff2ab');
+    poly('#b45a2c',mid-6,y+h-1,mid+7,y+h-1,mid,y+h+7);poly(on?'#fff0b0':gold,mid-6,y+h-2,mid+7,y+h-2,mid,y+h+5);
+    label(text,x+w/2,y+5,ink,1.5,'center',.5);
+    ctx.restore();
+  }
+  // Off the screen, an arrow at its edge keeps pointing at the building.
+  function pointer(points,layout,view){
+    const b=points[lit];
+    if(!lit||mapTargetVisible(b)&&b.x>12&&b.x<W-12||selection===lit)return;
+    const top=70,bottom=layout.dock-52,cx=W/2,cy=(top+bottom)/2;
+    const dx=b.x-cx,dy=b.y-towerHeights[lit]/(2*view.scale)-cy;
+    const k=Math.min((W/2-27)/Math.max(1,Math.abs(dx)),((bottom-top)/2)/Math.max(1,Math.abs(dy)));
+    const x=round(cx+dx*k),y=round(cy+dy*k),a=Math.atan2(dy,dx),on=hover==='goal';
+    const beat=reduced.matches?0:round(2*Math.sin(clock/230));
+    const u=Math.cos(a),v=Math.sin(a),X=x+u*beat,Y=y+v*beat;
+    poly(ink,X+u*22,Y+v*22,X+u*8-v*13,Y+v*8+u*13,X+u*8+v*13,Y+v*8-u*13);
+    oval(X,Y,15,15,ink);oval(X,Y,13,13,'#b45a2c');
+    poly(on?paper:gold,X+u*19,Y+v*19,X+u*8-v*10,Y+v*8+u*10,X+u*8+v*10,Y+v*8-u*10);
+    oval(X,Y,12,12,on?paper:gold);
+    label(String(lit),X,Y-5,ink,1.5,'center',.5);
+    target('goal','Показать следующую цель · '+companies[lit-1].company,x-20,y-20,40,40);
+  }
+
+  // ---------- Words on the map ----------
+  function face(n,x,y,size){
+    box(x-2,y-2,size+4,size+4,3,ink);
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    if(n>=1&&n<=7)ctx.drawImage(portrait(companies[n-1].art,reduced.matches?2:clock-portraitTime<320?1:2),x,y,size,size);
+    else{
+      box(x,y,size,size,2,'#34736b');
+      at(x+size/2,y+size/2-1,()=>{ctx.scale(size/129,size/129);masterLi(0);});
+    }
+    ctx.restore();
+  }
+  function caption(){
+    const layout=world(),age=clock-trip.start,s=trip.scenes[Math.max(0,trip.index)];
+    const seen=trip.scenes.findIndex(q=>age<q.end),current=trip.scenes[seen]||s;
+    // The panel names the place the camera is heading to.
+    const come=between(age,350,900),y=layout.dock+1+round((1-come)*(H-layout.dock)),h=H-layout.dock-7;
+    const w=Math.min(W-10,476),x=round((W-w)/2);
+    rect(0,0,W,round(16*come),'#0c0d20');rect(0,round(16*come),W,1,'#5b658c');
+    cityPanel(x,y,w,h,gold);
+    const size=Math.min(49,h-12);
+    face(current.n,x+8,y+7,size);
+    const left=x+size+20,room=w-size-32;
+    label(current.title,left,y+(layout.tall?14:11),gold,measure(current.title,1.5,.5)<=room?1.5:1,'left',.5);
+    const rows=balanced(current.text,room,1.5);
+    const fit=rows.length*13<=h-30?1.5:1.25;
+    wrap(current.text,room,fit).forEach((row,i)=>label(row,left,y+(layout.tall?32:27)+i*(fit*7+4),paper,fit,'left',.5));
+    if(layout.tall){
+      const n=trip.scenes.length;
+      for(let i=0;i<n;i++)rect(left+i*16,y+h-14,13,3,i<=seen?gold:'#4b5678');
+    }
+  }
+  function overlay(){
+    const age=clock-trip.start;
+    // The last page of the sketchbook lets the map through.
+    if(age<620){
+      ctx.save();ctx.globalAlpha=1-between(age,60,620);
+      const k=1+.05*between(age,0,620);
+      ctx.drawImage(cover,W/2-W*k/2,H/2-H*k/2,W*k,H*k);ctx.restore();
+    }
+    target('tour-skip','Вернуть управление картой',0,0,W,H);
+    if(age>500)Learn.button('tour-end','Пропустить',W-91,21,83,25,false,'Пропустить и вернуть управление картой');
+  }
+  function ui(points,layout,view){
+    if(lit&&selection===lit&&trip.landed)sign(lit,points[lit],view.scale,layout.dock);
+    caption();overlay();
+  }
+
+  // The note over a company that does not receive the player yet.
+  function open(n){
+    note=n;selection=n;tapped=n;hover='';portraitTime=clock;interrupt();
+    const {text}=advice();
+    audio.tone(520,780,.12,.08);live.textContent=companies[n-1].company+'. '+text;dirty=true;
+  }
+  const advice=()=>{
+    const job=companies[note-1];
+    return HiringStory.advice(save,companies,job,Progress.status(save,job.id));
+  };
+  function close(){note=0;hover='';dirty=true;}
+  function card(){
+    const job=companies[note-1],{level,text,action:caption,target:to}=advice(),lessons=!to;
+    const w=Math.min(W-16,348),inner=w-28,x=round((W-w)/2);
+    const tw=inner-66,rows=balanced(text,tw,1.5),roomy=H>=316;
+    const list=lessons?(roomy?3*19+6:3*16+3):0,head=Math.max(62,31+rows.length*14);
+    const h=14+head+8+list+38,y=round((H-h)/2);
+    rect(0,0,W,H,'#0b0d27a8');target('note-out','Закрыть подсказку',0,0,W,H);
+    Learn.frame(x,y,w,h,gold);
+    face(note,x+16,y+17,50);
+    if(!lessons)Landmarks.lock&&at(x+58,y+58,()=>{ctx.scale(.8,.8);Landmarks.lock();});
+    const left=x+82;
+    label(level,left,y+15,'#ffb78f',1,'left',.5);
+    Learn.title(job.company,left,y+30,tw,gold,1.5,'left');
+    rows.forEach((row,i)=>richLabel(row,left,y+42+i*14,paper,1.5,'left',.5));
+    let v=y+14+head+8;
+    if(lessons){
+      const done=save.lessons[job.id],next=done.indexOf(false),dy=roomy?19:16;
+      job.lessons.forEach((codes,i)=>{
+        const c=done[i]?Learn.jade:i===next?gold:Learn.text;
+        Learn.row('note-row'+i,x+14,v,inner,dy-1,c,done[i]);
+        label('Урок '+(i+1),x+24,v+round(dy/2)-5,c,1,'left',.5);
+        Learn.title(TeaCases[job.index].units[i].title,x+66,v+round(dy/2)-1,inner-78,done[i]?Learn.text:paper,1,'left');
+        if(done[i])Learn.tick(x+w-27,v+round(dy/2)-1);
+        v+=dy;
+      });
+    }
+    const by=y+h-37;
+    Learn.button('note-go',caption,x+14,by,round(inner*.63)-6,28,true,caption,1);
+    Learn.button('note-close','Закрыть',x+14+round(inner*.63),by,inner-round(inner*.63),28);
+  }
+  function chooseItem(id){
+    if(touring()){
+      if(id==='tour-end'||id==='tour-skip'&&clock-trip.start>700)end();
+      return true;
+    }
+    if(note){
+      if(id==='note-go'){
+        const job=companies[note-1],{target:to}=advice();
+        if(to){close();show(to);}else mentor(job);
+      }else if(id==='note-close'||id==='note-out')close();
+      return true;
+    }
+    if(id==='goal'){show(lit);return true;}
+    return false;
+  }
+  function keypress(key){
+    if(touring()){
+      if(['Escape','Enter',' '].includes(key))choose('tour-end');
+      return true;
+    }
+    if(trip?.then)return true;
+    if(!note)return false;
+    if(key==='Escape')choose('note-close');
+    else if(['Enter',' '].includes(key))choose('note-go');
+    return true;
+  }
+  return {tour,update,beacon,sign,pointer,ui,card,open,mentor,show,interrupt,chooseItem,keypress,goal,
+    get touring(){return touring();},get note(){return note;},get lit(){return lit;},
+    // The map does not answer while the camera has somewhere to be.
+    get busy(){return touring()||!!note||!!trip?.then;},get flying(){return !!trip;}};
+})();
+
+</script>
+<script>
+'use strict';
+
 const stage=document.querySelector('#game');
 const scene=document.querySelector('#scene'), ui=document.querySelector('#ui');
 const room=document.createElement('canvas');
 const keys=document.querySelector('#keys'), live=document.querySelector('#live');
 const audio=new OfficeAudio();
 const query=new URLSearchParams(window.location.search);
+// ?hired=1…7 opens the city right after that many successful interviews, unsaved.
+const preview=/^[1-7]$/.test(query.get('hired'))?Number(query.get('hired')):0;
 const save=query.get('intro')==='1'?{...Progress.migrate(),playtest:true,preview:true}:
-  query.get('test')==='1'?Progress.playtest():Progress.read();
-if(save.playtest)document.title=(save.preview?'Первый день · ':'Тест 100% · ')+document.title;
+  preview?Progress.playtest(preview):query.get('test')==='1'?Progress.playtest():Progress.read();
+if(save.playtest)document.title=(save.preview?'Первый день · ':preview?'После собеседования '+preview+' · ':'Тест 100% · ')+document.title;
 const controls=new Map();
 const used=new Set();
 const systemMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -17575,7 +18453,7 @@ function target(id,caption,x,y,w,h) {
     el.dataset.action=id;
     if(id.startsWith('place')||id.startsWith('secret-'))el.className='city-target';
     el.addEventListener('click',event=>{
-      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))){
+      if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))&&Guide.lit!==Number(id.slice(5))){
         tapped=selection=Number(id.slice(5));CityCamera.reveal(selection);dirty=true;return;
       }
       choose(id);
@@ -17637,6 +18515,8 @@ function makeRoom(){
   else if(mode==='prologue')DayComic.backdrop();
   else if(mode==='practice')Workshop.backdrop();
   else if(mode==='inquiry')Bureau.backdrop();
+  else if(mode==='hired')Hiring.backdrop();
+  else if(mode==='desk')Desk.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
@@ -17681,6 +18561,8 @@ function announce(){
   else if(mode==='prologue')live.textContent=DayComic.description();
   else if(mode==='practice')live.textContent=Workshop.description();
   else if(mode==='inquiry')live.textContent=Bureau.description();
+  else if(mode==='hired')live.textContent=Hiring.description();
+  else if(mode==='desk')live.textContent=Desk.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
@@ -17732,6 +18614,9 @@ function choose(id) {
   audio.start();
   if(Volume.handle(id))return;
   if(id==='petCat'&&used.has(id))TeaCat.pet();
+  else if(mode==='hired')Hiring.chooseItem(id);
+  else if(mode==='desk')Desk.chooseItem(id);
+  else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
@@ -17751,10 +18636,15 @@ function choose(id) {
     visit(0);
   }
   else if(id==='menu'){
-    if(inTeaRoom()&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
-    const hired=mode==='playing'&&game.phase==='hired';
-    audio.stopVoice();changeMode('lobby');
-    if(hired)CityCamera.reveal(selection);
+    const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
+    if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
+    audio.stopVoice();
+    if(hired&&game.promoted)Hiring.start(companies[game.job.index]);
+    else{
+      changeMode('lobby');
+      // After a lesson the map points at the company it was for.
+      if(lessons&&Guide.goal())Guide.show(Guide.goal());
+    }
   }
   else if(mode==='course')LiCourse.chooseItem(id);
   else if(id==='teaCourse'&&inTeaRoom())LiCourse.open(mode==='lesson');
@@ -17792,8 +18682,10 @@ function choose(id) {
       CityCamera.reveal(selection);
       live.textContent=mapInfo(save,selection).title;
     }
-  }else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
-    visit(id==='visit'?selection:Number(id.slice(5)));
+  }else if(mode==='lobby'&&id==='rematch')startLevel(companies[selection-1]);
+  else if(mode==='lobby'&&(id.startsWith('place')||id==='visit')){
+    if(id==='visit'&&districtStatus(save,selection)==='lessons')Guide.mentor(companies[selection-1]);
+    else visit(id==='visit'?selection:Number(id.slice(5)));
   }else if(mode==='intro'){
     if(id==='skip')showSlide(storyboard.length);
     else if(id==='forward')showSlide(slide+1);
@@ -17876,6 +18768,7 @@ document.addEventListener('keydown',e=>{
     if((Atlas.open?Atlas:Harbour).keypress(key))e.preventDefault();
     return;
   }
+  if(mode==='lobby'&&Guide.keypress(key)){e.preventDefault();return;}
   if(mode==='lobby'&&!careerOpen&&!Workshop.directory&&CityCamera.key(key)){e.preventDefault();return;}
   if(e.repeat){if(key===' ')e.preventDefault();return;}
   if(mode==='prologue'){
@@ -17892,6 +18785,10 @@ document.addEventListener('keydown',e=>{
   }
   if(mode==='inquiry'){
     if(Bureau.keypress(key))e.preventDefault();
+    return;
+  }
+  if(mode==='hired'||mode==='desk'){
+    if((mode==='desk'?Desk:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='course'){
@@ -18010,8 +18907,8 @@ function draw() {
   if(Volume.open&&!dirty)return;
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
-    if(!dirty&&clock-prevArt<(mode==='title'||mode==='prologue'||StudyFX.active()||TeaCat.active()?33:intro||mode==='inquiry'||mode==='lobby'||mode==='lesson'&&lesson.step==='check'?50:90))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
     ctx=scene.getContext('2d');ctx.clearRect(0,0,scene.width,scene.height);
@@ -18022,6 +18919,8 @@ function draw() {
     if(mode==='prologue')DayComic.art();
     if(mode==='practice')Workshop.art(reduced.matches?800:clock);
     if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
+    if(mode==='hired')Hiring.art();
+    if(mode==='desk')Desk.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -18039,6 +18938,8 @@ function draw() {
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
     else if(mode==='inquiry')Bureau.draw();
+    else if(mode==='hired')Hiring.ui();
+    else if(mode==='desk')Desk.ui();
     else if(mode==='course')LiCourse.draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -18100,6 +19001,8 @@ function frame(now) {
     clock+=dt;
     updateTimer(now);
     if(mode==='prologue')DayComic.update();
+    if(mode==='hired')Hiring.update();
+    Guide.update();
     if(mode==='intro')entryAudio(storyboard[slide],clock-slideTime);
     if(mode==='lesson'&&lesson.step==='check'){
       const age=clock-studyTime;
@@ -18122,7 +19025,7 @@ function frame(now) {
   audio.cityMusic(!document.hidden&&mode==='lobby');
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||mode==='hired'||mode==='desk'||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
@@ -18146,7 +19049,9 @@ function bindPages(){
     else choose(dx<0?'forward':'backCard');
   });
 }
-bindPages();CityCamera.bind();resize();announce();TitleScreen.boot();draw();
+bindPages();CityCamera.bind();resize();announce();TitleScreen.boot();
+if(preview)Hiring.start(companies[preview-1]);
+draw();
 requestAnimationFrame(frame);
 
 </script>

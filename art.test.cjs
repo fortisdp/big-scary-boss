@@ -37,6 +37,9 @@ test('Tea room framing keeps a valid tabletop and a visible master on phones and
       assert.ok(room.moonY<room.sill&&room.moonY>room.sky);
       if(step!=='intro'){
         assert.ok(room.cy-55*room.scale>30);
+        // Li ends exactly at the painted edge of the table, so he never floats above it.
+        const edge=vm.runInContext('tableTop(studyLayout().scale)*studyLayout().scale',env);
+        assert.ok(Math.abs(edge-(room.desk-13))<.01,step);
         assert.ok(room.span>64*room.scale);
       }
     }

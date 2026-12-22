@@ -41,18 +41,22 @@ function strawHat(t){
   oval(32,-32,5,5,ink);oval(32,-32,3,3,gold);oval(32,-32,2,2,'#408b83');rect(31,-34,2,2,paper);
 }
 
+// `desk` is the far edge of the table in his own coordinates. The robe ends behind
+// it, and only the sleeves and the beard lie on the wood with a contact shadow.
 function masterLi(t,options={}){
   const {mask=false,explain=false,nod=false,bright=false,studying=false,
-    arrival=2000,talking=false,age=2000,success=-1}=options;
+    arrival=2000,talking=false,age=2000,success=-1,desk=Infinity,seated=1}=options;
   const pose=explain?'teach':studying?'check':mask?'mock':'idle';
   const m=mentorPose(t,pose,studying?arrival:age,success);
   const {breath,sip,drink,point,think}=m;
   const skin='#ffb47b',rose='#cb6052',snow='#fff0cb',shade='#a8a4af';
-  const smile=nod||m.nod>.2||sip>.75||bright||think>.9;
-  const shut=nod||m.nod>.2||sip>.75||think>.9||bright&&arrival<1500||m.blink>.52;
-  const headY=breath+round((nod&&success<0?3:5*m.nod)+2*sip-3*drink);
+  const smile=nod>.6||m.nod>.2||sip>.75||bright||think>.9;
+  const shut=nod>.6||m.nod>.2||sip>.75||think>.9||bright&&arrival<1500||m.blink>.52;
+  const headY=breath+round((nod&&success<0?3*nod:5*m.nod)+2*sip-3*drink);
   const headX=round(Math.sin(t/1410)*1.3+2*sip-2*think);
   const sway=round(2*Math.cos(t/730));
+  ctx.save();
+  if(desk<Infinity){ctx.beginPath();ctx.rect(-114,-90,228,90+round(desk));ctx.clip();}
   both(()=>{
     box(-56,11+breath,61,52-breath,18,ink);box(-53,14+breath,56,46-breath,15,'#174152');
     poly('#23706a',-50,35,-37,18+breath,-17,16,-4,59,-46,55);
@@ -61,6 +65,15 @@ function masterLi(t,options={}){
     path('#d18c49',3,-30,18,-5,46,-5,56);
     path('#ffd67a',1,-29,18,-4,46,-4,55);
   });
+  ctx.restore();
+  if(desk<Infinity){
+    // The raised forearm keeps only its elbow on the table.
+    const near=1-Math.min(1,point*1.5),far=1-Math.min(1,sip*1.5);
+    for(const [x,w,a] of [[-51,19,1],[51,19,1],[-25,22,near],[27,22,far]]){
+      if(a<=0)continue;
+      ctx.save();ctx.globalAlpha*=.8*a*seated;oval(x,62,w,4,'#24101f');ctx.restore();
+    }
+  }
   at(headX,headY,()=>{
     both(()=>{
       oval(-35,1,9,12,ink);oval(-35,0,6,9,skin);oval(-36,1,3,5,rose);
@@ -198,6 +211,8 @@ function studyLayout(){
   return {top,height,scale,cy:round((top+32)/2)};
 }
 let masterSprite,cardTime=0,teaArrival=0;
+// Where TeaRoom paints the far edge of the table, in Li's coordinates.
+const tableTop=scale=>(round(scale*55)-13)/scale;
 if(typeof module!=='undefined')module.exports={answerRows,mentorPose};
 function studyArt(t){
   const {scale,cy,sx=W/2}=studyLayout();
@@ -216,6 +231,7 @@ function studyArt(t){
     const age=checking&&!reduced.matches?clock-studyTime:2000;
     const tilt=checking?round(4*Math.sin(Math.PI*between(age,140,660))):0;
     at(83,66+tilt,()=>masterLi(reduced.matches?600:t-teaArrival,{
+      desk:tableTop(scale)-tilt,
       mask:teaching&&lesson.mask,explain:teaching&&lesson.step==='explain',nod,
       bright:teaching&&lesson.streak>=12||checking,studying:checking||teaching&&lesson.step==='drill',
       arrival:age,talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking(),

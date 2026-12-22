@@ -42,8 +42,15 @@ const DayFilm=(()=>{
       cat(blink);
   }
 
-  function sheet(x,y,t){
+  function sheet(x,y,t,flat=false){
     at(x,y,()=>{
+      if(flat){
+        // On the floor it is seen almost edge-on, turned a little each time.
+        const a=round(Math.sin(t)*4);
+        poly('#3b1830aa',-13+a,-2,7+a,-3,13-a,5,-8-a,6);
+        poly(edge,-14+a,-5,7+a,-6,14-a,4,-9-a,5);poly(paper,-12+a,-4,6+a,-5,11-a,2,-8-a,3);
+        line(-7+a,-3,5+a,-4,'#c49886');line(-7,-1,7,-2,'#c49886');line(-7-a,1,6-a,0,'#c49886');return;
+      }
       const tilt=round(Math.sin(t/160)*5);
       poly('#562f56',-9,-8+tilt,6,-9-tilt,10,10-tilt,-6,11+tilt);
       poly(paper,-8,-9+tilt,6,-10-tilt,9,9-tilt,-5,10+tilt);
@@ -94,9 +101,9 @@ const DayFilm=(()=>{
       const arrive=between(t,60+i*120,380+i*120);if(!arrive)return;
       const a=t/(hard?620:980)+i/words.length*Math.PI*2,depth=Math.sin(a);
       if(depth>0!==front)return;
-      const x=240+Math.cos(a)*110,y=37+depth*8+(i%2?4:-3)+2*Math.sin(t/170+i*2)-26*(1-arrive);
-      const size=depth>.25?2:depth>-.4?1.5:1,jit=hard?round(Math.sin(t/23+i*5)*1.4):0;
-      ctx.save();ctx.globalAlpha=arrive*(.6+.4*(depth+1)/2);
+      const x=240+Math.cos(a)*122,y=29+depth*13+2*Math.sin(t/170+i*2)-26*(1-arrive);
+      const size=depth>.4?2:depth>-.3?1.5:1,jit=hard?round(Math.sin(t/23+i*5)*1.4):0;
+      ctx.save();ctx.globalAlpha=arrive*(.6+.4*(depth+1)/2)*(1-.55*Math.cos(a)**6);
       for(const [u,v] of [[-1,0],[1,0],[0,-1],[0,1],[2,2]])label(word,round(x)+u*size+jit,round(y)+v*size,edge,size,'center',1);
       label(word,round(x)+jit,round(y),color,size,'center',1);ctx.restore();
     });
@@ -109,17 +116,20 @@ const DayFilm=(()=>{
     const gasp=pulse(t,165,350,501,940)+pulse(t,1630,1850,1950,2130),shiver=(hard?2.1:1.1)*Math.sin(t/(hard?21:31));
     const x=240+shiver,y=(hard?163:160)-4*gasp+2*thump;
     actor(x,y,1,()=>{
-      Applicant.clothes(0,round(1+2*gasp));
+      Applicant.clothes(0,round(1+2*gasp),.25);
       const face={look:round((hard?5:4)*Math.sin(t/(hard?120:190))),blink:pulse(t,1300,1360,1400,1490),worry:true,talk:talk(t),drop:round(9+17*(t%(hard?520:905))/(hard?520:905)),gulp:1,lift:round(2+2*gasp)};
       at(hard?round(3*Math.sin(t/260)):0,0,()=>Applicant.face(0,face));
-      const tense=round(1.5*Math.sin(t/37));
-      if(hard){DayCast.forearm(-47,34+tense,-1,'up');DayCast.forearm(-47,34-tense,1,'up');}
-      // Fists pressed together under the chin.
-      else{DayCast.forearm(-21,57+tense-round(3*gasp),-1);DayCast.forearm(-21,58-tense-round(3*gasp),1);}
+      const tense=round(1.5*Math.sin(t/37)),up=round(2*gasp);
+      // In the worst moment he clutches his head, before that he wrings his hands.
+      if(hard)for(const s of [-1,1])DayCast.arm(1,[-77,50+tense*s-up],[-54,-14-up+s*tense],'clutch',s);
+      else{
+        for(const s of [-1,1])DayCast.arm(1,[-52,101],[-18,65+tense-up],'clasp',s);
+        DayCast.clasp(0,58+tense-up);
+      }
     });
     // Sweat flies off in both directions.
     for(let i=0;i<(hard?8:5);i++){
-      const u=((t+i*197)%760)/760,d=i%2?1:-1,a=x+d*(46+u*(34+i*5)),b=y-26-26*Math.sin(u*2.6)+u*u*62+i*3;
+      const u=((t+i*197)%760)/760,d=i%2?1:-1,a=x+d*((hard?72:50)+u*(34+i*5)),b=y-30-26*Math.sin(u*2.6)+u*u*62+i*3;
       rect(a-1,b-1,5,6,edge);rect(a,b,3,4,'#6fd8ea');rect(a,b,1,2,paper);
     }
     // The room closes in.
@@ -213,8 +223,8 @@ const DayFilm=(()=>{
     if(open)glow(238,190,96,'#ff2536',.3*open,.3);
     const knock=pulse(t,190,350,390,520)+pulse(t,500,640,690,830),fright=between(t,1480,1640);
     const hand=t<1150?.35+.65*knock:0;
-    DayCast.back(188-5*fright,210+7*fright,t,{amount:pulse(t,1480,1530,1600,1660),distance:8*fright,knock:hand,shake:fright*1.2});
-    if(knock>.75)for(const s of [-1,0,1])line(219,122+s*7,226+(s?0:2),122+s*12,gold,2);
+    DayCast.back(178-5*fright,210+7*fright,t,{amount:pulse(t,1480,1530,1600,1660),distance:8*fright,knock:hand,shake:fright*1.2});
+    if(knock>.75)for(const s of [-1,0,1])line(209,142+s*6,216+(s?0:2),142+s*11,gold,2);
   }
   function eyes(t){
     rect(0,0,480,270,'#05050f');
@@ -241,12 +251,15 @@ const DayFilm=(()=>{
   // His chair faces the desk. The camera is behind it, so no legs show.
   function visitor(t,x,y,k,shake){
     const o=(a,b,w,h,r,c)=>box(round(x+a*k),round(y+b*k),round(w*k),round(h*k),r,c);
-    const dx=round(shake*Math.sin(t/29));
-    o(-26+dx/k,22,52,60,8,edge);o(-26+2/k+dx/k,22+2/k,52-4/k,60,7,'#2f7784');
-    o(12+dx/k,22+4/k,12,60,5,'#1f4f66');o(-22+dx/k,30,2,40,0,'#4b9d9c');
-    o(-10+dx/k,17,21,8,2,'#fff1cb');
+    const dx=round(shake*Math.sin(t/29)),half=(c,...p)=>at(x+dx,y,()=>both(()=>poly(c,...p.map(v=>round(v*k)))));
+    // Narrow sloping shoulders, arms close to the body.
+    half(edge,1,18,-9,18,-20,24,-27,33,-30,50,-31,90,1,90);
+    half('#1f4f66',1,20,-9,20,-19,26,-25,34,-28,50,-29,90,1,90);
+    half('#2f7784',1,20,-9,20,-18,26,-23,34,-25,50,-25,90,1,90);
+    at(x+dx,y,()=>{path('#4b9d9c',2,-23,37,-19,29,-11,24);both(()=>path('#1f4f66',2,-18,40,-19,56,-18,80));line(0,28,0,60,'#1f4f66');});
+    o(-9+dx/k,17,19,8,2,edge);o(-8+dx/k,18,17,5,1,'#fff1cb');
     at(x+dx,y,()=>DayCast.backHead(k));
-    o(-32,46,64,50,7,edge);o(-32+3/k,46+3/k,64-6/k,50,6,'#7a3a4c');o(-26,52,52,40,4,'#5b2a40');o(-28,48,56,2,0,'#e08a60');
+    o(-33,50,66,50,9,edge);o(-31,52,62,50,7,'#7a3a4c');o(-24,59,48,40,4,'#5b2a40');o(-26,54,52,2,0,'#e08a60');
   }
   // The office and the boss come straight from the interview screen. The camera
   // only moves closer, so he is the same man in the same chair, but larger.
@@ -275,7 +288,7 @@ const DayFilm=(()=>{
     }
     if(n===11){
       const slam=t-120;
-      office(t,1.42,245,104,105,{talking:talk(t),gesture:slam>0?'miss':'',gestureAge:Math.max(0,slam)});
+      office(t+3900,1.42,245,104,105,{talking:talk(t),gesture:slam>0?'miss':'',gestureAge:Math.max(0,slam)});
       bill(t);return;
     }
     // He stands up and points at the door.
@@ -284,38 +297,41 @@ const DayFilm=(()=>{
     office(t,1.25,262,0,0,{mood:-3,fired:true,talking:t<1700,gestureAge:t-90,age:t-90},1);
     form(t);ctx.restore();
   }
-  // The invoice slides over the desk from under his fist, towards the viewer.
+  // He lifts the invoice off the desk by its edges and holds it up to the visitor.
   function bill(t){
-    const p=between(t,330,1050),k=.42+.58*p,x=round(262-22*p),y=round(156-6*p),bounce=round(3*pulse(t,1000,1080,1090,1220));
-    if(t<330)return;
+    const p=between(t,420,830);if(!p)return;
+    const x=240+(t<2200?round(1.2*Math.sin(t/61)*(1-between(t,1100,2200))):0),base=222-round(4*p),h=round(66*p+4*pulse(t,800,850,860,960));
     paint(cardCel,()=>{
-      rect(0,0,190,66,edge);rect(2,2,186,62,paper);rect(2,2,186,13,'#c9503f');rect(2,60,186,4,'#e2c39a');
-      
-      label('900 ₽ / 30',95,19,ink,2,'center',1);rect(12,37,166,1,'#c78a62');
-      const pop=t>1900&&t%700<350;label('1 КЛИК = ?',95,42,pop?'#ff5a44':'#a92e3c',2,'center',1);
+      rect(0,0,190,66,edge);rect(2,2,186,62,paper);rect(2,2,186,11,'#c9503f');rect(2,60,186,4,'#e2c39a');
+      label('900 ₽ / 30',95,18,ink,2,'center',1);rect(26,36,138,1,'#c78a62');
+      const pop=t>1900&&t%700<350;label('1 КЛИК = ?',95,41,pop?'#ff5a44':'#a92e3c',2,'center',1);
     });
-    // It lies flat: the far edge is shorter than the near one.
+    oval(x,223,104,5,'#1a0b1c90');
+    // While it still leans back, the far edge is shorter than the near one.
     ctx.imageSmoothingEnabled=false;
-    const h=round(66*k);
-    poly('#120a1c90',x-round(80*k),y+6,x+round(88*k),y+6,x+round(106*k),y+h+7+bounce,x-round(92*k),y+h+7+bounce);
-    for(let i=0;i<h;i++){const w=round((158+34*i/h)*k);ctx.drawImage(cardCel,0,Math.floor(i/h*66),190,1,x-round(w/2),y+i-bounce,w,1);}
+    for(let i=0;i<h;i++){const w=190-round((1-p)*46*(1-i/h));ctx.drawImage(cardCel,0,Math.floor(i/h*66),190,1,x-round(w/2),base-h+i,w,1);}
+    // His own hands: thumbs behind the sheet, fingers over its front.
+    at(x,base-round(h*.42),()=>both(()=>{
+      box(-114,-15,20,31,6,edge);box(-112,-13,16,27,5,'#fff1d2');rect(-112,6,14,6,'#c1adbb');
+      box(-104,-17,18,35,7,edge);box(-102,-15,14,31,6,'#d96148');
+      for(let i=3;i>=0;i--){const w=24-(i===3?5:i===0?3:0),v=-18+i*9;box(-101,v,w,11,4,edge);box(-99,v+2,w-4,8,3,'#d96148');box(-99,v+2,w-5,6,3,'#ffad71');rect(-99+w-10,v+3,4,2,'#ffe6af');}
+    }));
   }
   const cardCel=surface();
   function form(t){
-    const p=between(t,60,420),x=196,y=round(262-84*p);
+    const p=between(t,60,420),x=196,y=round(268-81*p);
     // The sheet lies on the desk, its far edge is shorter.
     const lie=(a,b,c,d,color)=>{const f=v=>.86+.14*v/62;poly(color,x+a*f(b),y+b,x+c*f(b),y+b,x+c*f(d),y+d,x+a*f(d),y+d);};
-    poly('#170f2a80',x-70,y+4,x+78,y+4,x+90,y+68,x-78,y+68);
-    lie(-76,-2,76,64,edge);lie(-74,0,74,62,paper);
-    at(x-46,y+7,()=>{ctx.drawImage(photo(),0,0);});
-    for(let i=0;i<4;i++)rect(x-16,y+9+i*5,62-i*9,2,'#c58c6b');
+    poly('#170f2a80',x-74,y+4,x+82,y+4,x+94,y+66,x-82,y+66);
+    lie(-82,-2,82,62,edge);lie(-80,0,80,60,paper);
+    at(x-64,y+7,()=>{ctx.drawImage(photo(),0,0);});
+    for(let i=0;i<2;i++)rect(x-32,y+7+i*5,88-i*22,2,'#c58c6b');for(let i=0;i<2;i++)rect(x-66,y+40+i*5,28-i*8,2,'#c58c6b');
     // The verdict drops onto the page together with his voice.
     if(t>700){
-      const s=round(26*(1-between(t,700,830)));
-      const w=62+s,h=14+round(s/2);
-      box(x-w,y+34-h,2*w,2*h,3,'#c02639');rect(x-w+3,y+37-h,2*w-6,2*h-6,paper);
-      label('ОТКАЗ',x,y+26,'#c02639',2,'center',1);
-      if(t>800&&t<1130)for(let i=0;i<10;i++){const a=i*.63,q=(t-800)/330;rect(x+Math.cos(a)*(70+42*q),y+34+Math.sin(a)*(22+18*q),3,3,i%2?'#ffcf92':'#e04a45');}
+      const s=round(26*(1-between(t,700,830))),c=x+18,w=47+s,h=14+round(s/2);
+      box(c-w,y+33-h,2*w,2*h,3,'#c02639');rect(c-w+3,y+36-h,2*w-6,2*h-6,paper);
+      label('ОТКАЗ',c,y+26,'#c02639',2,'center',1);
+      if(t>800&&t<1130)for(let i=0;i<10;i++){const a=i*.63,q=(t-800)/330;rect(c+Math.cos(a)*(56+42*q),y+33+Math.sin(a)*(20+18*q),3,3,i%2?'#ffcf92':'#e04a45');}
     }
   }
   let photograph;
@@ -340,14 +356,14 @@ const DayFilm=(()=>{
     for(let i=0;i<9;i++){
       const a=Math.min(1,Math.max(0,(t-120-i*40)/800)),u=(i*5%9-4)*27+(i%2?9:-6),down=Math.min(196+i*7%4*13,96-(50+i*17%30)*Math.sin(a*2)+a*64+Math.max(0,t-760)*(.1+i%3*.03));
       const floor=down>=196+i*7%4*13;
-      if(a>0)sheet(236+u*a+(floor?0:7*Math.sin(t/160+i)),down,floor?400+i*90:t+i*82);
+      if(a>0)sheet(236+u*a+(floor?0:7*Math.sin(t/160+i)),floor?down+6:down,floor?i*1.7:t+i*82,floor);
     }
     if(!land)DayCast.tumble(224+22*f,120+84*f-62*Math.sin(Math.PI*f),t,-5.9*f+.1,{
       feet:[[22,18],[26,-2]],hands:[[-28,-36],[30,-44]]});
     else{
       const bump=Math.sin(Math.PI*Math.min(1,(t-880)/170))*7;
       oval(256+10*skid,229,36,5,'#120f2a88');
-      DayCast.tumble(246+10*skid,216-bump,t,-.06*(1-skid),{feet:[[31,7],[33,3]],hands:[[-22,8],[20,-8]],mood:t>1500?'worry':'panic',headDx:t>1500?2:6});
+      DayCast.tumble(246+10*skid,216-bump,t,-.06*(1-skid),{feet:[[31,7],[33,3]],hands:[[-20,2],[17,-6]],mood:t>1500?'worry':'panic',headDx:t>1500?2:6});
       if(t<1200)both2(s=>{for(let i=0;i<3;i++){const q=(t-880)/320;oval(256+s*(26+i*13+30*q),228-i*3-9*q,round((9-i)*(1-q*.6)),round((6-i)*(1-q*.6)),'#e9b48fb0');}});
     }
     const fall=between(t,300,1330),bounce=t>1330?Math.abs(Math.sin((t-1330)/75))*6*Math.exp(-(t-1330)/150):0;
@@ -397,32 +413,35 @@ const DayFilm=(()=>{
     glow(268,158,60,'#ffb45a',.22*sway);
     sittingCat(303,185,t,t>1300);
     const p=between(t,-300,2500);
-    DayCast.back(196+14*p,240-10*p,t,{distance:p*66,amount:1-between(t,2150,2500),lookUp:between(t,2200,2600)});
+    DayCast.back(184+24*p,256-28*p,t,{distance:p*62,amount:1-between(t,2150,2500),lookUp:between(t,2200,2600)});
     rain(t,.4*(1-between(t,900,2600)));DaySets.petals(t,true);
   }
 
   // ---------- Tea house ----------
-  const tableEdge=158;
-  // Both of them are drawn like Master Li in his lesson: the body ends at the
-  // tabletop, the elbows rest on it and the short forearms fold in to the chest.
-  function guest(x,y,t,face,sink=0){
-    ctx.save();ctx.beginPath();ctx.rect(0,0,480,tableEdge);ctx.clip();
-    actor(x,y+sink,.82,()=>{Applicant.clothes(0,0);at(0,round(sink*.7),()=>Applicant.face(0,face));});
+  const tableEdge=152;
+  // He sits behind the table: the far edge hides everything below the chest,
+  // only the forearms lie on the wood, each with a contact shadow.
+  const lap=.82;
+  function guest(x,y,t,face,sink=0,nod=0){
+    ctx.save();ctx.beginPath();ctx.rect(-margin,0,480+2*margin,tableEdge);ctx.clip();
+    actor(x,y+sink,lap,()=>{Applicant.clothes(0,round(Math.sin(t/690)),.25);at(0,round(sink*.7+nod),()=>Applicant.face(0,face));});
     ctx.restore();
   }
+  function rests(x,y,...spots){
+    for(const [dx,w,a] of spots){ctx.save();ctx.globalAlpha=a;oval(round(x+dx),y,w,4,'#24101f');oval(round(x+dx),y-1,w-4,2,'#170a18');ctx.restore();}
+  }
   function guestArms(x,y,t,cup,lift=0){
-    const breath=round(Math.sin(t/690));
-    actor(x,y,.82,()=>{
-      if(!cup){
-        DayCast.forearm(-26,62+breath,-1);DayCast.forearm(-14,57+breath,1);
-        return;
-      }
-      const v=55+breath-lift;
-      DayCast.forearm(-40,v+3,-1);DayCast.forearm(-40,v+3,1);
-      bowl(0,v-1,0,1);
-      for(const s of [-1,1])for(let i=0;i<3;i++){const w=9-i,a=s<0?-23:24-w;box(a,v-7+i*6,w,8,3,edge);box(a+1,v-6+i*6,w-2,6,2,i?'#ffb876':'#ffc98f');}
+    const top=tableEdge+15,elbow=(top-y)/lap,v=(top-3-y)/lap-lift,up=between(lift,0,30);
+    rests(x,top+10,[-45+4*up,17,.75],[45-4*up,17,.75],[0,cup?26:20,.75*(1-up)]);
+    at(x,y,()=>{
+      for(const s of [-1,1])DayCast.arm(lap,[-57+5*up,elbow],cup?[-32,v+3]:[-19,v+2],cup?'cup':'clasp',s);
+      if(!cup)DayCast.clasp(0,round((v-3)*lap));
     });
-    if(cup){TeaRoom.vapor(x-3,y+round(.82*(46-lift)),t);TeaRoom.vapor(x+5,y+round(.82*(45-lift)),t+900);}
+    if(!cup)return;
+    const b=y+round(v*lap);
+    bowl(x,b,0,1);
+    at(x,b,()=>both(()=>at(-26,1,DayCast.wrap)));
+    TeaRoom.vapor(x-3,b-12,t);TeaRoom.vapor(x+5,b-13,t+900);
   }
   function bowl(x,y,t,amount=1,steamy=false){
     at(x,y,()=>{
@@ -438,18 +457,18 @@ const DayFilm=(()=>{
   }
   const front=()=>ctx.drawImage(DaySets.table(),0,0);
   const blinks=t=>pulse(t,900,980,1010,1090)+pulse(t,3100,3180,3210,3300)+pulse(t,5200,5280,5310,5400);
-  const teacher=(x,y,t,options,k)=>actor(x,y,k,()=>masterLi(t,options));
-  const seat=182,host=302;
+  const teacher=(x,y,t,options,k)=>actor(x,y,k,()=>masterLi(t,{desk:(tableEdge-y)/k,...options}));
+  const seat=179,host=303;
   function alone(t){
     interior(t);
     const shiver=pulse(t,250,420,900,1200)*Math.sin(t/38)*1.6,sigh=round(5*between(t,1000,1700)*(1-between(t,2150,2700)));
-    guest(seat+shiver,100,t,{look:t>1700?4:-1,blink:blinks(t),worry:true,drop:8+t%1500/60},sigh);
+    guest(seat+shiver,97,t,{look:t>1700?4:-1,blink:blinks(t),worry:true,drop:8+t%1500/60},sigh);
     front();
     // A cup is already waiting on the table. It steams, nobody touches it.
     glow(268,176,54,'#ffb35e',.3+.06*Math.sin(t/300),.6);bowl(268,180,t,1,true);
     // Drops from the wet hair land on the table.
     for(let i=0;i<4;i++){const u=((t+i*410)%1400)/1400,x=[112,126,224,236][i];if(u<.7)rect(x,round(112+u*u*110),2,3,'#a9e4ff');else rect(x-3,170,8,1,'#a9e4ff90');}
-    guestArms(seat+shiver,100+round(sigh*.4),t,false);
+    guestArms(seat+shiver,97+round(sigh*.4),t,false);
   }
   function thoughts(t){
     const open=between(t,500,900);if(!open)return;
@@ -472,29 +491,31 @@ const DayFilm=(()=>{
       front();
       const nod=pulse(t,286,631,778,1150)+pulse(t,2150,2520,2680,3100);
       glow(240,100,140,'#ff9e46',.2);
-      teacher(240,103+round(nod*3),t,{talking:talk(t)||t>3000&&t<5200&&talk(t-2700),nod:nod>.65,bright:true,age:t},1.25);
+      teacher(240,98,t,{talking:talk(t)||t>3000&&t<5200&&talk(t-2700),nod,bright:true,age:t},1.25);
       return;
     }
     const sip=n===18?pulse(t,3300,3900,4600,5200):0,sigh=n===19?round(5*between(t,4300,5200)):0;
     const talking=n===19&&t>240&&t<5400&&Math.sin(t/87)>.06;
-    guest(seat,100,t,{
+    guest(seat,97,t,{
       look:n===19?t%2600<1300?4:-1:4,blink:Math.max(blinks(t),sip>.6?1:0),talk:talking,
-      worry:n===18?t<4700:n===19},sigh);
+      worry:n===18?t<4700:n===19},sigh,5*sip);
     if(n===19)thoughts(t);
     if(n===21)idea(t);
     front();
-    const come=n===18?round(170*(1-between(t,0,800))):0;
-    teacher(host+come,107,t,n===18?{talking:talk(t)||t>3600&&t<6000&&talk(t-3000),bright:t>3500,age:t}:
+    // Li walks in behind the table and sits down. His sleeves meet the wood last.
+    const walk=n===18?1-between(t,0,950):0,stand=n===18?1-between(t,900,1270):0;
+    teacher(host+round(92*walk),107-round(21*stand+2*Math.abs(Math.sin(t/105))*Math.min(1,walk*5)),t,n===18?
+      {talking:talk(t)||t>3600&&t<6000&&talk(t-3000),bright:t>3500,age:t,seated:1-stand}:
       n===19?{nod:pulse(t,1500,1650,1750,1950)>.4||pulse(t,3700,3850,3950,4150)>.4,age:t}:
       {talking:talk(t)||t>3000&&t<6300&&talk((t-3000)%2800),explain:true,bright:true,age:t%3400},1.05);
-    guestArms(seat,100+round(sigh*.4),t,true,round(22*sip+(talking?2*Math.sin(t/210):0)));
+    guestArms(seat,97+round(sigh*.4),t,true,round(37*sip+(talking?2*Math.sin(t/210):0)));
   }
   // The room, the props and Li's place are those of the lesson screen.
   function lesson(t){
     const shown=DayStory.shots[21].duration,late=t-shown;
     ctx.drawImage(DaySets.once('lesson',480+2*margin,270,()=>at(240+margin,111,TeaRoom.backdrop)),-margin,0);
     at(240,111,()=>TeaRoom.animate(t));
-    actor(240,111,1,()=>masterLi(late>0?late:t,{explain:true,talking:late<0&&talk(t),bright:late<0,age:late>0?late:t}));
+    actor(240,111,1,()=>masterLi(late>0?late:t,{desk:tableTop(1),explain:true,talking:late<0&&talk(t),bright:late<0,age:late>0?late:t}));
     at(81,202,()=>TeaCat.body(TeaCat.pose(t,20000,false,false)));
   }
   // His offer, drawn as a small poster of the tea house.
@@ -538,7 +559,7 @@ const DayFilm=(()=>{
       switch(n){
         case 1:Morning.bridge(t,shot.duration);break;
         case 2:{
-          at(0,20,()=>Ride.draw('bus',companies[0],t));
+          at(0,20,()=>Ride.draw('bus',companies[0],t,.45));
           const sun=pulse(t,210,904,1190,1600)+pulse(t,2030,2730,3070,4050);
           glow(111,113,157,'#ffb55c',.29*sun);break;
         }
@@ -555,12 +576,14 @@ const DayFilm=(()=>{
       }
       ctx.restore();
       // The office and the tea room are painted to the edge. Other places
-      // continue as a reflection.
-      if([8,9,11,13].includes(n)||n>=17)return;
-      for(const side of [0,1]){
-        ctx.save();ctx.translate(side?480+margin:margin,0);ctx.scale(-1,1);
-        ctx.drawImage(frame,side?480:margin,0,margin,270,side?-margin:0,0,margin,270);ctx.restore();
-      }
+      // continue as a reflection, and shot 13 only beyond its last 40 pixels.
+      if([8,9,11].includes(n)||n>=17)return;
+      const mirror=(axis,from,w)=>{
+        ctx.save();ctx.translate(axis,0);ctx.scale(-1,1);
+        ctx.drawImage(frame,from,0,w,270,from-axis,0,w,270);ctx.restore();
+      };
+      if(n===13){mirror(margin+520,margin+480,40);return;}
+      mirror(margin,margin,margin);mirror(margin+480,480,margin);
     });
     return frame;
   }

@@ -14,12 +14,13 @@ const DayCast=(()=>{
     const k=(a*a-b*b+d*d)/(2*d),h=Math.sqrt(Math.max(0,a*a-k*k)),u=dx/(Math.hypot(dx,dy)||1),v=dy/(Math.hypot(dx,dy)||1);
     return [ax+u*k+v*h*side,ay+v*k-u*h*side];
   }
-  function limb(points,r,color,rim=edge){
-    for(const [n,c] of [[r+2,rim],[r,color]])for(let i=2;i<points.length;i+=2){
+  function trace(points,r,color){
+    for(let i=2;i<points.length;i+=2){
       const [x,y,X,Y]=points.slice(i-2,i+2),steps=Math.max(1,Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y))/2));
-      for(let k=0;k<=steps;k++)oval(round(x+(X-x)*k/steps),round(y+(Y-y)*k/steps),n,n,c);
+      for(let k=0;k<=steps;k++)oval(round(x+(X-x)*k/steps),round(y+(Y-y)*k/steps),r,r,color);
     }
   }
+  function limb(points,r,color){trace(points,r+2,edge);trace(points,r,color);}
   // Reduce a portrait, then snap every pixel back to the portrait's own colours.
   function reduce(big,w,h){
     const small=Object.assign(document.createElement('canvas'),{width:w,height:h}),c=small.getContext('2d');
@@ -142,6 +143,7 @@ const DayCast=(()=>{
       if(carry)folder(neckX-3,neckY+20,3);
       const nod=round((gait==='sad'?4:0)-lookUp*3+amount*Math.sin(phase*4*Math.PI+.8));
       const blink=t%2700>2590;
+      box(neckX-3,neckY-7,13,11,2,edge);rect(neckX-1,neckY-6,9,9,skinDark);
       ctx.drawImage(head(mood,look,blink),round(neckX+4-33),round(neckY-19+nod-36));
       arm(neckX-5,hx,hy,teal,false);
       if(wet)for(let i=0;i<3;i++){const u=((t+i*370)%1100)/1100;rect(neckX-16+i*15,neckY-6+round(u*u*48),1,3,'#a9e4ff');}
@@ -162,18 +164,18 @@ const DayCast=(()=>{
       const breath=round(.8*Math.sin(t/430)),neck=-65+breath-round(amount*Math.abs(Math.sin(phase*2*Math.PI)));
       at(shift,0,()=>{
         const armY=-35;
-        if(carry)tucked(-20,neck+24);
-        if(carry){limb([-14,neck+9,-24,neck+19,-19,neck+32],4,teal);oval(-18,neck+34,4,4,edge);oval(-18,neck+34,2,2,skin);}
-        else{limb([-14,neck+9,-19,neck+20,-17,armY],4,teal);oval(-17,armY+3,4,4,edge);oval(-17,armY+3,2,2,skin);}
-        box(-17,neck,34,36,7,edge);box(-15,neck+2,30,33,6,teal);poly(tealDark,4,neck+3,14,neck+6,14,-31,7,-31);
-        rect(-15,neck+7,2,22,tealLit);line(0,neck+10,0,-32,tealDark);rect(-15,-33,30,3,'#1c3b52');
+        if(carry)tucked(-17,neck+24);
+        if(carry){limb([-11,neck+9,-18,neck+20,-16,neck+31],4,teal);oval(-15,neck+34,4,4,edge);oval(-15,neck+34,2,2,skin);}
+        else{limb([-11,neck+9,-16,neck+20,-15,armY],4,teal);oval(-15,armY+3,4,4,edge);oval(-15,armY+3,2,2,skin);}
+        box(-14,neck,28,36,6,edge);box(-12,neck+2,24,33,5,teal);poly(tealDark,4,neck+3,12,neck+6,12,-31,6,-31);
+        rect(-12,neck+7,2,22,tealLit);line(0,neck+10,0,-32,tealDark);rect(-12,-33,24,3,'#1c3b52');
         rect(-8,neck,17,3,'#fff1cb');
         at(0,neck-15-lookUp*2,()=>backHead());
         if(knock){
-          const hx=22+round(2*knock),hy=neck-12-round(3*knock);
-          limb([14,neck+9,24,neck+8,hx,hy],4,teal);oval(hx,hy-3,6,6,edge);oval(hx,hy-3,4,4,skin);
+          const hx=20+round(3*knock),hy=neck-2-round(3*knock);
+          limb([11,neck+10,20,neck+15,hx,hy],4,teal);oval(hx,hy-3,6,6,edge);oval(hx,hy-3,4,4,skin);
         }else{
-          limb([14,neck+9,20,neck+20,18,armY],4,tealDark);oval(18,armY+3,4,4,edge);oval(18,armY+3,2,2,skinDark);
+          limb([11,neck+9,16,neck+20,15,armY],4,tealDark);oval(15,armY+3,4,4,edge);oval(15,armY+3,2,2,skinDark);
         }
       });
     });
@@ -195,30 +197,59 @@ const DayCast=(()=>{
     ctx.drawImage(cel,-90,-100);ctx.restore();
   }
 
-  // Close-up arms, drawn over Applicant.clothes in the same local frame. As on
-  // Master Li, the elbow stays by the ribs and the short forearm folds inwards.
-  function forearm(hx,hy,side,pose='rest'){
+  // ---------- Close-ups ----------
+  // Same local frame as Applicant.face, scaled by k. The slim torso is drawn by
+  // Applicant.clothes, the arms are drawn here at their final size: a shoulder,
+  // an elbow and a hand, so nothing is stretched and no finger loses a pixel.
+  const cuffs='#fff1cb',palm='#e78060',lit='#ffc18a',rim='#ffe0a5';
+  function sleeve(k,[ex,ey],[hx,hy]){
+    const q=v=>round(v*k),r=q(10),points=[-41,55,ex,ey,hx,hy].map(q);
+    const shift=(x,y)=>points.map((v,i)=>v+(i%2?y:x));
+    limb(points,r,'#1b4355');trace(shift(-1,-2),r-2,'#307875');
+    // Light falls along the top of the forearm, folds gather at the elbow.
+    const dx=hx-ex,dy=hy-ey,n=Math.hypot(dx,dy)||1,u=dx/n,v=dy/n,side=u>0?1:-1;
+    const on=(d,w)=>[q(ex+u*d+v*w*side),q(ey+v*d-u*w*side)];
+    if(n>30)path('#6cb39c',2,...on(9,5),...on(n-17,5));
+    path('#1c5560',1,...on(2,4),...on(-1,-1),...on(3,-5));
+    // The shirt cuff wraps the wrist at a right angle to the arm.
+    const band=(c,from,to,w)=>poly(c,...on(from,w),...on(to,w),...on(to,-w),...on(from,-w));
+    band(edge,n-14,n-3,12);band(cuffs,n-12,n-5,10);band('#c1adbb',n-12,n-10,10);
+  }
+  // The hand 'clutch' digs into the hair. The other hands, clasp() and wrap(),
+  // go over the thing between them, so the film draws them after both arms.
+  function arm(k,elbow,hand,pose,side){
     at(0,0,()=>{
-      const ex=-61,ey=62,coat='#307875';
-      oval(ex,ey,17,17,edge);oval(ex,ey,14,14,'#1b4355');
-      const quad=(r,c,a=0)=>{const dx=hx-ex,dy=hy-ey,n=Math.hypot(dx,dy)||1,u=-dy/n*r,v=dx/n*r;
-        poly(c,round(ex+u),round(ey+v+a),round(hx+u*.8),round(hy+v*.8+a),round(hx-u*.8),round(hy-v*.8+a),round(ex-u),round(ey-v+a));};
-      quad(14,edge);quad(11,coat);
-      path('#6cb39c',2,round(ex+3),round(ey-10),round(hx-4),round(hy-7));
-      if(pose==='up'){
-        // Palm against the cheek, fingers spread into the hair.
-        box(hx-11,hy-7,23,10,3,edge);rect(hx-9,hy-5,19,6,'#fff1cb');
-        for(let i=0;i<4;i++){const h=[17,24,25,19][i];box(hx-11+i*6,hy-13-h,8,h+8,3,edge);box(hx-9+i*6,hy-11-h,4,h+4,2,i?'#ffc18a':'#ef9a6c');}
-        box(hx-11,hy-21,24,17,6,edge);box(hx-9,hy-19,20,13,5,'#ffc18a');rect(hx-6,hy-17,8,2,'#ffe0a5');
-        box(hx+8,hy-22,8,14,3,edge);box(hx+9,hy-20,5,10,2,'#ffc18a');
-        return;
-      }
-      box(hx-8,hy-10,12,20,4,edge);rect(hx-6,hy-8,7,16,'#fff1cb');rect(hx-1,hy-8,2,16,'#c1adbb');
-      box(hx,hy-9,20,19,7,edge);box(hx+2,hy-7,16,15,5,'#e78060');
-      for(let i=0;i<4;i++)box(hx+4,hy-7+i*4,14-(i===3?3:0),3,1,'#ffc18a');
-      box(hx+2,hy-7,6,10,3,'#f0a070');rect(hx+3,hy-6,3,3,'#ffe0a5');
+      sleeve(k,elbow,hand);
+      at(round(hand[0]*k),round(hand[1]*k),()=>{if(pose==='clutch')clutch();});
     },side>0);
   }
-
-  return {side,back,backHead,tumble,folder,forearm};
+  // Four fingers lie across the front of the bowl, one above another.
+  function wrap(){
+    box(-6,-10,14,21,5,edge);box(-4,-8,11,17,4,palm);box(-4,-8,9,13,3,lit);
+    const tip=[11,13,13,10];
+    tip.forEach((w,i)=>box(1,-11+i*5,w+2,7,3,edge));
+    tip.forEach((w,i)=>{box(1,-10+i*5,w,5,2,palm);box(1,-10+i*5,w,4,2,lit);rect(w-4,-9+i*5,3,2,rim);});
+  }
+  // The hand holds the temple. The fingers fan out and sink into the curls.
+  function clutch(){
+    // Every finger keeps its own outline, the nearest one lies on top.
+    const finger=(...f)=>{limb(f,2,palm);trace(f.map((v,i)=>v-(i%2?1:0)),1,lit);rect(f[2]-1,f[3]-2,2,2,rim);};
+    finger(-8,-5,-4,-19);finger(-2,-6,5,-24);finger(4,-6,13,-23);finger(9,-3,20,-17);
+    box(-13,-10,26,20,7,edge);box(-11,-8,22,16,6,palm);box(-11,-8,20,12,5,lit);
+    for(const x of [-6,0,6])rect(x,-9,1,4,palm);
+  }
+  // Both hands locked together: knuckles in the middle, thumbs crossed on top.
+  function clasp(x,y){
+    at(x,y,()=>{
+      box(-17,-9,34,20,8,edge);box(-15,-7,30,16,6,palm);
+      both(()=>box(-15,-7,15,12,5,lit));
+      for(let i=0;i<4;i++)for(const d of [-1,1]){
+        const a=d<0?-9+i%2*2:-1-i%2*2,v=-6+i*4;
+        if((i+(d>0?1:0))%2)continue;
+        box(a,v-1,11,5,2,palm);box(a,v-1,11,4,2,i%2?'#f5a877':lit);rect(d<0?a+8:a+1,v,2,1,rim);
+      }
+      both(d=>{box(-11,-13,13,7,3,edge);box(-9,-11,10,4,2,d<0?lit:'#f5a877');});
+    });
+  }
+  return {side,back,backHead,tumble,folder,arm,clasp,wrap};
 })();

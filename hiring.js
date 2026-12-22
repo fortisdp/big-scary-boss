@@ -141,7 +141,7 @@ const Hiring=(()=>{
     ctx.save();ctx.globalAlpha=between(age,240,760);
     const rows=balanced(text,tw,size),space=y+h-9-(top+10);
     const start=top+11+Math.max(0,round((space-rows.length*lineH)/2));
-    rows.forEach((row,i)=>richLabel(row,cx,start+i*lineH,slate,size,'center',.5));
+    rows.forEach((row,i)=>richLabel(row,cx,start+i*lineH,ink,size,'center',.5));
     ctx.restore();
     const n=shots.length,unit=Math.min(26,round((w-40)/n)),from=round(cx-unit*n/2);
     for(let i=0;i<n;i++){

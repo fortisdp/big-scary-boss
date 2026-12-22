@@ -14,13 +14,12 @@ const Desk=(()=>{
   function description(){
     return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'');
   }
-  function leave(){changeMode('lobby');CityCamera.reveal(selection);}
   function step(by){
     const list=mine(),i=list.indexOf(job);
     if(list.length>1)open(list[(i+by+list.length)%list.length]);
   }
   function chooseItem(id){
-    if(id==='desk-map')leave();
+    if(id==='desk-map')changeMode('lobby');
     else if(id==='desk-next'){changeMode('lobby');Guide.show(Guide.goal());}
     else if(id==='desk-again')startLevel(job);
     else if(id==='desk-story'){const own=job;Hiring.start(own,{again:true,onEnd:()=>open(own)});}

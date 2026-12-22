@@ -4,7 +4,7 @@
 // and gives the map back. That company keeps glowing until the player is hired there, and
 // a click on it says what is missing and who can help.
 const Guide=(()=>{
-  let trip=null,note=0,lit=0,litFrom=-Infinity,arrived=0;
+  let trip=null,note=0,lit=0,litFrom=-Infinity;
   const cover=document.createElement('canvas');
 
   // ---------- Camera moves ----------
@@ -37,6 +37,8 @@ const Guide=(()=>{
     const y=mid(b.py+20+40*s-h/2,b.py-b.height-(world().tall?100:78)*s+h/2,b.py-b.height/2,tea.py-40);
     return settled({x,y,w});
   }
+  // Where the tour ends. With nothing left to reach, it is the whole city.
+  const overview=n=>n?plan(n):settled({x:spot(0).px+180,y:spot(0).py-80,w:world().viewWidth/.75});
   // Pull back, travel, close in, with one steady perceived speed. After van Wijk and Nuij,
   // “Smooth and efficient zooming and panning”.
   function flight(a,b){
@@ -76,25 +78,25 @@ const Guide=(()=>{
     return scenes;
   }
   function tour(from,to,page){
-    note=0;lit=0;arrived=0;selection=from;
+    note=0;lit=0;selection=from;
     changeMode('lobby');
     cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
     const fresh=typeof Modes!=='undefined'?Modes.unlockedBy(from):null;
     const last=companies[from-1],next=companies[to-1];
     const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи, когда захочешь.'}];
     if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:'Открылось новое место',text:fresh.title+'. Загляни потренироваться.'});
-    if(next)stops.push({view:closeUp(to),hold:2300,n:to,title:'Следующая цель · уровень '+to,text:next.company+'. Тема «'+next.topic+'».'},
-      {view:plan(to),hold:500,n:to,title:'Что делать дальше',text:'Нажми на мигающее здание.'});
-    else stops.push({view:settled({x:spot(0).px+180,y:spot(0).py-80,w:world().viewWidth/.75}),hold:1500,n:0,title:'Весь город за тебя',text:'Семь собеседований из семи. Рабочие места и чайная открыты всегда.'});
+    if(next)stops.push({view:closeUp(to),hold:2300,n:to,title:'Следующая цель',text:'Уровень '+to+'. '+next.company.replaceAll(' ','\u00a0')+', тема «'+next.topic+'».'},
+      {view:overview(to),hold:500,n:to,title:'Что делать дальше',text:'Нажми на мигающее здание.'});
+    else stops.push({view:overview(0),hold:1500,n:0,title:'Весь город за тебя',text:'Семь собеседований из семи. Рабочие места и чайная открыты всегда.'});
     trip={scenes:run(stops),to,world:world(),start:clock,index:-1};
     if(reduced.matches){end();return;}
     CityCamera.look(stops[0].view);
     dirty=true;announce();
   }
   function end(){
-    const to=trip.to,final=trip.scenes.at(-1).view;
+    const {to}=trip;
     trip=null;selection=to;tapped=-1;hover='';
-    CityCamera.look(settled(final));light(to);arrived=clock;
+    CityCamera.look(overview(to));light(to);
     if(to)portraitTime=clock;
     live.textContent=to?'Управление картой снова у тебя. Следующая цель — '+companies[to-1].company+'.':'Управление картой снова у тебя.';
     dirty=true;
@@ -157,7 +159,7 @@ const Guide=(()=>{
     const age=clock-litFrom;
     return age<=0?0:Math.min(1,age/900)*(.5-.5*Math.cos(age/1000*Math.PI*1.35));
   }
-  function sign(n,b,s,dock){
+  function sign(n,b,s,dock,points=[]){
     if(n!==lit||b.x<4||b.x>W-4)return;
     const open=Progress.status(save,companies[n-1].id)==='interview';
     const text=open?'Собеседование':'Уровень '+n,w=round(measure(text,1.5,.5))+20,h=20;
@@ -167,7 +169,14 @@ const Guide=(()=>{
     // The header keeps its corner. A tower that reaches it gets the sign at its side.
     const above=b.y-towerHeights[n]/s-h-13,near=round(Math.max(5,Math.min(W-w-5,b.x-w/2)));
     const roof=touring()?24:world().tall?63:near<184?52:36,side=roof-above>16;
-    const x=side?round(b.x-54/s-w-14-hop):near,y=round(side?roof+8:Math.max(roof,above)-hop);
+    const y=round(side?roof+8:Math.max(roof,above)-hop);
+    let x=side?round(b.x-54/s-w-14-hop):near;
+    // Make room for the signs of the training rooms. The tip stays over the roof.
+    if(!side)for(const [m,p] of points.entries()){
+      const q=trainingRoom(m)&&mapTargetVisible(p)&&practiceBadge(m,p,s,W,dock);
+      if(!q||y>q.y+q.h+5||y+h+8<q.y||x>q.x+q.w+4||x+w+4<q.x)continue;
+      x=round(q.x+q.w/2>b.x?Math.max(b.x+14-w,q.x-w-4):Math.min(b.x-14,q.x+q.w+4));
+    }
     if(x<2||y+h>dock-34)return;
     const mid=side?y+10:Math.max(x+12,Math.min(x+w-12,b.x));
     const arrow=(c,base,wide,tip)=>side?poly(c,x+w+base,mid-wide,x+w+base,mid+wide,x+w+tip,mid):
@@ -200,7 +209,10 @@ const Guide=(()=>{
   function face(n,x,y,size){
     box(x-2,y-2,size+4,size+4,3,ink);
     ctx.save();ctx.imageSmoothingEnabled=false;
-    if(n>=1&&n<=7)ctx.drawImage(portrait(companies[n-1].art,reduced.matches?2:clock-portraitTime<320?1:2),x,y,size,size);
+    if(n>=1&&n<=7){
+      const own=save.interviews[companies[n-1].id].passed;
+      ctx.drawImage(portrait(companies[n-1].art,!reduced.matches&&clock-portraitTime<320?1:own?3:2),x,y,size,size);
+    }
     else{
       box(x,y,size,size,2,'#34736b');
       at(x+size/2,y+size/2-1,()=>{ctx.scale(size/129,size/129);masterLi(0);});
@@ -219,9 +231,8 @@ const Guide=(()=>{
     face(current.n,x+8,y+7,size);
     const left=x+size+20,room=w-size-32;
     label(current.title,left,y+(layout.tall?14:11),gold,measure(current.title,1.5,.5)<=room?1.5:1,'left',.5);
-    const rows=balanced(current.text,room,1.5);
-    const fit=rows.length*13<=h-30?1.5:1.25;
-    wrap(current.text,room,fit).forEach((row,i)=>label(row,left,y+(layout.tall?32:27)+i*(fit*7+4),paper,fit,'left',.5));
+    const fit=balanced(current.text,room,1.5).length*13<=h-30?1.5:1.25;
+    balanced(current.text,room,fit).forEach((row,i)=>label(row,left,y+(layout.tall?32:27)+i*(fit*7+4),paper,fit,'left',.5));
     if(layout.tall){
       const n=trip.scenes.length;
       for(let i=0;i<n;i++)rect(left+i*16,y+h-14,13,3,i<=seen?gold:'#4b5678');
@@ -314,5 +325,7 @@ const Guide=(()=>{
   return {tour,update,beacon,sign,pointer,ui,card,open,mentor,show,interrupt,chooseItem,keypress,goal,
     get touring(){return touring();},get note(){return note;},get lit(){return lit;},
     // The map does not answer while the camera has somewhere to be.
-    get busy(){return touring()||!!note||!!trip?.then;},get flying(){return !!trip;}};
+    get busy(){return touring()||!!note||!!trip?.then;},
+    // On the way to the tea house the buttons are only a picture.
+    get leaving(){return !!trip?.then;}};
 })();

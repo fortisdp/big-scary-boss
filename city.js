@@ -229,7 +229,7 @@ function vacancyCard(info,layout){
     at(x+8+picture/2,y+6+picture/2,()=>{ctx.scale(picture/129,picture/129);masterLi(0);});
   }else{
     const reaction=hover==='place'+selection||tapped===selection;
-    const frame=reaction?(clock-portraitTime<320&&!reduced.matches?1:2):0;
+    const frame=reaction?(clock-portraitTime<320&&!reduced.matches?1:own?3:2):0;
     ctx.drawImage(portrait(companies[selection-1].art,frame),x+8,y+7,picture,picture);
   }
   ctx.restore();
@@ -307,7 +307,7 @@ function cityUI(){
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
     if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
-  if(Guide.lit&&mapTargetVisible(points[Guide.lit]))Guide.sign(Guide.lit,points[Guide.lit],view.scale,layout.dock);
+  if(Guide.lit&&mapTargetVisible(points[Guide.lit]))Guide.sign(Guide.lit,points[Guide.lit],view.scale,layout.dock,points);
   ctx.restore();
   CitySecrets.controls(layout,view);
   Guide.pointer(points,layout,view);
@@ -316,5 +316,6 @@ function cityUI(){
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
-  if(Guide.note){used.clear();Guide.card();}
+  if(Guide.note||Guide.leaving)used.clear();
+  if(Guide.note)Guide.card();
 }

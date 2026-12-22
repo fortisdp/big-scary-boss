@@ -232,6 +232,7 @@ function choose(id) {
     if(hired&&game.promoted)Hiring.start(companies[game.job.index]);
     else{
       changeMode('lobby');
+      if(hired)CityCamera.reveal(selection);
       // After a lesson the map points at the company it was for.
       if(lessons&&Guide.goal())Guide.show(Guide.goal());
     }

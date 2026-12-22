@@ -144,9 +144,9 @@ const CityCamera=(()=>{
       if(!pointers.size)blockClick=false;
       if(!enabled()||e.button!==0||pointers.size>=2)return;
       if(e.target!==ui&&!e.target.classList.contains('city-target'))return;
-      Guide.interrupt();
       const p=point(e);
       if(p.y>=world.dock)return;
+      Guide.interrupt();
       pointers.set(e.pointerId,p);
       if(pointers.size===2)capture();
     },true);

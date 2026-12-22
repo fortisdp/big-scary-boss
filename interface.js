@@ -283,13 +283,13 @@ function keypad(W,H,answerY,game,pressed,miss) {
   });
 }
 
-function action(id,caption,x,y,w,primary=false,accessible=caption,h=25) {
+function action(id,caption,x,y,w,primary=false,accessible=caption,h=25,max=1.5) {
   const on=hover===id, fill=primary?(on?'#ffe991':gold):(on?'#495482':'#333b60');
   box(x,y+2,w,h-1,3,'#101329');
   box(x,y,w,h-1,3,primary?'#c36b2b':'#596994');
   box(x+1,y+1,w-2,h-5,2,fill);
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
-  const s=[1.5,1.25].find(n=>measure(caption,n,.5)<w-10)||1;
+  const s=[1.5,1.25].find(n=>n<=max&&measure(caption,n,.5)<w-10)||1;
   label(caption,x+w/2,y+round((h-25)/2)+(s<1.5?s===1?8:7:6),primary?ink:paper,s,'center',.5);
   target(id,accessible,x,y,w,h);
 }

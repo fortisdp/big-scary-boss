@@ -196,7 +196,8 @@ function mapMarker(n,b,state,s,badge){
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
   const x=round(Math.max(2,b.x-(n===7?41:34)/s-w*.78)),y=round(b.y-towerHeights[n]/s-4);
-  if(n>0&&n<8){
+  // The sign over the glowing building already carries its number.
+  if(n>0&&n<8&&n!==Guide.lit){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
@@ -271,13 +272,15 @@ function vacancyCard(info,layout){
   line(help,tall?x+10:tx,y+(tall?61:47),tall?w-20:nameWidth,locked?'#ffb194':paper);
   if(own){
     // The desk is always open. The interview can be taken again for a better result.
+    // Two buttons, one size of letters.
+    const left=tall?w-24-buttonW:buttonW,letters=measure(cta,1.5,.5)<buttonW-10&&measure('Повторить',1.5,.5)<left-10?1.5:1.25;
     if(tall){
-      action('visit',cta,actionX,actionY,buttonW,true);
-      action('rematch','Повторить',actionX+buttonW+6,actionY,w-24-buttonW,false,'Повторить собеседование');
+      action('visit',cta,actionX,actionY,buttonW,true,cta,25,letters);
+      action('rematch','Повторить',actionX+buttonW+6,actionY,left,false,'Повторить собеседование',25,letters);
       if(measure(heading,size,.5)+measure(status,1,.5)+7<right-tx)label(status,right,y+10,col,1,'right',.5);
     }else{
-      action('visit',cta,actionX,y+6,buttonW,true);
-      action('rematch','Повторить',actionX,y+h-31,buttonW,false,'Повторить собеседование');
+      action('visit',cta,actionX,y+6,buttonW,true,cta,25,letters);
+      action('rematch','Повторить',actionX,y+h-31,left,false,'Повторить собеседование',25,letters);
     }
     return;
   }

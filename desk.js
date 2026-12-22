@@ -70,9 +70,10 @@ const Desk=(()=>{
     cityPanel(x,y,w,h,'#8996bb');
     const buttons=[['desk-again','Ещё раз к боссу'],['desk-story','Как меня взяли'],['desk-map','На карту'],next?['desk-next','К уровню '+next]:null].filter(Boolean);
     const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+42:y+7,bw=(gw-6)/cols;
+    const letters=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
     buttons.forEach(([id,caption],i)=>{
       const wide=i===buttons.length-1&&buttons.length%2===1;
-      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'));
+      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'),caption,25,letters);
     });
     const room=tall?w-20:w-264-30,tx=x+11;
     const line=(text,y,c)=>label(text,tx,y,c,1,'left',measure(text,1,.5)<=room?.5:0);

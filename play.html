@@ -7586,7 +7586,8 @@ function mapMarker(n,b,state,s,badge){
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
   const x=round(Math.max(2,b.x-(n===7?41:34)/s-w*.78)),y=round(b.y-towerHeights[n]/s-4);
-  if(n>0&&n<8){
+  // The sign over the glowing building already carries its number.
+  if(n>0&&n<8&&n!==Guide.lit){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
@@ -7661,13 +7662,15 @@ function vacancyCard(info,layout){
   line(help,tall?x+10:tx,y+(tall?61:47),tall?w-20:nameWidth,locked?'#ffb194':paper);
   if(own){
     // The desk is always open. The interview can be taken again for a better result.
+    // Two buttons, one size of letters.
+    const left=tall?w-24-buttonW:buttonW,letters=measure(cta,1.5,.5)<buttonW-10&&measure('Повторить',1.5,.5)<left-10?1.5:1.25;
     if(tall){
-      action('visit',cta,actionX,actionY,buttonW,true);
-      action('rematch','Повторить',actionX+buttonW+6,actionY,w-24-buttonW,false,'Повторить собеседование');
+      action('visit',cta,actionX,actionY,buttonW,true,cta,25,letters);
+      action('rematch','Повторить',actionX+buttonW+6,actionY,left,false,'Повторить собеседование',25,letters);
       if(measure(heading,size,.5)+measure(status,1,.5)+7<right-tx)label(status,right,y+10,col,1,'right',.5);
     }else{
-      action('visit',cta,actionX,y+6,buttonW,true);
-      action('rematch','Повторить',actionX,y+h-31,buttonW,false,'Повторить собеседование');
+      action('visit',cta,actionX,y+6,buttonW,true,cta,25,letters);
+      action('rematch','Повторить',actionX,y+h-31,left,false,'Повторить собеседование',25,letters);
     }
     return;
   }
@@ -10757,13 +10760,13 @@ function keypad(W,H,answerY,game,pressed,miss) {
   });
 }
 
-function action(id,caption,x,y,w,primary=false,accessible=caption,h=25) {
+function action(id,caption,x,y,w,primary=false,accessible=caption,h=25,max=1.5) {
   const on=hover===id, fill=primary?(on?'#ffe991':gold):(on?'#495482':'#333b60');
   box(x,y+2,w,h-1,3,'#101329');
   box(x,y,w,h-1,3,primary?'#c36b2b':'#596994');
   box(x+1,y+1,w-2,h-5,2,fill);
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
-  const s=[1.5,1.25].find(n=>measure(caption,n,.5)<w-10)||1;
+  const s=[1.5,1.25].find(n=>n<=max&&measure(caption,n,.5)<w-10)||1;
   label(caption,x+w/2,y+round((h-25)/2)+(s<1.5?s===1?8:7:6),primary?ink:paper,s,'center',.5);
   target(id,accessible,x,y,w,h);
 }
@@ -18078,9 +18081,10 @@ const Desk=(()=>{
     cityPanel(x,y,w,h,'#8996bb');
     const buttons=[['desk-again','Ещё раз к боссу'],['desk-story','Как меня взяли'],['desk-map','На карту'],next?['desk-next','К уровню '+next]:null].filter(Boolean);
     const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+42:y+7,bw=(gw-6)/cols;
+    const letters=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
     buttons.forEach(([id,caption],i)=>{
       const wide=i===buttons.length-1&&buttons.length%2===1;
-      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'));
+      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'),caption,25,letters);
     });
     const room=tall?w-20:w-264-30,tx=x+11;
     const line=(text,y,c)=>label(text,tx,y,c,1,'left',measure(text,1,.5)<=room?.5:0);
@@ -18115,9 +18119,10 @@ const Guide=(()=>{
   };
   const spot=n=>blocks(W,H,world(),CityCamera.view)[n];
   function closeUp(n){
-    const {viewWidth,viewBottom}=world(),b=spot(n);
-    const zoom=Math.min(2.3,viewBottom/(b.height+84),viewWidth/170);
-    return settled({x:b.px,y:b.py-b.height/2+4,w:viewWidth/zoom});
+    // The black strip and the sign take the top of the picture.
+    const {viewWidth,viewBottom,scale}=world(),b=spot(n);
+    const zoom=Math.min(2.3,(viewBottom-76*scale)/b.height,viewWidth/170);
+    return settled({x:b.px,y:b.py-b.height/2-21*scale/zoom,w:viewWidth/zoom});
   }
   // The general plan: the company and the tea house together when both fit.
   function plan(n){
@@ -18125,10 +18130,10 @@ const Guide=(()=>{
     const wide=Math.abs(b.px-tea.px)+190,high=Math.max(b.py,tea.py)-Math.min(b.py-b.height,tea.py-tea.height)+100*scale;
     const fits=Math.min(viewWidth/wide,viewBottom/high),zoom=Math.max(.75,Math.min(1,fits));
     const w=viewWidth/zoom,h=viewBottom/zoom,s=scale/zoom;
-    const mid=(lo,hi,a,b)=>lo>hi?(a+b)/2:Math.max(lo,Math.min(hi,(a+b)/2));
+    const mid=(lo,hi,a,b)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,(a+b)/2));
     // Keep the header, the zoom buttons and the sign above the roof clear of the company.
     const x=mid(b.px+60+14*s-w/2,b.px-60-14*s+w/2,b.px,tea.px);
-    const y=mid(b.py+20+40*s-h/2,b.py-b.height-78*s+h/2,b.py-b.height/2,tea.py-40);
+    const y=mid(b.py+20+40*s-h/2,b.py-b.height-(world().tall?100:78)*s+h/2,b.py-b.height/2,tea.py-40);
     return settled({x,y,w});
   }
   // Pull back, travel, close in, with one steady perceived speed. After van Wijk and Nuij,
@@ -18175,7 +18180,7 @@ const Guide=(()=>{
     cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
     const fresh=typeof Modes!=='undefined'?Modes.unlockedBy(from):null;
     const last=companies[from-1],next=companies[to-1];
-    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи когда захочешь.'}];
+    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи, когда захочешь.'}];
     if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:'Открылось новое место',text:fresh.title+'. Загляни потренироваться.'});
     if(next)stops.push({view:closeUp(to),hold:2300,n:to,title:'Следующая цель · уровень '+to,text:next.company+'. Тема «'+next.topic+'».'},
       {view:plan(to),hold:500,n:to,title:'Что делать дальше',text:'Нажми на мигающее здание.'});
@@ -18253,29 +18258,33 @@ const Guide=(()=>{
   }
   function sign(n,b,s,dock){
     if(n!==lit||b.x<4||b.x>W-4)return;
-    const text='Уровень '+n,w=round(measure(text,1.5,.5))+20,h=20;
+    const open=Progress.status(save,companies[n-1].id)==='interview';
+    const text=open?'Собеседование':'Уровень '+n,w=round(measure(text,1.5,.5))+20,h=20;
     const age=clock-litFrom,pop=reduced.matches?1:between(age,250,700);
     if(pop<=0)return;
-    const hop=reduced.matches?0:round(2.5*Math.abs(Math.sin(age/370)));
-    const x=round(Math.max(5,Math.min(W-w-5,b.x-w/2)));
-    const y=round(Math.max(x<184?52:36,b.y-towerHeights[n]/s-h-13)-hop);
-    if(y+h>dock-34)return;
-    const mid=Math.max(x+12,Math.min(x+w-12,b.x)),on=hover==='place'+n;
+    const hop=reduced.matches?0:2.5*Math.abs(Math.sin(age/370)),face=hover==='place'+n?'#fff0b0':gold;
+    // The header keeps its corner. A tower that reaches it gets the sign at its side.
+    const above=b.y-towerHeights[n]/s-h-13,near=round(Math.max(5,Math.min(W-w-5,b.x-w/2)));
+    const roof=touring()?24:world().tall?63:near<184?52:36,side=roof-above>16;
+    const x=side?round(b.x-54/s-w-14-hop):near,y=round(side?roof+8:Math.max(roof,above)-hop);
+    if(x<2||y+h>dock-34)return;
+    const mid=side?y+10:Math.max(x+12,Math.min(x+w-12,b.x));
+    const arrow=(c,base,wide,tip)=>side?poly(c,x+w+base,mid-wide,x+w+base,mid+wide,x+w+tip,mid):
+      poly(c,mid-wide,y+h+base,mid+wide+1,y+h+base,mid,y+h+tip);
     ctx.save();ctx.globalAlpha=pop;
-    box(x-2,y-1,w+4,h+3,5,ink);poly(ink,mid-9,y+h,mid+10,y+h,mid,y+h+10);
-    box(x,y,w,h,4,'#b45a2c');box(x,y,w,h-2,4,on?'#fff0b0':gold);rect(x+4,y+1,w-8,1,'#fff2ab');
-    poly('#b45a2c',mid-6,y+h-1,mid+7,y+h-1,mid,y+h+7);poly(on?'#fff0b0':gold,mid-6,y+h-2,mid+7,y+h-2,mid,y+h+5);
+    box(x-2,y-1,w+4,h+3,5,ink);arrow(ink,0,9,10);
+    box(x,y,w,h,4,'#b45a2c');arrow('#b45a2c',-1,6,7);
+    box(x,y,w,h-2,4,face);arrow(face,-2,side?5:6,5);rect(x+4,y+1,w-8,1,'#fff2ab');
     label(text,x+w/2,y+5,ink,1.5,'center',.5);
     ctx.restore();
   }
   // Off the screen, an arrow at its edge keeps pointing at the building.
   function pointer(points,layout,view){
     const b=points[lit];
-    if(!lit||mapTargetVisible(b)&&b.x>12&&b.x<W-12||selection===lit)return;
-    const top=70,bottom=layout.dock-52,cx=W/2,cy=(top+bottom)/2;
-    const dx=b.x-cx,dy=b.y-towerHeights[lit]/(2*view.scale)-cy;
-    const k=Math.min((W/2-27)/Math.max(1,Math.abs(dx)),((bottom-top)/2)/Math.max(1,Math.abs(dy)));
-    const x=round(cx+dx*k),y=round(cy+dy*k),a=Math.atan2(dy,dx),on=hover==='goal';
+    if(!lit||trip?.then||mapTargetVisible(b)&&b.x>12&&b.x<W-12||selection===lit)return;
+    const aim=b.y-towerHeights[lit]/(2*view.scale),keep=(v,lo,hi)=>round(Math.max(lo,Math.min(hi,v)));
+    const x=keep(b.x,27,W-27),y=keep(aim,layout.tall?90:74,layout.dock-56);
+    const a=Math.atan2(aim-y,b.x-x),on=hover==='goal';
     const beat=reduced.matches?0:round(2*Math.sin(clock/230));
     const u=Math.cos(a),v=Math.sin(a),X=x+u*beat,Y=y+v*beat;
     poly(ink,X+u*22,Y+v*22,X+u*8-v*13,Y+v*8+u*13,X+u*8+v*13,Y+v*8-u*13);
@@ -18347,26 +18356,27 @@ const Guide=(()=>{
   function card(){
     const job=companies[note-1],{level,text,action:caption,target:to}=advice(),lessons=!to;
     const w=Math.min(W-16,348),inner=w-28,x=round((W-w)/2);
-    const tw=inner-66,rows=balanced(text,tw,1.5),roomy=H>=316;
-    const list=lessons?(roomy?3*19+6:3*16+3):0,head=Math.max(62,31+rows.length*14);
+    const tw=inner-66,rows=balanced(text,tw,1.5),dy=H>=316?24:H>=262?21:17;
+    const list=lessons?3*dy+4:0,head=Math.max(62,35+rows.length*14);
     const h=14+head+8+list+38,y=round((H-h)/2);
     rect(0,0,W,H,'#0b0d27a8');target('note-out','Закрыть подсказку',0,0,W,H);
-    Learn.frame(x,y,w,h,gold);
+    target('note-card',text,x,y,w,h);Learn.frame(x,y,w,h,gold);
     face(note,x+16,y+17,50);
     if(!lessons)Landmarks.lock&&at(x+58,y+58,()=>{ctx.scale(.8,.8);Landmarks.lock();});
     const left=x+82;
     label(level,left,y+15,'#ffb78f',1,'left',.5);
     Learn.title(job.company,left,y+30,tw,gold,1.5,'left');
-    rows.forEach((row,i)=>richLabel(row,left,y+42+i*14,paper,1.5,'left',.5));
+    rows.forEach((row,i)=>richLabel(row,left,y+46+i*14,paper,1.5,'left',.5));
     let v=y+14+head+8;
     if(lessons){
-      const done=save.lessons[job.id],next=done.indexOf(false),dy=roomy?19:16;
+      const done=save.lessons[job.id],next=done.indexOf(false);
       job.lessons.forEach((codes,i)=>{
         const c=done[i]?Learn.jade:i===next?gold:Learn.text;
-        Learn.row('note-row'+i,x+14,v,inner,dy-1,c,done[i]);
-        label('Урок '+(i+1),x+24,v+round(dy/2)-5,c,1,'left',.5);
-        Learn.title(TeaCases[job.index].units[i].title,x+66,v+round(dy/2)-1,inner-78,done[i]?Learn.text:paper,1,'left');
-        if(done[i])Learn.tick(x+w-27,v+round(dy/2)-1);
+        Learn.row('note-row'+i,x+14,v,inner,dy-2,c,done[i]);
+        const mid=v+round(dy/2)-2;
+        label('Урок '+(i+1),x+24,mid-4,c,1,'left',.5);
+        Learn.title(TeaCases[job.index].units[i].title,x+66,mid,inner-78,done[i]?Learn.text:paper,1,'left');
+        if(done[i])Learn.tick(x+w-27,mid);
         v+=dy;
       });
     }

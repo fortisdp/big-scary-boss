@@ -491,17 +491,29 @@ function bullHeadset(angry,open,reach){
   rect(-9,-60,18,8,ink);
   rect(-9,-59,18,5,'#394663');rect(-9,-59,18,2,'#8495af');
 }
-function noseHoop(){
-  // Paint only the metal. The snout and moving mouth show through the centre.
-  for(let y=-9;y<=10;y++)for(let x=-10;x<=10;x++){
-    const d=x*x+y*y;
-    if(d<23||d>92)continue;
-    const colour=d>75||d<30?'#61293a':y>4?'#c66b28':y<-3?'#ffdf77':'#ffb627';
-    rect(x,y+20,1,1,colour);
-  }
-  path('#fff5a8',2,-8,19,-7,16,-4,13,1,12);
-  path('#ffdc56',2,-6,24,-3,26,2,26,6,23);
-  rect(-8,17,2,3,paper);rect(7,20,2,2,paper);
+// The hoop is threaded through the septum: both ends come out of the nostrils,
+// the arc between them stays behind the nose, and the rest hangs over the lip.
+function noseHoop(sway,shadow){
+  const ring=(dx,dy,paint)=>{
+    for(let y=-10;y<=11;y++)for(let x=-11;x<=11;x++){
+      const d=x*x+y*y;
+      if(d>=30&&d<=120)rect(x+dx+round(sway*(y+10)/14),y+dy+23,1,1,paint(d,x,y));
+    }
+  };
+  if(shadow){ring(1,2,()=>'#c9694a');return;}
+  both(()=>{
+    poly(ink,-20,15,-17,11,-11,10,-6,12,-4,19,-8,21,-12,19,-17,20);
+    path('#ffcb87',1,-20,12,-16,9,-10,8);
+    rect(-16,17,4,1,'#6d2f3b');
+  });
+  ring(0,0,(d,x,y)=>d>100||d<42?'#5b2338':y>7?'#cf7626':x+y<-5?'#ffe48a':x+y>7?'#e0912c':'#ffbe35');
+  // The tip of the nose covers the top of the ring.
+  poly('#5b2338',-6,12,7,12,6,18,3,20,-2,20,-5,18);
+  poly('#faa574',-7,7,8,7,7,11,5,17,2,19,-1,19,-4,17,-6,11);
+  poly('#ffbe88',-4,8,5,8,4,12,1,14,-3,12);
+  rect(-2,17,5,1,'#e88b63');rect(-1,18,3,1,'#c9694a');
+  rect(-9+round(sway*.6),21,2,5,'#fff6c4');
+  rect(-3+round(sway*1.4),31,5,1,'#fff0a0');
 }
 function executiveHead(id,mood,blink,open,t,look=0,reach=0){
   const mystic=id===4,bull=id===5,angry=mood<0,happy=mood>=2;
@@ -603,12 +615,12 @@ function executiveHead(id,mood,blink,open,t,look=0,reach=0){
   });
   if(bull){
     box(-32,5,64,36,16,ink);box(-29,8,58,29,13,'#de805d');box(-27,9,54,20,10,'#faa574');
+    const sway=angry?round(Math.sin(t/70)*2):round(Math.sin(t/640)*1.4);
+    noseHoop(sway,true);
     oval(0,31,happy?20:15,open?8:happy?6:3,ink);
     if(open||happy)rect(-12,28,24,3,paper);
     if(open)oval(0,35,8,2,red);
-    for(const x of [-12,12])oval(x,15,5,4,ink);
-    path('#ffcb87',1,-20,10,-14,9,-8,10);rect(12,10,4,1,'#ffcf80');
-    noseHoop();
+    noseHoop(sway);
     if(angry)both(()=>{
       for(let j=0;j<4;j++){
         const a=(t/24+j*5)%24;

@@ -13,7 +13,7 @@ const MotorPool=(()=>{
     ambulance:[12,5,'#fffce0','#e1e6f9','#9fabcf'],
     fire:[15,5,'#ff8e68','#eb3b38','#9f243d']
   };
-  const cache=new Map(),edge='#111932',glass='#192c4e';
+  const cache=new Map(),edge='#111932',glass='#192c4e',scale=.83;
   function model(kind,forward){
     const key=kind+forward;
     if(cache.has(key))return cache.get(key);
@@ -21,7 +21,8 @@ const MotorPool=(()=>{
     const art=document.createElement('canvas'),scene=ctx;
     art.width=48;art.height=43;
     ctx=art.getContext('2d');ctx.translate(24,29);
-    const p=(u,v,z)=>[round(u-v),round((u+v)*.5-z)];
+    // Sizes shrink before they are rounded, so a pixel of the car is a pixel of the map.
+    const p=(u,v,z)=>[round((u-v)*scale),round(((u+v)*.5-z)*scale)];
     const face=(c,...points)=>poly(c,...points.flatMap(a=>p(...a)));
     const seam=(c,...points)=>path(c,1,...points.flatMap(a=>p(...a)));
     const panel=(a,b,v,z,h,c)=>face(c,[a,v,z],[a,v,h],[b,v,h],[b,v,z]);
@@ -100,9 +101,9 @@ const MotorPool=(()=>{
     const obj={art,l,beacon};cache.set(key,obj);return obj;
   }
   function draw(x,y,s,dir,kind,t){
-    const f=s===dir?1:-1,{art,l,beacon}=model(kind,f===1);
+    const f=s===dir?1:-1,{art,l:length,beacon}=model(kind,f===1),l=round(length*scale);
     at(x,y,()=>{
-      ctx.scale(s*scale,scale);
+      ctx.scale(s,1);
       const u=l*f;
       poly('#ffe69533',u-4,u/2+1,u+f*15-8,u/2+f*7+4,u+f*15+7,u/2+f*7-4,u+3,u/2-2);
       CityPaint.halo(u+f*5,u/2+f*2,13,'#ffe7a9',.6,.58);
@@ -119,7 +120,6 @@ const MotorPool=(()=>{
   // Crossings are spaced one pitch apart on x. Give the two families of
   // streets opposite halves of the same two-pitch cycle (a green wave).
   // Signed time also works for oncoming streets, since -pitch ≡ pitch.
-  const scale=.83;
   const roster=['taxi','coupe','van','sedan','hatch','bus','taxi','ambulance','coupe','fire','sedan','hatch'];
   function routes({width,height,pitch,ox,oy,river},random){
     const span=Math.ceil(width/2/pitch)+1;
@@ -156,6 +156,11 @@ const MotorPool=(()=>{
     }
     return list;
   }
-  return {draw,fleet,scale,traffic,routes};
+  // A parked car keeps its lights off.
+  function parked(x,y,s,dir,kind){
+    const {art}=model(kind,s===dir);
+    at(x,y,()=>{ctx.scale(s,1);ctx.drawImage(art,-24,-29);});
+  }
+  return {draw,parked,fleet,scale,traffic,routes};
 })();
 if(typeof module!=='undefined')module.exports=MotorPool;

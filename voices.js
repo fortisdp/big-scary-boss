@@ -17,35 +17,6 @@ const voices=[
   {pitch:171,size:1.07,pace:.94,syllables:[0,4,3,0,1,5,0],rise:1.26}
 ];
 
-// Soft, uneven glottal pulses alternate with the inhale and exhale.
-// A little filtered air keeps the low rumble audible on phone speakers.
-function catPurr(context){
-  const rate=24000,sound=context.createBuffer(1,rate*3.8,rate);
-  const data=sound.getChannelData(0),random=rng(7482),tau=Math.PI*2;
-  let phase=1,age=0,level=1,air=0,pitch=1,trill=0;
-  for(let i=0;i<data.length;i++){
-    const t=i/rate,breath=Math.sin(tau*(.83*t+.03*Math.sin(6*t)));
-    phase+=(25+1.4*breath+.6*Math.sin(8*t))/rate;
-    if(phase>=1){
-      phase--;age=0;
-      level=.76+.24*random();
-      pitch=1+.045*breath+.09*(random()-.5);
-    }
-    const v=tau*age*pitch;
-    const voice=Math.sin(v*109)+.49*Math.sin(v*196)+.26*Math.sin(v*317);
-    air=.82*air+.18*(2*random()-1);
-    // A short, rising "mrr" fades into the much lower purr.
-    trill+=tau*(259+99*Math.sin(Math.min(1,t/.42)*Math.PI)+10*Math.sin(t*62)+9*breath)/rate;
-    const hum=Math.sin(trill)+.38*Math.sin(2*trill+.4)+.23*Math.sin(3*trill)+.14*Math.sin(4*trill);
-    const greeting=Math.max(0,Math.min(1,t/.085,(.52-t)/.36));
-    const envelope=Math.min(1,t/.18,(3.8-t)/.68)*(.14+.86*Math.abs(breath));
-    const pulse=level*Math.exp(-age*82);
-    data[i]=envelope*(pulse*voice*.34+(.08+.24*pulse)*air)+greeting*hum*(.032+.075*pulse);
-    age+=1/rate;
-  }
-  return sound;
-}
-
 // A short voiced pulse drives three damped resonators. Nasal onsets,
 // breath, pitch bends and little rests make a phrase instead of a beep.
 function babble(context,id,count,feeling,seed){

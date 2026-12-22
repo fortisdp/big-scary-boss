@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const Inquiry=require('./inquiry.js'),Progress=require('./progress.js');
+const Inquiry=require('./inquiry.js'),Archive=require('./archive.js'),Progress=require('./progress.js');
 const {cases,Session}=Inquiry;
 const num=s=>Number(s.replaceAll(' ','').replace(',','.'));
 // Figures of one table row, found by the folder and the row name.
@@ -14,8 +14,8 @@ function memory(){
   return {getItem:key=>data.get(key),setItem:(key,v)=>data.set(key,v)};
 }
 test('Each case has six folders, two questions and a reply to every wrong answer',()=>{
-  assert.equal(cases.length,6);
-  for(const c of cases){
+  assert.deepEqual([cases.length,Archive.length],[6,6]);
+  for(const c of [...cases,...Archive]){
     assert.equal(c.folders.length,6);
     assert.equal(new Set(c.folders.map(f=>f.name)).size,6);
     for(const f of c.folders)for(const r of f.rows)assert.equal(r.length,f.heads.length+1,f.name);
@@ -29,11 +29,11 @@ test('Each case has six folders, two questions and a reply to every wrong answer
       assert.ok(right>=Math.min(...wrong)-12,list[0][0]);
     }
   }
-  assert.equal(new Set(cases.map(c=>c.habit)).size,6);
+  assert.equal(new Set([...cases,...Archive].map(c=>c.habit)).size,12);
 });
 test('All case text has glyphs in the game font',()=>{
   const font=require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./pixels.js'),'utf8')+'\nfont');
-  for(const ch of new Set(JSON.stringify(cases).replace(/["{}\[\]]/g,'')))assert.ok(font[ch],ch);
+  for(const ch of new Set(JSON.stringify([cases,Archive]).replace(/["{}\[\]]/g,'')))assert.ok(font[ch],ch);
 });
 test('The pizzeria loses exactly its card payments',()=>{
   const c=cases[0],card=row(c,'Чем платят','Картой'),cash=row(c,'Чем платят','Наличными'),paid=row(c,'Путь заказа','Оплата');
@@ -83,13 +83,13 @@ test('The button experiment is too small to tell a gain from chance',()=>{
   assert.ok(z(a,b,n)<1.96);
   const [x,y]=row(c,'Близнецы','Покупки');
   assert.ok(y-x>b-a&&z(x,y,n)<1.96);
-  // Two-sided 5 % level and 80 % power for a rise from 5 % to 6 %.
+  // Two-sided 5% level and 80% power for a rise from 5% to 6%.
   const need=(1.96+.8416)**2*(.05*.95+.06*.94)/.01**2;
   assert.ok(Math.abs(need/row(c,'План','Нужно гостей')[0]-1)<.03,String(need));
 });
 test('Only three folders open, a fourth costs the seal and a lucky guess is not proof',()=>{
-  const play=(k,folders,cause,step,ask)=>{
-    const s=new Session(k,()=>.4);
+  const play=(list,k,folders,cause,step,ask)=>{
+    const s=new Session(k,()=>.4,list);
     assert.equal(s.accuse(),false);
     for(const f of folders.slice(0,3))assert.ok(s.open(f));
     if(ask){
@@ -104,29 +104,32 @@ test('Only three folders open, a fourth costs the seal and a lucky guess is not 
     assert.ok(s.advance());assert.equal(s.phase,'done');assert.equal(s.advance(),false);
     return s;
   };
-  cases.forEach((c,k)=>{
+  for(const list of [cases,Archive])list.forEach((c,k)=>{
     const other=[0,1,2,3,4,5].filter(i=>!c.proof.includes(i)),p=c.proof[0];
-    assert.ok(play(k,[p,other[0],other[1]],0,0).solved);
-    assert.equal(play(k,other.slice(0,3),0,0).slip,'proof');
-    assert.equal(play(k,[other[0],other[1],other[2],p],0,0,true).slip,'extra');
-    assert.equal(play(k,[p],1,0).slip,'cause');
-    assert.equal(play(k,[p],0,2).slip,'step');
+    assert.ok(play(list,k,[p,other[0],other[1]],0,0).solved);
+    assert.equal(play(list,k,other.slice(0,3),0,0).slip,'proof');
+    assert.equal(play(list,k,[other[0],other[1],other[2],p],0,0,true).slip,'extra');
+    assert.equal(play(list,k,[p],1,0).slip,'cause');
+    assert.equal(play(list,k,[p],0,2).slip,'step');
   });
 });
 test('Cases open in order, only the first attempt counts and old saves keep their progress',()=>{
   const db=memory(),old=Progress.migrate();
   Progress.recordLesson(old,'ads',0,db);
-  const raw=JSON.parse(db.getItem('big-scary-boss-v2'));delete raw.inquiry;
+  const raw=JSON.parse(db.getItem('big-scary-boss-v2'));delete raw.inquiry;delete raw.archive;
   db.setItem('big-scary-boss-v2',JSON.stringify(raw));
-  const s=Progress.read(db);
-  assert.ok(s.lessons.ads[0]);assert.deepEqual(s.inquiry,Array(6).fill(0));
-  assert.ok(Inquiry.available(s,0)&&!Inquiry.available(s,1));
-  assert.equal(Progress.recordInquiry(s,1,true,db),false);
-  assert.equal(Progress.recordInquiry(s,0,false,db),true);
-  assert.equal(Progress.recordInquiry(s,0,true,db),false);
-  assert.equal(Progress.recordInquiry(s,1,true,db),true);
-  const read=Progress.read(db);
-  assert.deepEqual(read.inquiry,[1,2,0,0,0,0]);
-  assert.equal(Inquiry.count(read),2);assert.equal(Inquiry.count(read,'solved'),1);
-  assert.ok(Inquiry.available(read,2)&&!Inquiry.available(read,3));
+  const s=Progress.read(db),{available,count}=Inquiry;
+  assert.ok(s.lessons.ads[0]);
+  for(const shelf of ['inquiry','archive']){
+    assert.deepEqual(s[shelf],Array(6).fill(0));
+    assert.ok(available(s,shelf,0)&&!available(s,shelf,1));
+    assert.equal(Progress.recordCase(s,shelf,1,true,db),false);
+    assert.equal(Progress.recordCase(s,shelf,0,false,db),true);
+    assert.equal(Progress.recordCase(s,shelf,0,true,db),false);
+    assert.equal(Progress.recordCase(s,shelf,1,true,db),true);
+    const read=Progress.read(db);
+    assert.deepEqual(read[shelf],[1,2,0,0,0,0]);
+    assert.equal(count(read,shelf),2);assert.equal(count(read,shelf,'solved'),1);
+    assert.ok(available(read,shelf,2)&&!available(read,shelf,3));
+  }
 });

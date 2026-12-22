@@ -136,7 +136,7 @@ function bubbleFrame(x,y,w,h,down) {
 }
 // Thousands, dashes and one-letter words stay with their neighbours.
 function glue(text){
-  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽/=])/g,'\u00a0')
+  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽$€/=])/g,'\u00a0').replace(/(\d) (?=(?:млн|млрд|тыс)(?![а-я]))/g,'$1\u00a0')
     .replace(/(^|[ \u00a0])([а-яА-Я]) /g,'$1$2\u00a0');
 }
 function wrap(text,width,size,weight=.5){

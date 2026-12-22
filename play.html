@@ -296,25 +296,1015 @@ if(typeof module!=='undefined')module.exports.companies=companies;
 <script>
 'use strict';
 
+const DayStory=(()=>{
+  const me='КАНДИДАТ',boss='BIG SCARY BOSS',li='МАСТЕР ЛИ',thought='ПРО СЕБЯ';
+  // The last shot shares its framing with the lesson that follows it.
+  const shots=[
+    [3,'','Новый город. Новая жизнь.'],
+    [3,thought,'Первое собеседование. Только бы не опоздать…'],
+    [2,me,'Три минуты!'],
+    [2],
+    [3,'','Пинг-Понг Медиа. Стажёр. 09:00'],
+    [3,me,'Тук-тук… Можно?'],
+    [2,'','В темноте загораются красные глаза.'],
+    [3,boss,'Садитесь. Время — деньги.'],
+    [2,boss,'Что такое CTR?'],
+    [3,me,'Это… Click… Total… Работа?'],
+    [3,boss,'Потратили 900, получили 30 кликов. Сколько стоит клик?'],
+    [3,me,'Девятьсот… на тридцать… Тысяча?'],
+    [2,boss,'СЛЕДУЮЩИЙ!'],
+    [2],
+    [4,thought,'Может, зря я сюда приехал…'],
+    [3],
+    [3],
+    [4,li,'Плохой день? Садись ближе. Чай не спрашивает, кто ты. Он просто греет.'],
+    [4,me,'Я приехал работать стажёром. Он спросил про CTR, про клики… и я всё провалил.'],
+    [4,li,'Ты не провалил. Ты узнал, чего пока не знаешь. Всему можно научиться.'],
+    [4,li,'Моей чайной нужна реклама. Поможешь мне, а я научу тебя всему, о чём спрашивают такие начальники.'],
+    [2,li,'Начнём с простого. Что такое клик?']
+  ].map(([seconds,speaker='',text=''],i)=>({
+    speaker,text,act:i<5?0:i<14?1:i<16?2:3,
+    action:seconds*1000,duration:seconds*1000+(text?900+text.length*28:0)
+  }));
+  const acts=['Приезд','Собеседование','Улица','Чайная'];
+  const quiz=[
+    ['Объявление чайной увидели 1000 раз. На него нажали 30 раз. Сколько кликов?',['1000','30','970'],1,
+      'Клик — это нажатие на объявление. Считай только нажатия.',
+      'Верно! 30 кликов из 1000 показов. Доля кликов, или CTR, равна 3%.'],
+    ['Вспомни вопрос босса. Потратили 900 рублей, получили 30 кликов. Сколько стоит один клик?',['3 ₽','300 ₽','30 ₽'],2,
+      'Раздели расходы на число кликов. Проверь себя, умножив ответ на 30.',
+      '900 / 30 = 30 рублей за клик. Теперь у тебя есть ответ для босса!']
+  ].map(([question,choices,answer,hint,success])=>({question,choices,answer,hint,success}));
+  function restore(raw){
+    if(!raw)return;
+    const {step,index}=raw;
+    if(step==='award'||step==='done')return {step:'done'};
+    if(['skip','study','invited','city'].includes(step))return {step};
+    // The retired walk back to the office was only reachable after the exercise.
+    if(step==='return')return Number.isInteger(index)?{step:'invited'}:{step:'film',index:0};
+    const ranges={film:[0,shots.length-1],quiz:[0,quiz.length-1]};
+    if(Object.hasOwn(ranges,step)){
+      const [min,max]=ranges[step];
+      return {step,index:Number.isInteger(index)&&index>=min&&index<=max?index:min};
+    }
+    // Partial saves from the retired ad-selection story.
+    if(['bus','interview','offer','desk','tea','count','sign','orders'].includes(step))
+      return {step:'film',index:0};
+  }
+  const pending=d=>['film','study','quiz'].includes(d?.step);
+  const invited=d=>d?.step==='invited';
+  const earned=d=>invited(d)||d?.step==='done';
+  function ready(save,job){
+    return job.id==='ads'&&save.lessons.ads[0]&&['study','city','quiz'].includes(save.firstDay?.step);
+  }
+  function exercise(d,l){
+    return ['study','city'].includes(d?.step)&&l.job.id==='ads'&&l.number===0;
+  }
+  const followUp={
+    PPC:'Клик — это нажатие на объявление. Рекламу чайной увидели 1000 раз, нажали 30. При PPC платим за 30 кликов.',
+    CPC:'Как в вопросе босса. Потратили 900 рублей на 30 кликов. Один клик обошёлся в 30 рублей.',
+    CPM:'За 1000 показов рекламы чайной заплатили 900 рублей. CPM равен 900 рублям.',
+    CPL:'Из 30 кликов получили 6 заявок на дегустацию. 900 / 6 = 150 рублей за заявку.',
+    CPV:'Сняли ролик о чайнике. За 80 рублей получили 40 просмотров. По 2 рубля за просмотр.'
+  };
+  function exampleFor(d,l){
+    if((exercise(d,l)||earned(d))&&l.job.id==='ads'&&!l.number&&followUp[l.code])return followUp[l.code];
+    return l.term.example;
+  }
+  return {shots,acts,quiz,ready,restore,pending,invited,earned,exercise,exampleFor};
+})();
+if(typeof module!=='undefined')module.exports=DayStory;
+
+</script>
+<script>
+'use strict';
+const Progress=(()=>{
+  const day=typeof module!=='undefined'?require('./first-day.js'):DayStory;
+  const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
+  const key='big-scary-boss-v2';
+  // Every completed lesson proves one of the three parts of a skill.
+  function skill(save,id){
+    const lessons=save.lessons[id];
+    return {level:lessons.filter(Boolean).length,required:lessons.length};
+  }
+  function status(save,id){
+    const n=ids.indexOf(id);
+    if(n<0)return 'locked';
+    if(save.interviews[id].passed)return 'passed';
+    // A migrated later pass also opens the skipped districts.
+    if(n&&!ids.slice(n-1).some(k=>save.interviews[k].passed))return 'locked';
+    if(id==='ads'&&day.invited(save.firstDay)&&save.lessons.ads[0])return 'interview';
+    const {level,required}=skill(save,id);
+    return level===required?'interview':'lessons';
+  }
+  function restore(data){
+    const save={lessons:{},interviews:{},current:ids[0]};
+    for(const id of ids){
+      const old=data?.interviews?.[id],passed=old?.passed===true;
+      const acc=old?.bestAccuracy;
+      save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
+      // The story invitation allows an early interview, not free lesson credits.
+      const invited=id==='ads'&&day.invited(data?.firstDay)&&data?.lessons?.ads?.[0]===true;
+      save.lessons[id]=[0,1,2].map(i=>passed&&!invited||data?.lessons?.[id]?.[i]===true);
+    }
+    // Three rooms, then the same rooms on their second and third step.
+    save.practice=Array.from({length:9},(_,i)=>{
+      const row=data?.practice?.[i];
+      const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
+      return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
+    });
+    // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
+    for(const shelf of ['inquiry','archive'])
+      save[shelf]=Array.from({length:6},(_,i)=>[1,2].includes(data?.[shelf]?.[i])?data[shelf][i]:0);
+    const checkpoint=day.restore(data?.firstDay);
+    if(checkpoint){
+      // A corrupt checkpoint must not skip the first lesson.
+      save.firstDay=!save.lessons.ads[0]&&(day.invited(checkpoint)||checkpoint.step==='quiz')?
+        {step:'study'}:checkpoint;
+    }
+    save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
+    return save;
+  }
+  // Use the same lesson and rank rules as a completed campaign, without reading a real save.
+  function playtest(){
+    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+    return {...restore({interviews}),playtest:true};
+  }
+  function migrate(v1){
+    const interviews={};
+    if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
+    return restore({interviews});
+  }
+  function write(save,storage){
+    if(save.playtest)return;
+    try{(storage??localStorage).setItem(key,JSON.stringify(save));}catch{}
+  }
+  function read(storage){
+    const get=k=>{try{return JSON.parse((storage??localStorage).getItem(k));}catch{return null;}};
+    const data=get(key);
+    if(data?.lessons&&data?.interviews)return restore(data);
+    const save=migrate(get('big-scary-boss-v1'));
+    write(save,storage);
+    return save;
+  }
+  function recordDay(save,checkpoint,storage){
+    const next=day.restore(checkpoint);
+    if(!next||day.earned(save.firstDay)&&!day.earned(next))return;
+    save.firstDay=next;write(save,storage);
+  }
+  function recordLesson(save,id,i,storage){
+    if(status(save,id)==='locked'||![0,1,2].includes(i))return;
+    save.lessons[id][i]=true;write(save,storage);
+  }
+  function recordWin(save,id,accuracy,storage){
+    if(!['interview','passed'].includes(status(save,id)))return;
+    const row=save.interviews[id];
+    row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
+    save.current=restore(save).current;write(save,storage);
+  }
+  function recordPractice(save,id,count,score,storage){
+    if(!Number.isInteger(id)||!save.practice[id]||!Number.isInteger(count)||count<0||count>5||
+      !Number.isInteger(score)||score<0||score>500)return;
+    const row=save.practice[id];
+    row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
+    write(save,storage);
+  }
+  // Only the first attempt counts, because the answer is known after it.
+  function recordCase(save,shelf,k,solved,storage){
+    const row=save[shelf];
+    if(row[k]!==0||k&&!row[k-1])return false;
+    row[k]=solved?2:1;write(save,storage);
+    return true;
+  }
+  return {recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+})();
+if(typeof module!=='undefined')module.exports=Progress;
+
+</script>
+<script>
+'use strict';
+
+// Every company the player has won brings one new way to train. 'after' is the number
+// of that company, 'place' is the building on the map.
+const Modes=(()=>{
+  const node=typeof module!=='undefined';
+  const {ids}=node?require('./progress.js'):Progress,staff=node?require('./content.js').companies:companies;
+  const played=k=>save=>save.practice.some((row,i)=>i%3===k&&row.runs>0);
+  const list={
+    metrics:{after:0,place:8,title:'Дом метрик',used:played(0)},
+    sums:{after:1,place:9,title:'Счётная палата',used:played(1)},
+    charts:{after:2,place:10,title:'Бюро графиков',used:played(2)},
+    inquiry:{after:3,place:12,title:'Расследование',used:save=>save.inquiry.some(Boolean)},
+    archive:{after:4,place:12,title:'Архив компаний',used:save=>save.archive.some(Boolean)}
+  };
+  // An old save may have a later company only, and a used mode never closes again.
+  function open(save,id){
+    const {after,used}=list[id];
+    return !after||!!save.playtest&&!save.preview||used(save)||ids.slice(after-1).some(k=>save.interviews[k].passed);
+  }
+  // Worth a «new» tag on the map: open, never tried and not there from the first day.
+  const fresh=(save,id)=>!!list[id].after&&!save.playtest&&open(save,id)&&!list[id].used(save);
+  // A building carries the tag while anything in it is new.
+  const news=(save,place)=>Object.keys(list).some(id=>list[id].place===place&&fresh(save,id));
+  const condition=id=>'После победы · '+staff[list[id].after-1].company;
+  // What the victory over company n (1 to 7) has opened. Undefined when there is nothing new.
+  function unlockedBy(n){
+    const mode=Object.values(list).find(({after})=>after&&after===n);
+    return mode&&{place:mode.place,title:mode.title};
+  }
+  return {list,open,fresh,news,condition,unlockedBy};
+})();
+if(typeof module!=='undefined')module.exports=Modes;
+
+</script>
+<script>
+'use strict';
+
+// A pocket calculator that keeps the whole formula in sight, like a spreadsheet cell.
+// Numbers come from the keys or from the data cards of a task.
+const Formula=(()=>{
+  const signs=['÷','×','-','+'];
+  // Thousands are split by a no-break space, the decimal mark is a comma.
+  function format(v){
+    const digits=Math.abs(v)>=1000?2:4,[whole,part]=String(Number(Math.abs(v).toFixed(digits))).split('.');
+    return (v<0&&(whole!=='0'||part)?'-':'')+whole.replace(/\B(?=(\d{3})+$)/g,'\u00a0')+(part?','+part:'');
+  }
+  const worth=t=>(t.typed===undefined?t.value:Number(t.typed.replace(',','.')))/(t.percent?100:1);
+  const written=t=>{
+    if(t.sign)return t.sign;
+    if(t.typed===undefined)return format(t.value)+(t.percent?'%':'');
+    const [whole,part]=t.typed.split(',');
+    return whole.replace(/\B(?=(\d{3})+$)/g,'\u00a0')+(part===undefined?'':','+part)+(t.percent?'%':'');
+  };
+  return class Formula{
+    constructor(){this.tokens=[];}
+    static get signs(){return signs;}
+    static format(v){return format(v);}
+    get last(){return this.tokens.at(-1);}
+    get empty(){return !this.tokens.length;}
+    get full(){return this.tokens.length>=13;}
+    get text(){return this.tokens.map(written).join('');}
+    // Undefined until the formula is complete. Division by zero has no value either.
+    get value(){
+      if(this.empty||this.last.sign)return undefined;
+      const sums=[worth(this.tokens[0])];
+      for(let i=1;i<this.tokens.length;i+=2){
+        const {sign}=this.tokens[i],v=worth(this.tokens[i+1]);
+        if(sign==='×')sums.push(sums.pop()*v);
+        else if(sign==='÷')sums.push(sums.pop()/v);
+        else sums.push(sign==='-'?-v:v);
+      }
+      const total=sums.reduce((a,b)=>a+b,0);
+      return Number.isFinite(total)?Number(total.toPrecision(12)):undefined;
+    }
+    // A card replaces the number before it, as a second click on a cell does.
+    insert(value,percent=false){
+      if(this.last&&!this.last.sign)this.tokens.pop();
+      else if(this.full)return false;
+      this.tokens.push({value,percent});
+      return true;
+    }
+    press(key){
+      const t=this.last;
+      if(key==='C'){this.tokens=[];return true;}
+      if(key==='Backspace'){
+        if(!t)return false;
+        if(t.percent&&t.typed!==undefined)t.percent=false;
+        else if(t.typed?.length>1)t.typed=t.typed.slice(0,-1);
+        else this.tokens.pop();
+        return true;
+      }
+      if(key==='='){
+        const v=this.value;
+        if(v===undefined||this.tokens.length<2&&!t.percent)return false;
+        this.tokens=[{value:v}];return true;
+      }
+      if(signs.includes(key)){
+        // A leading minus starts a negative number.
+        if(!t){if(key!=='-')return false;this.tokens.push({typed:'0'},{sign:key});return true;}
+        if(t.sign)t.sign=key;
+        else if(this.full)return false;
+        else this.tokens.push({sign:key});
+        return true;
+      }
+      if(key==='%'){
+        if(!t||t.sign||t.percent)return false;
+        t.percent=true;return true;
+      }
+      if(!/^(\d|000|,)$/.test(key))return false;
+      if(!t||t.sign||t.typed===undefined||t.percent){
+        if(t&&!t.sign)this.tokens.pop();
+        else if(this.full)return false;
+        this.tokens.push({typed:key===','?'0,':key==='000'?'0':key});
+        return true;
+      }
+      if(key===','){if(t.typed.includes(','))return false;t.typed+=',';return true;}
+      const next=t.typed==='0'?key.replace(/^0+(?=0)/,''):t.typed+key;
+      if(next.replace(',','').length>9)return false;
+      t.typed=next;return true;
+    }
+  };
+})();
+if(typeof module!=='undefined')module.exports=Formula;
+
+</script>
+<script>
+'use strict';
+
+// House of metrics, steps 2 and 3. Step 2 compares two ways to one goal, step 3 looks
+// for the place where a true figure misleads. The first option of a task is the answer.
+const Decisions=(()=>{
+  const n=(typeof module!=='undefined'?require('./formula.js'):Formula).format;
+  const take=(list,rand)=>list[Math.floor(rand()*list.length)];
+  const task=(text,table,items,hint,why)=>({text,table,items,answer:items[0],hint,why});
+  // Two rows compete. 'worth' is what matters in the end, the larger value wins.
+  function contest({text,heads,names,sets,worth,other,hint,why},rand){
+    const set=take(sets,rand),half=set.length/2,rows=[set.slice(0,half),set.slice(half)];
+    const value=rows.map(r=>worth(...r)),best=value[1]>value[0]?1:0;
+    return task(text,{heads,rows:rows.map((r,i)=>[names[i],...r.map(n)])},[names[best],names[1-best],other],hint,
+      why(rows.map((r,i)=>[...r,value[i]]),names));
+  }
+  const goals=[
+    [
+      {text:'Студии йоги нужны проданные абонементы. Куда отдать бюджет?',heads:['CPL, ₽','Покупают, %'],names:['Карты','Блогер'],
+        sets:[[300,2,600,10],[300,5,600,8],[400,4,900,10],[250,5,800,8]],worth:(cpl,sale)=>-cpl/sale*100,other:'Разницы нет',
+        hint:'Заявка ещё не продажа. Сколько заявок уйдёт на один абонемент?',
+        why:([a,b])=>n(a[0])+' / '+a[1]+'% = '+n(-a[2])+' ₽ за абонемент, '+n(b[0])+' / '+b[1]+'% = '+n(-b[2])+' ₽. Цена заявки обманывает, пока не знаешь, сколько из них купят.'},
+      {text:'Кофейне нужны брони столиков. Какой баннер выгоднее?',heads:['CPC, ₽','CR, %'],names:['С чашкой','С видом'],
+        sets:[[20,1,50,5],[20,2,45,3],[30,1.5,60,4],[25,5,40,4]],worth:(cpc,cr)=>-cpc/cr*100,other:'Разницы нет',
+        hint:'Раздели цену клика на долю тех, кто бронирует.',
+        why:([a,b])=>n(a[0])+' / '+n(a[1])+'% = '+n(-a[2])+' ₽ за бронь, '+n(b[0])+' / '+n(b[1])+'% = '+n(-b[2])+' ₽. Сравнивай цену цели, а не цену клика.'},
+      {text:'Мастерской нужны переходы на сайт. Где они дешевле?',heads:['CPM, ₽','CTR, %'],names:['Лента','Истории'],
+        sets:[[200,.5,500,2],[180,.9,400,1],[300,1,600,3],[150,1.5,450,3]],worth:(cpm,ctr)=>-cpm/ctr/10,other:'Разницы нет',
+        hint:'Сколько кликов дадут 1000 показов? Раздели на них CPM.',
+        why:([a,b])=>'1000 показов дают '+n(a[1]*10)+' и '+n(b[1]*10)+' кликов. '+n(a[0])+' / '+n(a[1]*10)+' = '+n(-a[2])+' ₽, '+n(b[0])+' / '+n(b[1]*10)+' = '+n(-b[2])+' ₽ за клик.'}
+    ],[
+      {text:'Какой товар окупает рекламу, если помнить о марже?',heads:['ROAS, %','Маржа, %'],names:['Часы','Чай'],
+        sets:[[500,15,250,60],[400,30,300,25],[600,10,200,55],[450,40,500,15]],worth:(roas,margin)=>roas*margin/100,other:'Окупаются оба',
+        hint:'Сколько маржи возвращает рубль рекламы? Меньше рубля значит убыток.',
+        why:([a,b],[x,y])=>x+': '+a[0]+'% × '+a[1]+'% = '+n(a[2])+'%. '+y+': '+b[0]+'% × '+b[1]+'% = '+n(b[2])+'%. Меньше 100% значит, что рубль рекламы не вернулся.'},
+      {text:'Клик по любому товару стоит одинаково. Что рекламировать ради прибыли?',heads:['Прибыль, ₽','CR, %'],names:['Кресло','Плед'],
+        sets:[[3000,.5,900,3],[4000,1,700,4],[2500,.8,800,3],[5000,.8,600,5]],worth:(profit,cr)=>profit*cr,other:'Всё равно',
+        hint:'Посчитай прибыль со ста кликов.',
+        why:([a,b],[x,y])=>'Сто кликов. '+x+': '+n(a[0])+' × '+n(a[1])+' = '+n(a[2])+' ₽. '+y+': '+n(b[0])+' × '+n(b[1])+' = '+n(b[2])+' ₽. Важна прибыль с клика, а не с покупки.'},
+      {text:'Оставляем одну акцию. Какая приносит больше прибыли?',heads:['Заказы','С заказа, ₽','Реклама, ₽'],names:['Скидка','Подарок'],
+        sets:[[900,150,40000,600,260,40000],[1000,180,60000,700,220,50000],[800,200,50000,500,300,30000],[1200,150,70000,600,250,60000]],
+        worth:(orders,each,ads)=>orders*each-ads,other:'Одинаково',
+        hint:'Умножь заказы на прибыль с каждого и вычти рекламу.',
+        why:([a,b],[x,y])=>x+': '+n(a[0])+' × '+a[1]+' - '+n(a[2])+' = '+n(a[3])+' ₽. '+y+': '+n(b[0])+' × '+b[1]+' - '+n(b[2])+' = '+n(b[3])+' ₽.'}
+    ],[
+      {text:'Бюджет один и тот же. Откуда придут люди, которые останутся?',heads:['Установки','Через месяц, %'],names:['Баннеры','Обзоры'],
+        sets:[[10000,4,3000,20],[8000,10,2500,20],[12000,3,4000,12],[9000,8,2000,30]],worth:(all,keep)=>all*keep/100,other:'Поровну',
+        hint:'Посчитай, сколько человек будет с нами через месяц.',
+        why:([a,b],[x,y])=>x+': '+n(a[0])+' × '+a[1]+'% = '+n(a[2])+' человек. '+y+': '+n(b[0])+' × '+b[1]+'% = '+n(b[2])+'. Установка полезна, только если человек остался.'},
+      {text:'Кружку нужны ученики надолго. Где получим больше месяцев занятий?',heads:['Записались','Отток, месяц, %'],names:['Листовки','Друзья'],
+        sets:[[60,25,30,10],[80,20,25,10],[50,25,36,12],[90,20,40,10]],worth:(all,churn)=>all/churn*100,other:'Поровну',
+        hint:'Средний срок равен 1 / отток. При 25% это 4 месяца.',
+        why:([a,b],[x,y])=>x+': '+a[0]+' / '+a[1]+'% = '+n(a[2])+' месяцев занятий. '+y+': '+b[0]+' / '+b[1]+'% = '+n(b[2])+'. Чем меньше отток, тем дольше платит каждый.'},
+      {text:'Какое письмо чаще приводит людей на сайт?',heads:['OR, %','CTOR, %'],names:['«Скидка»','«Новый улун»'],
+        sets:[[40,5,25,12],[45,8,30,10],[50,4,20,15],[35,10,25,12]],worth:(open,click)=>open*click/100,other:'Одинаково',
+        hint:'CTOR считают от открывших. Сколько кликов будет на 100 писем?',
+        why:([a,b],[x,y])=>'На 100 писем. '+x+': '+a[0]+'% × '+a[1]+'% = '+n(a[2])+' клика. '+y+': '+b[0]+'% × '+b[1]+'% = '+n(b[2])+'. Открытие не цель, если после него не идут дальше.'}
+    ],[
+      {text:'Запаса денег хватит на полгода. Какой канал успеет вернуть вложенное?',heads:['CAC, ₽','Прибыль, месяц, ₽'],names:['Выставки','Партнёры'],
+        sets:[[9000,750,4000,1000],[6000,1500,8000,800],[12000,1000,4500,900],[5000,1250,9000,900]],worth:(cac,profit)=>-cac/profit,other:'Успеют оба',
+        hint:'Раздели CAC на прибыль за месяц. Получится срок возврата.',
+        why:([a,b],[x,y])=>x+': '+n(a[0])+' / '+n(a[1])+' = '+n(-a[2])+' мес. '+y+': '+n(b[0])+' / '+n(b[1])+' = '+n(-b[2])+' мес. Кто возвращает дольше полугода, оставит нас без денег.'},
+      {text:'Праздник через две недели. Какая реклама успеет привести покупателей?',heads:['CPA, ₽','Дней до покупки'],names:['Поиск','Статьи'],
+        sets:[[900,2,400,40],[700,30,1000,5],[800,3,500,28],[600,21,950,4]],worth:(cpa,days)=>-days,other:'Успеют обе',
+        hint:'Низкая цена не поможет, если покупка случится после праздника.',
+        why:([a,b],[x,y])=>{
+          const [fast,slow]=a[1]<b[1]?[[x,a],[y,b]]:[[y,b],[x,a]];
+          return slow[0]+' дешевле, но покупка будет через '+slow[1][1]+' дн., праздник уже пройдёт. '+fast[0]+': '+fast[1][1]+' дн. Срок здесь часть цели.';
+        }},
+      {text:'Денег в запасе на годы. Какой канал принесёт больше с каждого клиента?',heads:['CAC, ₽','LTV, ₽'],names:['Выставки','Партнёры'],
+        sets:[[9000,36000,4000,10000],[8000,14000,3000,12000],[10000,45000,5000,20000],[7000,12000,4000,13000]],worth:(cac,ltv)=>ltv-cac,other:'Одинаково',
+        hint:'Вычти из LTV цену привлечения.',
+        why:([a,b],[x,y])=>x+': '+n(a[1])+' - '+n(a[0])+' = '+n(a[2])+' ₽. '+y+': '+n(b[1])+' - '+n(b[0])+' = '+n(b[2])+' ₽. Дешёвый клиент не всегда самый ценный.'}
+    ],[
+      ()=>task('Уведомления стали приходить чаще, и DAU вырос. Что делаем дальше?',{heads:['Было','Стало'],rows:[['DAU','10 000','10 400'],['Отключили, %','1','6']]},
+        ['Слать реже и следить за отключениями','Слать ещё чаще: DAU ведь растёт','Оставить: отключения не наша цель'],
+        'Что будет через полгода, если уходить станет столько же людей?',
+        'DAU вырос на 4%, а отключений стало в шесть раз больше. Этих людей потом не позвать. Рядом с целью держи показатель, который заметит вред.'),
+      rand=>{
+        const [c,p,d,q]=take([[4,1000,5,700],[4,1000,6,800],[5,1200,6,900],[3,1500,5,1000]],rand),up=d*q>c*p;
+        return task('Ввели скидку. Что стало с выручкой на каждые 100 посетителей?',{heads:['Было','Стало'],rows:[['CR, %',n(c),n(d)],['AOV, ₽',n(p),n(q)]]},
+          up?['Выросла','Снизилась','Не изменилась']:['Снизилась','Выросла','Не изменилась'],
+          'Умножь число покупок на средний чек.',
+          'Было '+c+' × '+n(p)+' = '+n(c*p)+' ₽, стало '+d+' × '+n(q)+' = '+n(d*q)+' ₽. CR и AOV тянут в разные стороны, решает их произведение.');
+      },
+      ()=>task('Менеджеров премируют за звонки. Как исправить премию?',{heads:['Было','Стало'],rows:[['Звонки','200','400'],['Продажи','20','20']]},
+        ['Считать продажи и расход на каждую','Поднять план до 600 звонков','Оставить: звонков стало больше'],
+        'За что люди получают деньги и что нужно делу?',
+        'Звонков вдвое больше, продаж столько же. Люди делают то, за что им платят. Поэтому KPI должен вести к цели, а не к суете.')
+    ]
+  ];
+  const traps=[
+    [
+      ()=>task('CPA упал с 800 до 200 ₽. В тот же день целью стали считать не заказ, а подписку на канал. Реклама стала лучше?',null,
+        ['Неизвестно: изменили саму цель','Да: действие подешевело вчетверо','Нет: подписка хуже заказа'],
+        'Что называли действием раньше и что называют теперь?',
+        'Сравнивать можно только одинаковые действия. Посчитай цену заказа до перемены и после неё, тогда станет видно.'),
+      ()=>task('Агентство пишет: ROAS 600%. В зачёт идут все покупки за 30 дней после показа баннера. Что спросишь первым?',null,
+        ['Сколько людей купили бы и без него','Какой CTR был у этого баннера','Хватит ли денег удвоить показы'],
+        'Баннер видели и те, кто уже собирался купить.',
+        'Баннер мог просто попасться будущим покупателям. Без сравнения с теми, кто его не видел, 600% ничего не доказывают.'),
+      ()=>task('Какой чай смелее советовать гостю?',{heads:['Оценка','Отзывы'],rows:[['Улун','5,0','3'],['Пуэр','4,7','900']]},
+        ['Пуэр: его проверили сотни людей','Улун: у него высшая оценка','Любой: разница всего 0,3'],
+        'Что станет с каждой оценкой после одной двойки?',
+        'Одна двойка опустит улун до 4,25, а пуэр не сдвинет. Чем меньше отзывов, тем меньше верь среднему.')
+    ],[
+      ()=>task('Девять гостей заплатили по 500 ₽, десятый 15 500 ₽. Средний чек 2 000 ₽. На какую сумму собирать обычный набор?',null,
+        ['Около 500 ₽','Около 2 000 ₽','Около 15 000 ₽'],
+        'Сколько гостей платит столько, сколько говорит среднее?',
+        'По 2 000 ₽ не платит никто. Один большой заказ вчетверо поднял среднее. Для обычного гостя смотри медиану, здесь это 500 ₽.'),
+      rand=>{
+        const [a,p,b,q]=take([[1,80,4,20],[2,70,5,30],[1,60,6,40],[3,90,8,10]],rand),all=(a*p+b*q)/100;
+        return task('Какой CR у всего сайта?',{heads:['CR, %','Доля визитов, %'],rows:[['Телефоны',n(a),n(p)],['Компьютеры',n(b),n(q)]]},
+          [n(all)+'%',n((a+b)/2)+'%',n(a+b)+'%'],
+          'Групп две, но они разного размера.',
+          p+'% × '+a+'% + '+q+'% × '+b+'% = '+n(all)+'%. Простое среднее '+n((a+b)/2)+'% верно, только когда групп поровну.');
+      },
+      ()=>task('CR вырос в обоих районах, а общий упал. Почему?',{heads:['Было','Стало'],rows:[['Центр: визиты','1 000','500'],['Центр: CR, %','10','11'],['Порт: визиты','1 000','3 000'],['Порт: CR, %','2','3']]},
+        ['Больше людей пришло из порта','Так не бывает, в расчёте ошибка','Реклама в центре стала хуже'],
+        'Посмотри, откуда теперь большинство визитов.',
+        'Было (100 + 20) / 2 000 = 6%, стало (55 + 90) / 3 500 = 4,1%. Порт всегда покупал реже, а теперь оттуда большинство.')
+    ],[
+      ()=>task('Курсом довольны 95% учеников. Анкету дали тем, кто дошёл до конца: это 100 человек из 1 000. О чём молчит опрос?',null,
+        ['О 900 людях, которые бросили курс','О том, рады ли выпускники','Ни о чём: 95% говорят за себя'],
+        'Кого никто не спросил?',
+        'Ушедшие не заполняли анкету. Спроси их: там причина, по которой девять из десяти не доучились.'),
+      ()=>task('Гости с картой клуба тратят вдвое больше остальных. Значит, карта поднимает траты?',null,
+        ['Неясно: карту берут самые частые гости','Да: разница ведь двукратная','Нет: карта отпугивает новичков'],
+        'Кто вообще заводит карту клуба?',
+        'Возможно, карта ничего не меняет, а только отмечает верных гостей. Сравни траты одних и тех же людей до карты и после неё.'),
+      ()=>task('Рекламу включают по выходным. В эти дни продажи выше на 40%. С чем сравнить, чтобы узнать её пользу?',null,
+        ['С выходными без рекламы','С буднями без рекламы','С субботой у конкурента'],
+        'Чем ещё выходные отличаются от будней?',
+        'По выходным гостей больше и без рекламы. Сравнивай похожие дни, тогда разница покажет её вклад.')
+    ],[
+      ()=>task('Сервис хвалится: миллион установок. Каждый месяц заходят 40 000 человек. Что честно покажет размер аудитории?',null,
+        ['MAU: 40 000 активных за месяц','Установки: 1 000 000 за всё время','Сумма: 1 040 000 человек'],
+        'Уменьшаются ли установки, когда люди удаляют приложение?',
+        'Установки только копятся: удалил приложение и всё равно в счёте. MAU показывает, кто пользуется сейчас.'),
+      ()=>task('В сентябре продажи мороженого упали на 30%. Виновата новая реклама?',{heads:['Август','Сентябрь'],rows:[['Год назад','100','65'],['Сейчас','140','98']]},
+        ['Вряд ли: год назад спад был сильнее','Да: минус 30% за один месяц','Неизвестно: нужен октябрь'],
+        'Что происходит с мороженым каждую осень?',
+        'Год назад было минус 35%, теперь минус 30%. Сравни сентябрь с сентябрём: 65 и 98, рост в полтора раза.'),
+      ()=>task('Лидер теста менялся пять раз. Проверку закончили в день, когда новая страница вышла вперёд. Что не так?',null,
+        ['Срок не назначили заранее','Тест шёл слишком долго','Всё верно: победитель найден'],
+        'Почему закончили именно в этот день?',
+        'Если смотреть каждый день и ждать удачного, победит и случайность. Число гостей и срок выбирают до старта.')
+    ],[
+      rand=>{
+        const [ltv,cac,margin]=take([[9000,3000,30],[8000,1500,40],[12000,4000,25],[10000,2000,50]],rand);
+        const profit=ltv*margin/100,left=profit-cac,say=v=>(v<0?'Теряем ':'Зарабатываем ')+n(Math.abs(v))+' ₽';
+        return task('LTV посчитали по выручке. Что на самом деле выходит на одном клиенте?',{heads:['Число'],rows:[['LTV, ₽',n(ltv)],['CAC, ₽',n(cac)],['Маржа, %',n(margin)]]},
+          [say(left),say(ltv-cac),say(profit)],
+          'Из выручки сначала надо оплатить сам товар.',
+          n(ltv)+' × '+margin+'% = '+n(profit)+' ₽ прибыли. Минус CAC '+n(cac)+' ₽: '+n(left)+' ₽. LTV и CAC сравнивают в одних деньгах, в прибыли.');
+      },
+      rand=>{
+        const [cost,all,friends]=take([[100000,100,50],[150000,100,40],[180000,150,60],[360000,200,80]],rand),paid=all-friends;
+        return task('CAC посчитали, разделив рекламу на всех новых клиентов. Сколько стоит клиент из рекламы?',{heads:['Число'],rows:[['Реклама, ₽',n(cost)],['Новых клиентов',n(all)],['Из них от друзей',n(friends)]]},
+          [n(cost/paid)+' ₽',n(cost/all)+' ₽',n(cost/all/2)+' ₽'],
+          'Кто из них пришёл не по рекламе?',
+          'Друзья пришли сами. '+n(cost)+' / '+paid+' = '+n(cost/paid)+' ₽, а не '+n(cost/all)+'. Общий CAC прячет цену рекламы.');
+      },
+      rand=>{
+        const [more,was,now]=take([[20,400,300],[50,400,300],[25,500,350],[40,300,240]],rand);
+        const total=(100+more)*now/was-100,each=100-100*now/was;
+        const say=v=>(v<0?'Упала':'Выросла')+' на '+n(Math.abs(v))+'%';
+        return task('Доставка стала бесплатной, заказов больше на '+more+'%. Что стало с прибылью?',{heads:['Было','Стало'],rows:[['Прибыль, заказ, ₽',n(was),n(now)]]},
+          [say(total),say(more),say(-each)],
+          'Возьми 100 заказов и посчитай прибыль до и после.',
+          'Было 100 × '+was+' = '+n(100*was)+' ₽, стало '+(100+more)+' × '+now+' = '+n((100+more)*now)+' ₽. '+say(total)+'.');
+      }
+    ]
+  ];
+  // 'step' is 1 or 2, the first step of the room lives in practice.js.
+  function build(step,i,v,rand){
+    const source=(step===1?goals:traps)[i][v];
+    return typeof source==='function'?source(rand):contest(source,rand);
+  }
+  return {build,goals,traps};
+})();
+if(typeof module!=='undefined')module.exports=Decisions;
+
+</script>
+<script>
+'use strict';
+
+// Counting house, steps 2 and 3. A task gives data cards and a question. The player
+// builds the formula, so every number set below ends in a round answer.
+const Budgets=(()=>{
+  const format=(typeof module!=='undefined'?require('./formula.js'):Formula).format;
+  const rub='₽',pct='%';
+  const card=(name,value,unit='')=>({name,value,unit});
+  const task=(text,unit,answer,cards,hint,why)=>({text,unit,answer:Number(answer.toPrecision(12)),cards,hint,why});
+  const n=format,of=(share,v)=>v*share/100;
+  const take=(list,rand)=>list[Math.floor(rand()*list.length)];
+  // Each step has five places in a session and three situations for each of them.
+  const steps=[[
+    [
+      rand=>{
+        const [views,cpm,ctr,cr]=take([[1200000,400,1.5,4],[800000,250,2,3],[600000,500,1,5],[1500000,300,1.2,5]],rand);
+        const budget=views/1000*cpm,clicks=of(ctr,views);
+        return task('Запускаем рекламу наборов чая. Сколько заказов принесёт бюджет?','зак.',of(cr,clicks),
+          [card('Бюджет',budget,rub),card('CPM',cpm,rub),card('CTR',ctr,pct),card('CR',cr,pct)],
+          'Бюджет / CPM × 1000 даёт показы. Из показов найди клики, из кликов заказы.',
+          n(budget)+' / '+n(cpm)+' × 1000 = '+n(views)+' показов. Кликнут '+n(ctr)+'%, это '+n(clicks)+'. Закажут '+n(cr)+'% из них: '+n(of(cr,clicks))+'.');
+      },
+      rand=>{
+        const [leads,cpl,sale]=take([[800,450,15],[600,500,20],[1200,350,12],[900,400,8]],rand);
+        return task('Школа танцев покупает заявки. Сколько учеников она получит за этот бюджет?','чел.',of(sale,leads),
+          [card('Бюджет',leads*cpl,rub),card('CPL',cpl,rub),card('Покупают',sale,pct)],
+          'Сначала число заявок: бюджет / CPL. Потом доля тех, кто купил.',
+          n(leads*cpl)+' / '+n(cpl)+' = '+n(leads)+' заявок. Купят '+n(sale)+'%: '+n(of(sale,leads))+' учеников.');
+      },
+      rand=>{
+        const [reach,often,cpm]=take([[300000,4,250],[200000,5,300],[150000,6,400],[250000,3,360]],rand);
+        const views=reach*often;
+        return task('Каждый житель должен увидеть афишу '+often+(often<5?' раза':' раз')+'. На сколько людей хватит бюджета?','чел.',reach,
+          [card('Бюджет',views/1000*cpm,rub),card('CPM',cpm,rub),card('Частота',often)],
+          'Узнай, сколько показов купим, и раздели их на показы одному человеку.',
+          n(views/1000*cpm)+' / '+n(cpm)+' × 1000 = '+n(views)+' показов. Делим на '+often+': '+n(reach)+' человек. Чем чаще показ, тем меньше охват.');
+      }
+    ],[
+      rand=>{
+        const [orders,cpc,cr]=take([[300,40,5],[240,35,4],[450,30,6],[180,50,3]],rand);
+        return task('Директору нужны заказы. Какой бюджет попросить на рекламу?',rub,orders/cr*100*cpc,
+          [card('Цель',orders,'зак.'),card('CPC',cpc,rub),card('CR',cr,pct)],
+          'Иди от цели назад: сколько кликов нужно для этих заказов?',
+          n(orders)+' / '+n(cr)+'% = '+n(orders/cr*100)+' кликов. Каждый стоит '+n(cpc)+' ₽: '+n(orders/cr*100*cpc)+' ₽.');
+      },
+      rand=>{
+        const [clients,cpl,sale]=take([[120,600,20],[90,800,15],[150,450,25],[200,300,16]],rand);
+        return task('План на месяц: новые клиенты. Сколько денег на рекламу для этого нужно?',rub,clients/sale*100*cpl,
+          [card('Цель',clients,'чел.'),card('CPL',cpl,rub),card('Покупают',sale,pct)],
+          'Не каждая заявка станет покупкой. Сначала найди нужное число заявок.',
+          n(clients)+' / '+n(sale)+'% = '+n(clients/sale*100)+' заявок. По '+n(cpl)+' ₽ за каждую: '+n(clients/sale*100*cpl)+' ₽.');
+      },
+      rand=>{
+        const [pupils,paid,trial,cpl]=take([[90,30,60,500],[60,25,50,400],[120,40,50,350],[72,30,40,600]],rand);
+        const trials=pupils/paid*100,leads=trials/trial*100;
+        return task('Часть заявок доходит до пробного занятия, часть пришедших платит. Какой нужен бюджет?',rub,leads*cpl,
+          [card('Цель',pupils,'чел.'),card('Приходят',trial,pct),card('Оплачивают',paid,pct),card('CPL',cpl,rub)],
+          'Два шага назад: от учеников к пробным занятиям, от них к заявкам.',
+          n(pupils)+' / '+paid+'% = '+n(trials)+' пробных. '+n(trials)+' / '+trial+'% = '+n(leads)+' заявок. По '+n(cpl)+' ₽ за каждую: '+n(leads*cpl)+' ₽.');
+      }
+    ],[
+      rand=>{
+        const [profit,cr]=take([[1200,3],[900,5],[2500,2],[1500,4]],rand);
+        return task('Сколько самое большее можно платить за клик, чтобы не уйти в минус?',rub,of(cr,profit),
+          [card('Прибыль, заказ',profit,rub),card('CR',cr,pct)],
+          'Сколько прибыли в среднем приносит один клик?',
+          'Из 100 кликов выходит '+cr+' зак. Один клик в среднем приносит '+n(profit)+' × '+cr+'% = '+n(of(cr,profit))+' ₽. Дороже уже в убыток.');
+      },
+      rand=>{
+        const [profit,sale,cpl]=take([[4000,15,450],[6000,20,900],[2500,12,250],[9000,8,600]],rand);
+        return task('Агентство поднимает цену заявки. На какой цене мы выйдем в ноль?',rub,of(sale,profit),
+          [card('Прибыль, заказ',profit,rub),card('Покупают',sale,pct),card('CPL сейчас',cpl,rub)],
+          'Нынешняя цена заявки здесь не нужна. Найди, сколько прибыли приносит одна заявка.',
+          n(profit)+' × '+sale+'% = '+n(of(sale,profit))+' ₽ прибыли с одной заявки. Сейчас платим '+n(cpl)+' ₽, запас ещё есть.');
+      },
+      rand=>{
+        const margin=take([25,20,40,50],rand);
+        return task('Какой ROAS нужен, чтобы реклама только окупилась?',pct,10000/margin,
+          [card('Маржа',margin,pct)],
+          'Маржа с выручки должна вернуть рубль рекламы. Сколько рублей выручки для этого нужно?',
+          '1 / '+margin+'% = '+n(100/margin)+' ₽ выручки на рубль рекламы, это '+n(10000/margin)+'%. При меньшем ROAS реклама в минусе.');
+      }
+    ],[
+      rand=>{
+        const [spent,days,plan]=take([[620000,12,1400000],[450000,10,1200000],[810000,18,1200000],[540000,9,1600000]],rand);
+        const total=spent/days*30;
+        return task('Реклама тратит деньги в одном темпе. Сколько уйдёт за весь месяц?',rub,total,
+          [card('Потрачено',spent,rub),card('Прошло',days,'дн.'),card('В месяце',30,'дн.'),card('План месяца',plan,rub)],
+          'Найди расход за день. План пригодится потом, для вывода.',
+          n(spent)+' / '+days+' × 30 = '+n(total)+' ₽. По плану '+n(plan)+' ₽. Перерасход '+n(total-plan)+' ₽ видно уже сейчас, пока его можно остановить.');
+      },
+      rand=>{
+        const [plan,spent,left]=take([[900000,630000,12],[600000,330000,15],[1200000,960000,8],[750000,510000,16]],rand);
+        return task('Сколько можно тратить в день, чтобы уложиться в бюджет месяца?',rub,(plan-spent)/left,
+          [card('Бюджет месяца',plan,rub),card('Потрачено',spent,rub),card('Осталось',left,'дн.')],
+          'Сначала посчитай остаток и нажми =, потом раздели его на дни.',
+          n(plan)+' - '+n(spent)+' = '+n(plan-spent)+' ₽ осталось. Делим на '+left+' дн.: '+n((plan-spent)/left)+' ₽ в день.');
+      },
+      rand=>{
+        const [move,a,b]=take([[200000,800,500],[180000,900,600],[240000,1200,600],[350000,1000,700]],rand);
+        return task('Переносим деньги из канала А в канал Б. Сколько заказов это добавит?','зак.',move/b-move/a,
+          [card('Переносим',move,rub),card('Заказ в А',a,rub),card('Заказ в Б',b,rub)],
+          'В Б заказы появятся, а в А пропадут. Нужна разница.',
+          'В Б получим '+n(move)+' / '+n(b)+' = '+n(move/b)+', в А потеряем '+n(move)+' / '+n(a)+' = '+n(move/a)+'. Прибавка '+n(move/b-move/a)+'.');
+      }
+    ],[
+      rand=>{
+        const [sales,margin,ads,post]=take([[1200000,45,240000,120000],[900000,40,250000,150000],[1500000,30,280000,90000],[800000,50,220000,60000]],rand);
+        const left=of(margin,sales)-ads-post;
+        return task('Месяц закрыт. Сколько прибыли осталось после рекламы и доставки?',rub,left,
+          [card('Выручка',sales,rub),card('Маржа',margin,pct),card('Реклама',ads,rub),card('Доставка',post,rub)],
+          'Выручка ещё не прибыль. Возьми маржу и вычти остальные расходы.',
+          n(sales)+' × '+margin+'% = '+n(of(margin,sales))+' ₽. Минус '+n(ads)+' и '+n(post)+': '+n(left)+' ₽.'+(left<0?' Месяц в убытке, хотя выручка большая.':''));
+      },
+      rand=>{
+        const [fixed,price,cost]=take([[360000,1250,800],[270000,900,540],[540000,1600,1000],[198000,700,370]],rand);
+        return task('Киоск платит аренду и зарплаты. Сколько заказов в месяц покроют эти расходы?','зак.',fixed/(price-cost),
+          [card('Расходы, месяц',fixed,rub),card('Цена заказа',price,rub),card('Себестоимость',cost,rub)],
+          'Сколько остаётся с одного заказа? Посчитай, нажми = и возьми число из черновика.',
+          'С заказа остаётся '+n(price)+' - '+n(cost)+' = '+n(price-cost)+' ₽. '+n(fixed)+' / '+n(price-cost)+' = '+n(fixed/(price-cost))+'. Дальше начинается прибыль.');
+      },
+      rand=>{
+        const [price,cost,off]=take([[1000,700,10],[2000,1200,20],[1000,500,10],[1200,800,20]],rand);
+        const before=price-cost,after=price-of(off,price)-cost;
+        return task('Делаем скидку. Во сколько раз больше надо продать, чтобы прибыль не упала?','раз',before/after,
+          [card('Цена',price,rub),card('Себестоимость',cost,rub),card('Скидка',off,pct)],
+          'Сравни прибыль с одной покупки до скидки и после неё.',
+          'Было '+n(before)+' ₽ с покупки, стало '+n(after)+' ₽. '+n(before)+' / '+n(after)+' = '+n(before/after)+'. Скидка '+off+'% требует на '+n((before/after-1)*100)+'% больше продаж.');
+      }
+    ]
+  ],[
+    [
+      rand=>{
+        const [arpu,margin,churn]=take([[500,60,5],[800,45,4],[350,80,10],[1200,50,8]],rand);
+        return task('Клуб живёт на подписке. Какой LTV у одного участника, если считать по прибыли?',rub,of(margin,arpu)/churn*100,
+          [card('ARPU, месяц',arpu,rub),card('Маржа',margin,pct),card('Отток, месяц',churn,pct)],
+          'Средний срок жизни равен 1 / отток. Умножь его на прибыль за месяц.',
+          'Прибыль за месяц '+n(arpu)+' × '+margin+'% = '+n(of(margin,arpu))+' ₽. При оттоке '+churn+'% человек остаётся на '+n(100/churn)+' мес. LTV '+n(of(margin,arpu)/churn*100)+' ₽.');
+      },
+      rand=>{
+        const [check,times,years,margin]=take([[800,6,3,35],[1500,4,2,40],[600,12,2,30],[2500,2,4,25]],rand);
+        return task('Сколько прибыли принесёт постоянный гость за всё время?',rub,of(margin,check*times*years),
+          [card('AOV',check,rub),card('Покупок в год',times),card('Лет с нами',years),card('Маржа',margin,pct)],
+          'Перемножь всё, что гость потратит, и оставь только маржу.',
+          n(check)+' × '+times+' × '+years+' = '+n(check*times*years)+' ₽ выручки. Маржа '+margin+'%: '+n(of(margin,check*times*years))+' ₽. Это потолок для CAC.');
+      },
+      rand=>{
+        const [base,churn,cac]=take([[4000,5,1500],[2500,8,1200],[6000,4,900],[3000,6,2000]],rand);
+        return task('Сколько стоит в месяц удержать размер базы, замещая ушедших новыми?',rub,of(churn,base)*cac,
+          [card('Клиенты',base,'чел.'),card('Отток, месяц',churn,pct),card('CAC',cac,rub),card('ARPU, месяц',400,rub)],
+          'Сколько человек уходит за месяц? Каждого надо привлечь заново.',
+          'Уходит '+n(base)+' × '+churn+'% = '+n(of(churn,base))+' человек. По '+n(cac)+' ₽ за нового: '+n(of(churn,base)*cac)+' ₽ каждый месяц, просто чтобы стоять на месте.');
+      }
+    ],[
+      rand=>{
+        const [cac,arpu,margin]=take([[3600,750,60],[4500,900,50],[2400,500,80],[7200,1500,40]],rand);
+        return task('За сколько месяцев клиент вернёт деньги, потраченные на его привлечение?','мес.',cac/of(margin,arpu),
+          [card('CAC',cac,rub),card('ARPU, месяц',arpu,rub),card('Маржа',margin,pct)],
+          'Возвращает деньги прибыль, а не выручка.',
+          'Прибыль за месяц '+n(arpu)+' × '+margin+'% = '+n(of(margin,arpu))+' ₽. '+n(cac)+' / '+n(of(margin,arpu))+' = '+n(cac/of(margin,arpu))+' мес.');
+      },
+      rand=>{
+        const [arpu,margin,months,ltv]=take([[900,50,6,12000],[1200,40,5,9000],[700,60,8,15000],[1500,30,4,14000]],rand);
+        return task('Деньги нужно вернуть к сроку. Какой CAC мы можем себе позволить?',rub,of(margin,arpu)*months,
+          [card('ARPU, месяц',arpu,rub),card('Маржа',margin,pct),card('Срок',months,'мес.'),card('LTV',ltv,rub)],
+          'LTV придёт не скоро. Считай прибыль, которую клиент даст до срока.',
+          n(arpu)+' × '+margin+'% × '+months+' = '+n(of(margin,arpu)*months)+' ₽. По LTV можно было бы платить больше, но денег ждать дольше.');
+      },
+      rand=>{
+        const [ads,team,clients,ltv]=take([[900000,300000,400,9000],[600000,200000,200,10000],[450000,150000,250,12000],[700000,350000,300,14000]],rand);
+        const cac=(ads+team)/clients;
+        return task('Во сколько раз LTV больше полного CAC?','раз',ltv/cac,
+          [card('Реклама',ads,rub),card('Зарплаты',team,rub),card('Новые клиенты',clients,'чел.'),card('LTV',ltv,rub)],
+          'В CAC входят все расходы на привлечение, зарплаты тоже. Сначала найди CAC.',
+          '('+n(ads)+' + '+n(team)+') / '+n(clients)+' = '+n(cac)+' ₽. '+n(ltv)+' / '+n(cac)+' = '+n(ltv/cac)+'. Забудешь про зарплаты, и число станет красивее, но неверным.');
+      }
+    ],[
+      rand=>{
+        const [test,base,cost]=take([[1300,1000,150000],[840,600,108000],[2200,1800,240000],[950,800,105000]],rand);
+        return task('Два одинаковых района, реклама шла в одном. Сколько стоит один дополнительный заказ?',rub,cost/(test-base),
+          [card('С рекламой',test,'зак.'),card('Без рекламы',base,'зак.'),card('Расход',cost,rub)],
+          'Часть заказов пришла бы и сама. Реклама добавила только разницу.',
+          n(test)+' - '+n(base)+' = '+n(test-base)+' дополнительных заказов. '+n(cost)+' / '+n(test-base)+' = '+n(cost/(test-base))+' ₽. Отчёт показал бы '+n(Math.round(cost/test))+' ₽.');
+      },
+      rand=>{
+        const [test,base,profit,cost]=take([[1300,1000,700,150000],[900,700,500,130000],[2400,2000,500,120000],[760,600,900,100000]],rand);
+        const left=(test-base)*profit-cost;
+        return task('Реклама шла в одном из двух одинаковых районов. Сколько прибыли она добавила?',rub,left,
+          [card('С рекламой',test,'зак.'),card('Без рекламы',base,'зак.'),card('Прибыль, заказ',profit,rub),card('Расход',cost,rub)],
+          'Прибыль дают только дополнительные заказы. И вычти саму рекламу.',
+          'Добавилось '+n(test-base)+' зак. по '+n(profit)+' ₽: '+n((test-base)*profit)+' ₽. Минус расход '+n(cost)+': '+n(left)+' ₽.'+(left<0?' Реклама в минусе, хотя заказов стало больше.':''));
+      },
+      rand=>{
+        const [test,base]=take([[1250,1000],[2000,1500],[800,720],[1600,1040]],rand);
+        return task('Какая доля заказов из района с рекламой пришла бы и без неё?',pct,base/test*100,
+          [card('С рекламой',test,'зак.'),card('Без рекламы',base,'зак.'),card('Жителей',10000)],
+          'Районы одинаковые. Второй показывает, что было бы без рекламы.',
+          n(base)+' / '+n(test)+' = '+n(base/test*100)+'%. Платим за всех, а прибавка только '+n(100-base/test*100)+'%.');
+      }
+    ],[
+      rand=>{
+        const [a,ca,cb]=take([[70,1,4],[80,2,6],[60,1.5,5],[75,1,5]],rand),b=100-a;
+        return task('У телефонов и компьютеров разный CR. Какой CR у всего сайта?',pct,(a*ca+b*cb)/100,
+          [card('Телефоны',a,pct),card('CR телефонов',ca,pct),card('Компьютеры',b,pct),card('CR компьют.',cb,pct)],
+          'Группы разного размера. Умножь каждый CR на долю визитов и сложи.',
+          a+'% × '+n(ca)+'% + '+b+'% × '+n(cb)+'% = '+n((a*ca+b*cb)/100)+'%. Простое среднее '+n((ca+cb)/2)+'% завышает итог.');
+      },
+      rand=>{
+        const [sa,ka,sb,kb]=take([[200000,100,100000,25],[180000,75,90000,25],[240000,120,160000,40],[300000,200,180000,40]],rand);
+        return task('Два канала, один отчёт. Сколько в среднем стоит новый клиент?',rub,(sa+sb)/(ka+kb),
+          [card('Канал А',sa,rub),card('Клиентов из А',ka),card('Канал Б',sb,rub),card('Клиентов из Б',kb)],
+          'Сложи все деньги и всех людей. Средние двух каналов складывать нельзя.',
+          n(sa+sb)+' / '+n(ka+kb)+' = '+n((sa+sb)/(ka+kb))+' ₽. Среднее из '+n(sa/ka)+' и '+n(sb/kb)+' дало бы '+n((sa/ka+sb/kb)/2)+' ₽, и это ошибка.');
+      },
+      rand=>{
+        const [old,ca,fresh,cb]=take([[600,1000,400,1500],[800,900,200,1400],[300,2000,700,1200],[500,1600,300,800]],rand);
+        return task('Новые гости заказывают иначе, чем старые. Каким стал общий AOV?',rub,(old*ca+fresh*cb)/(old+fresh),
+          [card('Старые гости',old,'зак.'),card('AOV старых',ca,rub),card('Новые гости',fresh,'зак.'),card('AOV новых',cb,rub)],
+          'AOV равен всей выручке, делённой на все заказы.',
+          'Выручка '+n(old*ca)+' + '+n(fresh*cb)+' = '+n(old*ca+fresh*cb)+' ₽. Заказов '+n(old+fresh)+'. AOV '+n((old*ca+fresh*cb)/(old+fresh))+' ₽.');
+      }
+    ],[
+      rand=>{
+        const [base,keep]=take([[1000,80],[2000,70],[4000,50],[1000,90]],rand);
+        return task('Каждый месяц остаётся одна и та же доля клиентов. Сколько их будет через 3 месяца?','чел.',base*(keep/100)**3,
+          [card('Клиенты',base,'чел.'),card('Остаются',keep,pct),card('ARPU, месяц',600,rub)],
+          'Доля берётся от тех, кто остался, а не от начального числа.',
+          n(base)+' × '+keep+'% × '+keep+'% × '+keep+'% = '+n(base*(keep/100)**3)+'. ARPU здесь лишний.');
+      },
+      rand=>{
+        const [start,lost,plus,fresh]=take([[500000,40000,90000,120000],[800000,120000,80000,200000],[400000,20000,80000,90000],[600000,150000,60000,200000]],rand);
+        return task('Какой NRR у подписки? Все суммы за один период.',pct,(start-lost+plus)/start*100,
+          [card('MRR в начале',start,rub),card('Ушло',lost,rub),card('Доплаты',plus,rub),card('Новые клиенты',fresh,rub)],
+          'NRR смотрит только на тех, кто был в начале. Новые клиенты не считаются.',
+          '('+n(start)+' - '+n(lost)+' + '+n(plus)+') / '+n(start)+' = '+n((start-lost+plus)/start*100)+'%. '+(plus>lost?'Старая база растёт сама.':'Старая база тает, новые это прячут.'));
+      },
+      rand=>{
+        const [visits,cr,rise,profit]=take([[50000,2,.5,800],[80000,3,.4,600],[120000,1.5,.3,900],[40000,4,1,700]],rand);
+        return task('Новая форма заказа подняла CR. Сколько прибыли она добавит за месяц?',rub,of(rise,visits)*profit,
+          [card('Визиты, месяц',visits),card('CR сейчас',cr,pct),card('Прирост CR',rise,pct),card('Прибыль, заказ',profit,rub)],
+          'Дополнительные заказы даёт только прирост CR.',
+          n(visits)+' × '+n(rise)+'% = '+n(of(rise,visits))+' заказов сверху. По '+n(profit)+' ₽ прибыли: '+n(of(rise,visits)*profit)+' ₽ в месяц.');
+      }
+    ]
+  ]];
+  // 'step' is 1 or 2, the first step of the room lives in practice.js.
+  return {build:(step,i,v,rand)=>steps[step-1][i][v](rand),steps};
+})();
+if(typeof module!=='undefined')module.exports=Budgets;
+
+</script>
+<script>
+'use strict';
+
+// Bureau of charts, steps 2 and 3. Step 2 reads two series at once, step 3 shows
+// published figures of real companies. The links are listed in SOURCES.md.
+const Trends=(()=>{
+  const n=(typeof module!=='undefined'?require('./formula.js'):Formula).format;
+  const take=(list,rand)=>list[Math.floor(rand()*list.length)];
+  function mix(list,rand){
+    const a=list.slice();
+    for(let i=a.length-1;i>0;i--){const k=Math.floor(rand()*(i+1));[a[i],a[k]]=[a[k],a[i]];}
+    return a;
+  }
+  const weeks=['1 нед','2 нед','3 нед','4 нед','5 нед'],months=['Янв','Фев','Мар','Апр','Май'],days=['Пн','Вт','Ср','Чт','Пт'];
+  const funnel=['Визиты','Товар','Корзина','Оплата'];
+  const bars=(name,values,digits=1)=>({name,values,digits}),line=(name,values,digits=1)=>({name,values,digits,line:true});
+  // A tap on the chart answers a point task, three statements answer the others.
+  const point=(text,labels,series,k,hint,why,more)=>({text,labels,series,point:true,answer:labels[k],hint,why,...more});
+  const choose=(text,labels,series,items,hint,why,more)=>({text,labels,series,items,answer:items[0],hint,why,...more});
+  // Series in the same unit are drawn on one scale, others get a scale each.
+  const one={same:true};
+  const best=list=>list.indexOf(Math.max(...list)),least=list=>list.indexOf(Math.min(...list));
+  const pairs=[
+    [
+      rand=>{
+        const k=2+Math.floor(rand()*3),up=1+Math.floor(rand()*3),plan=[20,24,28,32,36].map(v=>v*up);
+        const fact=plan.map((v,i)=>i<k?v+[3,1,2,1][i]*up:v-[2,4,7][i-k]*up);
+        return point('С какой недели продажи отстают от плана? Отметь её.',weeks,[bars('Факт',fact),line('План',plan)],k,
+          'Ищи первый столбец, который не дотянулся до линии.',
+          'До этого факт был выше плана. '+weeks[k]+': '+fact[k]+' против '+plan[k]+'. Продажи ещё растут, но план растёт быстрее.',one);
+      },
+      rand=>{
+        const plan=[24,30,36,42,48],gap=mix([1,2,4,5,9],rand),fact=plan.map((v,i)=>v-gap[i]),k=best(gap);
+        return point('В какую неделю отставание от плана самое большое?',weeks,[bars('Факт',fact),line('План',plan)],k,
+          'Смотри на расстояние между столбцом и линией, а не на высоту.',
+          weeks[k]+': '+plan[k]+' - '+fact[k]+' = '+gap[k]+'. Низкий столбец ещё не значит большое отставание, план тоже был другим.',one);
+      },
+      rand=>{
+        const plan=[30,34,38,42,46],k=1+Math.floor(rand()*3);
+        const fact=plan.map((v,i)=>i<k?v-[6,4,3][i]:i===k?v+2:i===k+1?v-3:v+7);
+        return point('В каком месяце мы впервые перевыполнили план?',months,[bars('Факт',fact),line('План',plan)],k,
+          'Иди слева направо и остановись на первом столбце выше линии.',
+          months[k]+': '+fact[k]+' при плане '+plan[k]+'. Потом был откат, поэтому один удачный месяц ещё не привычка.',one);
+      }
+    ],[
+      rand=>{
+        const set=mix(take([[[48,24],[30,12],[32,8],[36,24],[6,6]],[[50,25],[45,15],[40,10],[21,7],[12,8]],[[60,30],[24,8],[45,9],[28,14],[8,4]]],rand),rand);
+        const cost=set.map(p=>p[0]),orders=set.map(p=>p[1]),each=cost.map((v,i)=>v/orders[i]),k=best(each),m=best(cost);
+        return point('В какой день один заказ обошёлся дороже всего?',days,[bars('Расход, тыс. ₽',cost),line('Заказы',orders)],k,
+          'Раздели расход на заказы. Самый высокий столбец может обмануть.',
+          days[k]+': '+cost[k]+' / '+orders[k]+' = '+n(each[k])+' тыс. ₽ за заказ. '+days[m]+' дороже всего обошёлся в сумме, но там заказ стоил '+n(each[m])+' тыс. ₽.');
+      },
+      rand=>{
+        const set=mix(take([[[60,20],[18,12],[40,16],[12,4],[30,10]],[[72,24],[30,15],[50,20],[16,4],[36,12]],[[75,25],[20,16],[44,22],[15,5],[40,10]]],rand),rand);
+        const cost=set.map(p=>p[0]),orders=set.map(p=>p[1]),each=cost.map((v,i)=>v/orders[i]),k=least(each),m=best(orders);
+        return point('В какой день один заказ обошёлся дешевле всего?',days,[bars('Расход, тыс. ₽',cost),line('Заказы',orders)],k,
+          'Больше всего заказов ещё не значит дешевле всего. Раздели расход на заказы.',
+          days[k]+': '+cost[k]+' / '+orders[k]+' = '+n(each[k])+' тыс. ₽. '+days[m]+' дал больше всех заказов, но по '+n(each[m])+' тыс. ₽ за каждый.');
+      },
+      rand=>{
+        const set=mix(take([[[200,20],[400,24],[120,18],[300,27],[100,8]],[[500,30],[250,25],[150,21],[400,36],[100,9]],[[300,24],[600,30],[200,26],[450,36],[150,12]]],rand),rand);
+        const visits=set.map(p=>p[0]),orders=set.map(p=>p[1]),rate=orders.map((v,i)=>100*v/visits[i]),k=best(rate),m=best(orders);
+        return point('В какой день сайт продавал лучше всего, если судить по CR?',days,[bars('Визиты',visits),line('Заказы',orders)],k,
+          'CR = заказы / визиты. Сравни доли, а не число заказов.',
+          days[k]+': '+orders[k]+' / '+visits[k]+' = '+n(rate[k])+'%. '+days[m]+' дал больше заказов, но CR там '+n(rate[m])+'%.');
+      }
+    ],[
+      rand=>{
+        const v=take([[1000,500,300,60],[2000,900,400,100],[1600,800,200,150],[3000,1500,1200,240]],rand);
+        const keep=v.slice(1).map((x,i)=>x/v[i]),k=least(keep)+1;
+        return point('На каком шаге теряется самая большая доля людей? Отметь шаг, до которого не дошли.',funnel,[bars('Люди',v)],k,
+          'Для каждого шага раздели число людей на предыдущий шаг.',
+          funnel[k]+': '+n(v[k])+' / '+n(v[k-1])+' = '+n(Number((100*keep[k-1]).toFixed(1)))+'%. На первом шаге ушло больше людей в штуках, но доля там меньше.');
+      },
+      rand=>{
+        const v=take([[1000,500,300,60],[1000,900,350,70],[2000,1700,1500,400],[1500,900,800,300]],rand);
+        const lost=v.slice(1).map((x,i)=>v[i]-x),k=best(lost)+1;
+        return point('Где мы теряем больше всего людей в штуках? Отметь шаг, до которого не дошли.',funnel,[bars('Люди',v)],k,
+          'Вычти каждый столбец из предыдущего.',
+          funnel[k]+': '+n(v[k-1])+' - '+n(v[k])+' = '+n(lost[k-1])+' человек. Здесь улучшение даст больше всего новых заказов в штуках.');
+      },
+      rand=>{
+        const was=[1000,500,300,150],k=1+Math.floor(rand()*3),now=[1200];
+        for(let i=1;i<4;i++)now.push(now[i-1]*(i===k?[0,.25,.3,.2][k]:was[i]/was[i-1]));
+        return point('Реклама привела больше людей, а оплат стало меньше. Какой шаг сломался?',funnel,[bars('Было',was),line('Стало',now)],k,
+          'Посчитай долю дошедших на каждом шаге до и после.',
+          funnel[k]+': раньше доходило '+n(100*was[k]/was[k-1])+'%, теперь '+n(100*now[k]/now[k-1])+'%. На остальных шагах доли прежние.',one);
+      }
+    ],[
+      rand=>{
+        const step=mix([30,40,25,35],rand),k=1+Math.floor(rand()*4);step.splice(k,0,10);
+        const sum=step.map((_,i)=>step.slice(0,i+1).reduce((a,b)=>a+b));
+        return point('Это продажи с начала месяца, они копятся. В какую неделю продали меньше всего?',weeks,[bars('Накоплено',sum)],k,
+          'Продажи недели равны приросту столбца, а не его высоте.',
+          weeks[k]+': '+sum[k]+' - '+sum[k-1]+' = 10. Накопленный график почти всегда растёт, даже когда дела идут хуже.');
+      },
+      rand=>{
+        const step=mix([15,20,10,25],rand),k=1+Math.floor(rand()*3);step.splice(k,0,45);
+        const sum=step.map((_,i)=>step.slice(0,i+1).reduce((a,b)=>a+b));
+        return point('Продажи копятся с начала месяца. В какую неделю продали больше всего?',weeks,[bars('Накоплено',sum)],k,
+          'Последний столбец самый высокий всегда. Ищи самую большую ступеньку.',
+          weeks[k]+': '+sum[k]+' - '+sum[k-1]+' = 45. Последний столбец выше всех только потому, что в нём сложен весь месяц.');
+      },
+      rand=>{
+        const k=1+Math.floor(rand()*3),came=[52,60,48,70,64],left=came.map((v,i)=>i===k?v+6:v-[20,12,14,9,16][i]);
+        return point('Участники клуба приходят и уходят. В каком месяце клуб стал меньше?',months,[bars('Пришли',came),line('Ушли',left)],k,
+          'Клуб уменьшается, когда ушло больше, чем пришло.',
+          months[k]+': пришли '+came[k]+', ушли '+left[k]+'. Клуб потерял '+(left[k]-came[k])+' человек. Одни только новички этого не покажут.',one);
+      }
+    ],[
+      rand=>{
+        const grow=rand()<.5,cost=grow?[20,30,45,60,80]:[20,25,30,35,40],orders=grow?[20,25,30,35,40]:[10,14,20,28,40];
+        const a=cost[0]/orders[0],b=cost[4]/orders[4];
+        return choose('Расходы и заказы растут вместе. Что происходит с ценой заказа?',weeks,[bars('Расход, тыс. ₽',cost),line('Заказы',orders)],
+          grow?['Заказ дорожает','Заказ дешевеет','Цена заказа та же']:['Заказ дешевеет','Заказ дорожает','Цена заказа та же'],
+          'Раздели расход на заказы в первую неделю и в последнюю.',
+          'Было '+cost[0]+' / '+orders[0]+' = '+n(a)+' тыс. ₽, стало '+cost[4]+' / '+orders[4]+' = '+n(b)+' тыс. ₽. Рост обеих линий ещё не говорит, выгоден ли он.');
+      },
+      rand=>{
+        const up=rand()<.5,sales=up?[200,230,260,300,340]:[300,302,298,301,300],orders=up?[100,101,99,100,100]:[100,110,120,135,150];
+        return choose('Сравни выручку и число заказов. Что случилось с AOV?',weeks,[bars('Выручка, тыс. ₽',sales),line('Заказы',orders)],
+          up?['AOV вырос','AOV упал','AOV не изменился']:['AOV упал','AOV вырос','AOV не изменился'],
+          'AOV = выручка / заказы. Посчитай его для первой и последней недели.',
+          'Было '+n(1000*sales[0]/orders[0])+' ₽, стало '+n(1000*sales[4]/orders[4])+' ₽. '+(up?'Заказов столько же, но каждый стал дороже.':'Заказов больше, но каждый стал меньше, и выручка стоит.'));
+      },
+      rand=>{
+        const s=1+Math.floor(rand()*3),visits=[1000,1400,1900,2500,3200].map(v=>v*s),orders=[50,60,72,85,96].map(v=>v*s);
+        return choose('Заказов почти вдвое больше, а CR снизился. Как так вышло?',weeks,[bars('Визиты',visits),line('Заказы',orders)],
+          ['Визиты выросли быстрее заказов','Заказов на самом деле стало меньше','Каждый посетитель стал покупать чаще'],
+          'Сравни, во сколько раз выросли визиты и во сколько заказы.',
+          'Визитов в 3,2 раза больше, заказов в 1,9 раза. CR был 5%, стал 3%. Плохо это или нет, решит прибыль с новых заказов.');
+      }
+    ]
+  ];
+  // Published figures. Tests keep them equal to the archive and check every statement.
+  const real={
+    netflix:{company:'Netflix',source:'Письмо акционерам Netflix, Q4 2022',labels:['Q4 21','Q1 22','Q2 22','Q3 22','Q4 22'],
+      members:[221.84,221.64,220.67,223.09,230.75],revenue:[7709,7868,7970,7926,7852]},
+    spotify:{company:'Spotify',source:'Проспект Spotify, форма F-1, 2018',labels:['2015','2016','2017'],
+      mau:[91,123,159],premium:[28,48,71],arpu:[6.84,6.20,5.32],churn:[7.7,6.6,5.5]},
+    duolingo:{company:'Duolingo',source:'Отчёты Duolingo за 2023 год',labels:['Q4 22','Q1 23','Q2 23','Q3 23','Q4 23'],
+      mau:[60.7,72.6,74.1,83.1,88.4],dau:[16.3,20.3,21.4,24.2,26.9],paid:[4.2,4.8,5.2,5.8,6.6]},
+    apron:{company:'Blue Apron',source:'Отчёты Blue Apron за 2017 год',labels:['Q1 17','Q2 17','Q3 17','Q4 17'],
+      customers:[1036,943,856,746],marketing:[60.6,34.5,34.2,25.2],revenue:[244.8,238.1,210.6,187.7],each:[236,251,245,248]},
+    ozon:{company:'Ozon',source:'Отчёты Ozon за 2021 и 2022 годы',labels:['2020','2021','2022'],
+      gmv:[197.4,448.3,832.2],orders:[73.9,223.3,465.4],buyers:[13.8,25.6,35.2],often:[5.4,8.7,13.2],loss:[11.7,41.2,3.2]}
+  };
+  const {netflix:nf,spotify:sp,duolingo:du,apron:ba,ozon:oz}=real;
+  const about=(c,more)=>({company:c.company,source:c.source,...more});
+  const series=[
+    [
+      ()=>choose('Первые полгода 2022 Netflix терял подписчиков. На сколько процентов их стало меньше?',nf.labels,[bars('Подписчики, млн',nf.members)],
+        ['Примерно на 0,5%','Примерно на 40%','Примерно на 5%'],
+        'Q4 21 это последний квартал 2021 года. Возьми числа над Q4 21 и Q2 22 и посмотри, с чего начинается шкала.',
+        '221,8 - 220,7 = 1,1 млн из 221,8 млн, это 0,5%. Шкала начинается с 219, а не с нуля, поэтому спад выглядит обвалом.',about(nf,{from:219})),
+      ()=>choose('К середине 2022 подписчиков Netflix стало меньше, а выручка выросла. Как это возможно?',nf.labels,[bars('Выручка, млн $',nf.revenue,0),line('Подписчики, млн',nf.members)],
+        ['Каждый подписчик стал приносить больше','Netflix продал больше новых подписок','Так не бывает, в отчёте ошибка'],
+        'Раздели выручку на число подписчиков в Q4 21 и в Q2 22.',
+        '7 709 / 221,8 = 34,8 $ с подписчика за квартал, потом 7 970 / 220,7 = 36,1 $. Людей меньше, но с каждого больше.',about(nf)),
+      ()=>point('Какой квартал дал Netflix почти весь прирост подписчиков за год?',nf.labels,[bars('Подписчики, млн',nf.members)],4,
+        'Сравни соседние столбцы. Шкала здесь начинается не с нуля.',
+        'Q4 22: 230,8 - 223,1 = 7,7 млн. За весь год прибавилось 8,9 млн. Вывод «сервис умирает» после Q2 оказался бы поспешным.',about(nf,{from:219}))
+    ],[
+      ()=>choose('Подписчик Spotify платит всё меньше. Что стало с выручкой от подписок?',sp.labels,[bars('ARPU, €',sp.arpu,2),line('Подписчики, млн',sp.premium)],
+        ['Выросла: людей прибавилось сильнее','Упала вслед за ARPU','Осталась на том же уровне'],
+        'Умножь ARPU на число подписчиков в 2015 и в 2017.',
+        'Грубый расчёт за месяц: 28 × 6,84 = 192 млн €, потом 71 × 5,32 = 378 млн €. ARPU ниже, выручка почти вдвое выше.',about(sp)),
+      ()=>choose('Отток Spotify за месяц. Сколько в среднем остаётся подписчик, если судить по 2017 году?',sp.labels,[bars('Отток за месяц, %',sp.churn)],
+        ['Около 18 месяцев','Около 5 месяцев','Около 55 месяцев'],
+        'Средний срок равен 1 / отток.',
+        '1 / 5,5% = 18 месяцев. В 2015 было 1 / 7,7% = 13. Отток снизился на 2,2 п. п., а срок вырос на пять месяцев.',about(sp)),
+      ()=>choose('Какая доля слушателей Spotify платила в 2017 году?',sp.labels,[bars('Все слушатели, млн',sp.mau),line('Платят, млн',sp.premium)],
+        ['Около 45%','Около 31%','Около 71%'],
+        'Раздели платящих на всех слушателей того же года.',
+        '71 / 159 = 45%. В 2015 платили 28 из 91, это 31%. 71 на графике означает миллионы людей, а не проценты.',about(sp,one))
+    ],[
+      ()=>choose('У Duolingo DAU растёт быстрее, чем MAU. О чём это говорит?',du.labels,[bars('MAU, млн',du.mau),line('DAU, млн',du.dau)],
+        ['Люди стали заходить чаще','Новых людей почти не стало','Приложение открывают всё реже'],
+        'Посчитай DAU / MAU для первого квартала на графике и для последнего.',
+        '16,3 / 60,7 = 27%, потом 26,9 / 88,4 = 30%. Из тех, кто бывает в приложении за месяц, каждый день заходит всё большая доля.',about(du,one)),
+      ()=>point('В каком квартале к месячной аудитории Duolingo прибавилось больше всего людей?',du.labels,[bars('MAU, млн',du.mau)],1,
+        'Ищи самую большую ступеньку, а не самый высокий столбец.',
+        'Q1 23: 72,6 - 60,7 = 11,9 млн. В последнем квартале столбец выше всех, но прибавка 5,3 млн.',about(du)),
+      ()=>choose('Какая доля месячной аудитории Duolingo платила в конце 2023 года?',du.labels,[bars('MAU, млн',du.mau),line('Платят, млн',du.paid)],
+        ['Около 7,5%','Около 6,6%','Около 25%'],
+        'Раздели платящих на MAU в последнем столбце.',
+        '6,6 / 88,4 = 7,5%. Остальные пользуются бесплатно. 6,6 на графике означает миллионы, а не проценты.',about(du,one))
+    ],[
+      ()=>choose('Blue Apron возит наборы для ужина. За 2017 год рекламу урезали. Что стало с клиентами?',ba.labels,[bars('Реклама, млн $',ba.marketing),line('Клиенты, тыс.',ba.customers)],
+        ['Их стало меньше на 28%','Их число почти не изменилось','Их стало меньше вдвое'],
+        'Раздели последнее число клиентов на первое.',
+        '746 / 1 036 = 72%, то есть минус 28%. Компания сама связала это с сокращением рекламы: без неё новых не хватало, чтобы заменить ушедших.',about(ba)),
+      ()=>choose('Клиентов у Blue Apron всё меньше. А тратит каждый из них меньше?',ba.labels,[bars('Клиенты, тыс.',ba.customers),line('Выручка с клиента, $',ba.each)],
+        ['Нет: около 245 $ за квартал','Да: вслед за числом клиентов','Да: в последнем квартале обвал'],
+        'Две линии отвечают на разные вопросы. Посмотри на вторую.',
+        '236, 251, 245 и 248 $. Те, кто остался, заказывают как прежде. Проблема не в чеке, а в том, что людей не удержали.',about(ba)),
+      ()=>choose('Какую часть выручки Blue Apron потратил на рекламу в начале 2017 года?',ba.labels,[bars('Выручка, млн $',ba.revenue),line('Реклама, млн $',ba.marketing)],
+        ['Около четверти','Около половины','Около десятой части'],
+        'Раздели рекламу на выручку в Q1 17.',
+        '60,6 / 244,8 = 25%. К концу года стало 25,2 / 187,7 = 13%, но и выручка упала почти на четверть.',about(ba,one))
+    ],[
+      ()=>choose('Оборот Ozon быстро растёт. Что происходит со средним заказом?',oz.labels,[bars('Оборот, млрд ₽',oz.gmv),line('Заказы, млн',oz.orders)],
+        ['Дешевеет: 2 671, 2 007, 1 788 ₽','Дорожает вслед за оборотом','Держится около 2 000 ₽'],
+        'Раздели оборот на число заказов в каждом году.',
+        '197,4 млрд / 73,9 млн = 2 671 ₽, потом 832,2 / 465,4 = 1 788 ₽. Заказов стало в 6,3 раза больше, оборот вырос в 4,2 раза.',about(oz)),
+      ()=>choose('В 2022 году заказов у Ozon стало вдвое больше. Что помогло сильнее?',oz.labels,[bars('Покупатели, млн',oz.buyers),line('Заказов на человека',oz.often)],
+        ['Люди стали заказывать чаще','Пришло больше новых людей','Вырос средний заказ'],
+        'Сравни рост каждой линии с 2021 годом в процентах.',
+        'Частота выросла с 8,7 до 13,2, это +52%. Покупателей было 25,6 млн, стало 35,2, это +38%. Привычка дала больше, чем новые люди.',about(oz)),
+      ()=>choose('В 2021 году убыток Ozon вырос в 3,5 раза. А убыток на один заказ?',oz.labels,[bars('Убыток, млрд ₽',oz.loss),line('Заказы, млн',oz.orders)],
+        ['Вырос примерно на 16%','Тоже вырос в 3,5 раза','Стал заметно меньше'],
+        'Раздели убыток на заказы в 2020 и в 2021.',
+        '11,7 млрд / 73,9 млн = 158 ₽, потом 41,2 / 223,3 = 184 ₽. Компания втрое больше, поэтому и убыток большой. Здесь это убыток по EBITDA.',about(oz))
+    ]
+  ];
+  // 'step' is 1 or 2, the first step of the room lives in practice.js.
+  return {build:(step,i,v,rand)=>(step===1?pairs:series)[i][v](rand),pairs,series,real};
+})();
+if(typeof module!=='undefined')module.exports=Trends;
+
+</script>
+<script>
+'use strict';
+
 // One short, untimed shift. The game never needs a network connection.
 const Practice=(()=>{
+  const node=typeof module!=='undefined';
+  const modes=node?require('./modes.js'):Modes,Calculator=node?require('./formula.js'):Formula;
+  // Tasks of the second and third step. The first step is written below.
+  const advanced=node?[require('./decisions.js'),require('./budgets.js'),require('./trends.js')]:[Decisions,Budgets,Trends];
+  // Every room is a ladder of three steps: a name and what the player learns to do there.
   const rooms=[
-    {title:'Дом метрик',task:'Выбор показателя',color:'#98efa5',instruction:'Выбери метрику, которая отвечает на вопрос Ли.'},
-    {title:'Счётная палата',task:'Расчёт показателей',color:'#ffbe65',instruction:'Посчитай ответ и введи число. Единицы уже указаны.'},
-    {title:'Бюро графиков',task:'Анализ графиков',color:'#78dffc',instruction:'Отметь день на графике или выбери вывод по данным.'}
+    {title:'Дом метрик',task:'Выбор показателя',color:'#98efa5',mode:'metrics',steps:[
+      ['Показатели','Какая метрика отвечает на вопрос'],
+      ['Выбор по цели','Куда вложить деньги и почему'],
+      ['Ловушки отчёта','Где верная цифра обманывает']]},
+    {title:'Счётная палата',task:'Расчёт показателей',color:'#ffbe65',mode:'sums',steps:[
+      ['Формулы','Цена клика, конверсия и чек'],
+      ['Бюджет','Сколько вложить и что получить'],
+      ['Окупаемость','Ценность клиента и чистый прирост']]},
+    {title:'Бюро графиков',task:'Анализ графиков',color:'#78dffc',mode:'charts',steps:[
+      ['Чтение графика','Пики, спады и приросты'],
+      ['Два ряда','План и факт, деньги и заказы'],
+      ['Настоящие ряды','Netflix, Spotify, Duolingo, Ozon']]}
   ];
-  const days=['Пн','Вт','Ср','Чт','Пт'];
-  function status(save,k){
-    if(!k||(save.playtest&&!save.preview)||save.interviews.ads.passed||save.lessons.ads.filter(Boolean).length>=k||
-      save.practice[k-1].best>=3||save.practice[k].runs)return 'training';
-    return 'locked';
+  const days=['Пн','Вт','Ср','Чт','Пт'],enough=4;
+  // Steps of one room are three places apart in the save.
+  const slot=(k,step)=>k+3*step;
+  const status=(save,k)=>modes.open(save,rooms[k].mode)?'training':'locked';
+  // A step opens after four right answers out of five on the step before it.
+  function stepOpen(save,k,step){
+    return !step||!!save.playtest&&!save.preview||save.practice[slot(k,step)].runs>0||save.practice[slot(k,step-1)].best>=enough;
   }
+  // The highest step within reach, the one worth training now.
+  const reached=(save,k)=>[2,1,0].find(step=>stepOpen(save,k,step));
   function info(save,k){
-    const a=rooms[k],state=status(save,k),r=save.practice[k],locked=state==='locked';
-    return {practice:k,title:a.title,grade:a.task,boss:'Мастер Ли',state,
-      status:locked?'Закрыто':r.runs?'Лучший '+r.best+'/5':'Открыто',
-      action:locked?'Как открыть':'Начать',
-      description:locked?'3/5 · '+rooms[k-1].title+' или '+(k===1?'1 урок':'2 урока')+' рекламы':'5 задач без таймера'};
+    const a=rooms[k],state=status(save,k),locked=state==='locked',step=reached(save,k);
+    return {practice:k,title:a.title,grade:a.task,boss:'Мастер Ли',state,step,
+      status:locked?'Закрыто':'Ступень '+(step+1)+' из 3',
+      action:locked?'Условия':'Начать',
+      description:locked?modes.condition(a.mode):'Ступень '+(step+1)+' из 3 · '+a.steps[step][0]};
   }
   const metricNotes={
     CTR:'Доля кликов от показов.',CPC:'Расход на один клик.',CPM:'Цена тысячи показов.',CPL:'Расход на одну заявку.',
@@ -413,7 +1403,8 @@ const Practice=(()=>{
     const scale=1+Math.floor(rand()*4);
     const values=mix([3,5,7,10,12],rand).map(x=>x*scale);
     const unit=['Заказы','Цена клика, руб.','Заявки','CTR, %','Продажи'][i];
-    const point=(text,k,hint,why)=>({text,values,unit,answer:days[k],hint,why,point:true,bars:i!==2});
+    const series=[{name:unit,values,digits:1,line:i>1}];
+    const point=(text,k,hint,why)=>({text,labels:days,series,answer:days[k],hint,why,point:true});
     if(i===0||i===1){
       const high=i===0,n=high?Math.max(...values):Math.min(...values),k=values.indexOf(n);
       return point(high?'Отметь на графике день с наибольшим числом заказов.':'В какой день клик был дешевле всего? Отметь столбец.',
@@ -431,8 +1422,9 @@ const Practice=(()=>{
     if(i===3){
       const base=2+v,d=1+Math.floor(rand()*3);
       values.splice(0,5,base,base+1,base+4,base+2,base+d);
-      return {text:'На сколько процентных пунктов вырос CTR с понедельника по пятницу?',values,unit,
-        items:mix([String(d),String(base+d),String(base+4)],rand),answer:String(d),hint:'Вычти значение в понедельник из значения в пятницу.',
+      const items=[d,base+d,base+4].map(n=>n+' п. п.');
+      return {text:'На сколько процентных пунктов вырос CTR с понедельника по пятницу?',labels:days,series,
+        items:mix(items,rand),answer:items[0],hint:'Вычти значение в понедельник из значения в пятницу.',
         why:(base+d)+'% - '+base+'% = '+d+' п. п. Берём крайние дни. Пик в среду здесь не нужен.'};
     }
     values.sort((a,b)=>a-b);
@@ -442,45 +1434,84 @@ const Practice=(()=>{
       else [values[1],values[3]]=[values[3],values[1]];
       const items=fall?['Заявок стало меньше','Бюджет сократили','Заявки подорожали']:
         ['Кликов стало больше','CTR вырос','Клик подешевел'];
-      return {text:'Что точно известно при сравнении понедельника и пятницы?',values,unit:fall?'Заявки':'Клики',items:mix(items,rand),answer:items[0],
+      series[0].name=fall?'Заявки':'Клики';
+      return {text:'Что точно известно при сравнении понедельника и пятницы?',labels:days,series,items:mix(items,rand),answer:items[0],
         hint:fall?'Есть ли на графике расходы?':'Для CTR нужны показы. Для цены клика нужны расходы.',
         why:fall?'Заявок было '+values[0]+', стало '+values[4]+'. Без расходов мы не знаем ни бюджет, ни цену заявки.':
           'Было '+values[0]+' кликов, стало '+values[4]+'. Сравнить CTR и цену клика можно, если добавить показы и расходы.'};
     }
     const items=['Продаж стало больше','Прибыль выросла','Реклама окупилась'];
-    return {text:'Какой вывод можно сделать только по этому графику?',values,unit,items:mix(items,rand),answer:items[0],
+    return {text:'Какой вывод можно сделать только по этому графику?',labels:days,series,items:mix(items,rand),answer:items[0],
       hint:'Посмотри, есть ли данные о расходах или о том, кто пришёл из рекламы.',
       why:'Продажи выросли с '+values[0]+' до '+values[4]+'. Для оценки прибыли и окупаемости не хватает расходов и данных об источнике продаж.'};
   }
+  // A share may be entered as 0,8 or as 80, both mean 80%.
+  const near=(v,a)=>Math.abs(v-a)<=Math.max(.005,Math.abs(a)*1e-6);
+  const matches=(v,{answer,unit})=>near(v,answer)||unit==='%'&&near(v*100,answer);
   class Session{
-    constructor(kind,runs=0,rand=Math.random){
-      this.kind=kind;this.index=0;this.score=0;this.right=0;
-      this.tasks=Array.from({length:5},(_,i)=>[metric,calculation,chart][kind](i,(i+runs)%3,rand));
+    constructor(kind,runs=0,rand=Math.random,step=0){
+      this.kind=kind;this.step=step;this.index=0;this.score=0;this.right=0;
+      this.tasks=Array.from({length:5},(_,i)=>{
+        const v=(i+runs)%3;
+        if(!step)return [metric,calculation,chart][kind](i,v,rand);
+        const q=advanced[kind].build(step,i,v,rand);
+        return q.items?{...q,items:mix(q.items,rand)}:q;
+      });
       this.reset();
     }
     get task(){return this.tasks[this.index];}
-    reset(){this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;}
+    // How the answer is given: a number on the keypad, a formula from data cards, a day
+    // on the chart or one of three options.
+    get way(){return this.kind===1?this.step?'formula':'number':this.task.point?'point':'choice';}
+    get waiting(){return !this.checked&&!this.finished;}
+    reset(){
+      this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;
+      this.formula=new Calculator();this.drafts=[];this.turn=0;
+    }
     digit(c){
-      if(this.kind!==1||this.checked||this.finished)return;
+      if(this.way!=='number'||!this.waiting)return;
       if(c==='Backspace'){this.input=this.input.slice(0,-1);return;}
       if(c==='-'){this.input=this.input.startsWith('-')?this.input.slice(1):'-'+this.input;return;}
       if(this.input.length>=7)return;
       if(c===','||c==='.'){if(!this.input.includes(','))this.input=(this.input==='-'?'-0':this.input||'0')+',';}
       else if(/^[0-9]$/.test(c))this.input+=c;
     }
+    // Put a data card or one of the two drafts into the formula.
+    insert(place){
+      if(this.way!=='formula'||!this.waiting)return false;
+      const {cards}=this.task,card=cards[place];
+      if(card)return this.formula.insert(card.value,card.unit==='%');
+      const draft=this.drafts[place-cards.length];
+      return draft!==undefined&&this.formula.insert(draft);
+    }
+    // The equals key also keeps the result, so a long solution needs no paper.
+    press(key){
+      if(this.way!=='formula'||!this.waiting||!this.formula.press(key))return false;
+      if(key==='='){this.drafts[this.turn]=this.formula.value;this.turn=1-this.turn;}
+      return true;
+    }
     submit(choice=this.input){
-      if(this.checked||this.finished||!choice)return;
-      const q=this.task;
-      if(this.kind===1){
+      if(!this.waiting)return;
+      const q=this.task,way=this.way;
+      if(way==='formula'){
+        const v=this.formula.value;
+        if(v===undefined)return;
+        this.good=matches(v,q);choice=Calculator.format(v);
+      }else if(way==='number'){
         if(!/^-?\d+(,\d+)?$/.test(choice))return;
         this.good=Number(choice.replace(',','.'))===Number(q.answer.replace(',','.'));
       }else{
-        if(!(q.items||days).includes(choice))return;
+        if(!(q.items||q.labels).includes(choice))return;
         this.good=choice===q.answer;
       }
       this.checked=true;this.picked=choice;q.correct=this.good;
       if(this.good){this.right++;this.score+=this.help?60:100;}
       return this.good;
+    }
+    // The right answer as the player reads it, with its unit.
+    say(value=this.task.answer){
+      const {unit}=this.task,text=typeof value==='number'?Calculator.format(value):value;
+      return !unit?text:text+(unit==='%'?'':' ')+unit;
     }
     advance(){
       if(!this.checked||this.finished)return;
@@ -488,7 +1519,7 @@ const Practice=(()=>{
       else{this.index++;this.reset();}
     }
   }
-  return {rooms,days,metricNotes,Session,status,info};
+  return {rooms,days,enough,metricNotes,Session,status,info,slot,stepOpen,reached};
 })();
 if(typeof module!=='undefined')module.exports=Practice;
 
@@ -498,6 +1529,7 @@ if(typeof module!=='undefined')module.exports=Practice;
 
 // Investigation cases. Six folders lie on the desk, three can be opened. The player
 // names the cause, then the next step. Every figure is checked in inquiry.test.cjs.
+// The archive of real companies in archive.js is a second list for the same rules.
 const Inquiry=(()=>{
   const limit=3;
   // A folder holds a table: column heads, then rows of a name and its figures.
@@ -529,7 +1561,7 @@ const Inquiry=(()=>{
       truth:'Картой платили 120 раз, стало 0. Наличными как было 180, так и осталось. Это ровно 120 пропавших заказов.',
       steps:[
         ['Починить карту и сделать пробный заказ'],
-        ['Дать всем скидку 20 % на неделю','Скидка не поможет тому, у кого не проходит карта. А остальные заплатят меньше.'],
+        ['Дать всем скидку 20% на неделю','Скидка не поможет тому, у кого не проходит карта. А остальные заплатят меньше.'],
         ['Купить больше рекламы для сайта','Новые люди дойдут до той же сломанной оплаты. Деньги уйдут, заказов почти не прибавится.']
       ],
       reason:'Сначала чинят место, где люди застряли. Пробный заказ покажет, что путь снова открыт.',
@@ -674,7 +1706,7 @@ const Inquiry=(()=>{
         {name:'Близнецы',heads:['Первая','Вторая'],rows:[['Гости','1 000','1 000'],['Покупки','48','61']],
           note:'Прошлая проверка: обе кнопки были одинаковые.'},
         {name:'План',heads:['Число'],rows:[['Нужно гостей','8 000'],['Показали','1 000']],
-          note:'На каждую кнопку, чтобы заметить рост с 5 % до 6 %.'},
+          note:'На каждую кнопку, чтобы заметить рост с 5% до 6%.'},
         {name:'Мнения',heads:['Старая','Новая'],rows:[['Нравится','3','12']],
           note:'Опросили 15 друзей продавца.'},
         {name:'Средний чек',heads:['Старая','Новая'],rows:[['Чек, ₽','800','800']],
@@ -683,7 +1715,7 @@ const Inquiry=(()=>{
       proof:[2,3],
       causes:[
         ['Пока неясно: такая разница бывает и случайно'],
-        ['Новая кнопка лучше: продаёт на 20 % больше','60 больше 50 на 20 %, это верно. Но две одинаковые кнопки однажды разошлись ещё сильнее.'],
+        ['Новая кнопка лучше: продаёт на 20% больше','60 больше 50 на 20%, это верно. Но две одинаковые кнопки однажды разошлись ещё сильнее.'],
         ['Кнопки одинаковые: разницы между ними нет','Этого мы тоже не знаем. Гостей слишком мало, чтобы заметить небольшую разницу.']
       ],
       truth:'Две одинаковые кнопки дали 48 и 61 покупку: разница 13. Здесь разница 10. По 1 000 гостей мало, по плану нужно 8 000.',
@@ -702,12 +1734,12 @@ const Inquiry=(()=>{
     return list;
   }
   class Session {
-    constructor(index,rand=Math.random){
-      this.index=index;this.opened=[];this.extra=0;
+    constructor(index,rand=Math.random,list=cases){
+      this.list=list;this.index=index;this.opened=[];this.extra=0;
       this.phase='desk';this.cause=this.step=undefined;
       this.orders=[shuffled(rand),shuffled(rand)];
     }
-    get file(){return cases[this.index];}
+    get file(){return this.list[this.index];}
     get left(){return limit+this.extra-this.opened.length;}
     // The desk stays open for reading until the cause has been named.
     get closed(){return this.cause!==undefined;}
@@ -746,9 +1778,9 @@ const Inquiry=(()=>{
     // The habit that failed first, in the order of the investigation.
     get slip(){return this.solved?'':this.cause!==0?'cause':!this.proved?'proof':this.step!==0?'step':'extra';}
   }
-  // The cases open one after another. A mistake never blocks the way.
-  const available=(save,k)=>k===0||!!save.inquiry[k-1];
-  const count=(save,what)=>save.inquiry.filter(v=>what==='solved'?v===2:v>0).length;
+  // The cases of a shelf open one after another. A mistake never blocks the way.
+  const available=(save,shelf,k)=>k===0||!!save[shelf][k-1];
+  const count=(save,shelf,what)=>save[shelf].filter(v=>what==='solved'?v===2:v>0).length;
   return {cases,limit,Session,available,count};
 })();
 if(typeof module!=='undefined')module.exports=Inquiry;
@@ -757,189 +1789,220 @@ if(typeof module!=='undefined')module.exports=Inquiry;
 <script>
 'use strict';
 
-const DayStory=(()=>{
-  const me='КАНДИДАТ',boss='BIG SCARY BOSS',li='МАСТЕР ЛИ',thought='ПРО СЕБЯ';
-  // The last shot shares its framing with the lesson that follows it.
-  const shots=[
-    [3,'','Новый город. Новая жизнь.'],
-    [3,thought,'Первое собеседование. Только бы не опоздать…'],
-    [2,me,'Три минуты!'],
-    [2],
-    [3,'','Пинг-Понг Медиа. Стажёр. 09:00'],
-    [3,me,'Тук-тук… Можно?'],
-    [2,'','В темноте загораются красные глаза.'],
-    [3,boss,'Садитесь. Время — деньги.'],
-    [2,boss,'Что такое CTR?'],
-    [3,me,'Это… Click… Total… Работа?'],
-    [3,boss,'Потратили 900, получили 30 кликов. Сколько стоит клик?'],
-    [3,me,'Девятьсот… на тридцать… Тысяча?'],
-    [2,boss,'СЛЕДУЮЩИЙ!'],
-    [2],
-    [4,thought,'Может, зря я сюда приехал…'],
-    [3],
-    [3],
-    [4,li,'Плохой день? Садись ближе. Чай не спрашивает, кто ты. Он просто греет.'],
-    [4,me,'Я приехал работать стажёром. Он спросил про CTR, про клики… и я всё провалил.'],
-    [4,li,'Ты не провалил. Ты узнал, чего пока не знаешь. Всему можно научиться.'],
-    [4,li,'Моей чайной нужна реклама. Поможешь мне, а я научу тебя всему, о чём спрашивают такие начальники.'],
-    [2,li,'Начнём с простого. Что такое клик?']
-  ].map(([seconds,speaker='',text=''],i)=>({
-    speaker,text,act:i<5?0:i<14?1:i<16?2:3,
-    action:seconds*1000,duration:seconds*1000+(text?900+text.length*28:0)
-  }));
-  const acts=['Приезд','Собеседование','Улица','Чайная'];
-  const quiz=[
-    ['Объявление чайной увидели 1000 раз. На него нажали 30 раз. Сколько кликов?',['1000','30','970'],1,
-      'Клик — это нажатие на объявление. Считай только нажатия.',
-      'Верно! 30 кликов из 1000 показов. Доля кликов, или CTR, равна 3%.'],
-    ['Вспомни вопрос босса. Потратили 900 рублей, получили 30 кликов. Сколько стоит один клик?',['3 ₽','300 ₽','30 ₽'],2,
-      'Раздели расходы на число кликов. Проверь себя, умножив ответ на 30.',
-      '900 / 30 = 30 рублей за клик. Теперь у тебя есть ответ для босса!']
-  ].map(([question,choices,answer,hint,success])=>({question,choices,answer,hint,success}));
-  function restore(raw){
-    if(!raw)return;
-    const {step,index}=raw;
-    if(step==='award'||step==='done')return {step:'done'};
-    if(['skip','study','invited','city'].includes(step))return {step};
-    // The retired walk back to the office was only reachable after the exercise.
-    if(step==='return')return Number.isInteger(index)?{step:'invited'}:{step:'film',index:0};
-    const ranges={film:[0,shots.length-1],quiz:[0,quiz.length-1]};
-    if(Object.hasOwn(ranges,step)){
-      const [min,max]=ranges[step];
-      return {step,index:Number.isInteger(index)&&index>=min&&index<=max?index:min};
-    }
-    // Partial saves from the retired ad-selection story.
-    if(['bus','interview','offer','desk','tea','count','sign','orders'].includes(step))
-      return {step:'film',index:0};
+// The second shelf of the bureau: six true stories with published figures. Folders and
+// seals work as in the other cases, 'after' tells what happened next. archive.test.cjs
+// checks every sum, SOURCES.md lists the reports.
+const Archive=[
+  {
+    title:'Упавший чек',place:'Ozon, 2021',level:'Разложи число',
+    brief:'За год средний заказ на Ozon подешевел с 2 671 до 2 007 ₽, а весь оборот вырос в 2,3 раза. За счёт чего?',
+    folders:[
+      {name:'Заказы',heads:['2020','2021'],rows:[['Заказы, млн','73,9','223,3'],['Средний заказ, ₽','2 671','2 007']],
+        note:'Средний заказ: оборот, делённый на число заказов.'},
+      {name:'Покупатели',heads:['2020','2021'],rows:[['Активные, млн','13,8','25,6'],['Заказов у каждого','5,4','8,7']],
+        note:'Активный сделал за год хотя бы один заказ.'},
+      {name:'Товары',heads:['2020','2021'],rows:[['На сайте, млн','11','82']],
+        note:'Сколько разных товаров было на сайте к концу года.'},
+      {name:'Доставка',heads:['2020','2021'],rows:[['Расходы, млрд ₽','30,7','76,2'],['На заказ, ₽','415','341']],
+        note:'Склады, сборка и доставка заказов.'},
+      {name:'Убыток',heads:['2020','2021'],rows:[['За год, млрд ₽','22,3','56,8']],
+        note:'Компания быстро растёт и пока в минусе.'},
+      {name:'Оборот',heads:['2020','2021'],rows:[['Оборот, млрд ₽','197,4','448,3'],['Заказов в день, тыс.','202','612']],
+        note:'Сколько заплатили покупатели. Это ещё не выручка.'}
+    ],
+    proof:[1],
+    causes:[
+      ['Людей стало больше, и заказывают они чаще'],
+      ['Ozon поднял цены на те же самые товары','Тогда средний заказ подорожал бы. А он стал на четверть дешевле.'],
+      ['Новые покупатели сразу берут дорогое','Дорогие покупки подняли бы средний заказ. Он упал с 2 671 до 2 007 ₽.']
+    ],
+    truth:'Покупателей стало в 1,9 раза больше, а заказов у каждого в 1,6. Вместе это втрое больше заказов. Оборот вырос и с дешёвым чеком.',
+    steps:[
+      ['Сравнить цену доставки со средним чеком'],
+      ['Вернуть средний заказ к прежним 2 671 ₽','Рост дали частые небольшие заказы. Если ждать крупных, эту привычку легко сломать.'],
+      ['Порадоваться: оборот растёт, всё хорошо','За тот же год убыток вырос с 22,3 до 56,8 млрд ₽. Оборот ещё не прибыль.']
+    ],
+    reason:'Небольшой заказ везут так же, как крупный. Доставка съедала 15,5% оборота, стала 17%. За этой долей и надо следить.',
+    after:'За 2022 год заказов стало ещё вдвое больше, а доставка заняла 14,7% оборота. Убыток по EBITDA сжался с 41,2 до 3,2 млрд ₽.',
+    habit:'Разложи оборот на людей, частоту и чек',
+    source:{title:'Отчёт Ozon за 2021 год',url:'https://www.sec.gov/Archives/edgar/data/1822829/000119312522136419/d676447dex991.htm'}
+  },
+  {
+    title:'Рост без рекламы',place:'Duolingo, 2023',level:'Что не изменилось',
+    brief:'За год платящих стало в 1,6 раза больше: 6,6 млн вместо 4,2. А маркетинг за квартал стоит столько же. Откуда рост?',
+    folders:[
+      {name:'Маркетинг',heads:['Q4 22','Q4 23'],rows:[['За квартал, млн $','19,0','19,1'],['На платящего, $','4,5','2,9']],
+        note:'Реклама и продвижение приложения.'},
+      {name:'Аудитория',heads:['Q4 22','Q4 23'],rows:[['DAU, млн','16,3','26,9'],['MAU, млн','60,7','88,4']],
+        note:'Раздели DAU на MAU в каждом столбце.'},
+      {name:'Подписка',heads:['Q4 22','Q4 23'],rows:[['Оплаты, млн $','100,3','157,8'],['На платящего, $','23,9','23,9']],
+        note:'Сколько подписка собрала за квартал.'},
+      {name:'Платящие',heads:['Q4 22','Q4 23'],rows:[['Платят, млн','4,2','6,6'],['Из 100 активных','6,9','7,5']],
+        note:'Остальные учатся бесплатно.'},
+      {name:'По кварталам',heads:['Q1 23','Q2 23','Q3 23'],rows:[['DAU, млн','20,3','21,4','24,2'],['Платят, млн','4,8','5,2','5,8']],
+        note:'Прирост есть в каждом квартале.'},
+      {name:'Соцсети',heads:['2023'],rows:[['Показы, млрд','почти 3']],
+        note:'Столько раз за год увидели ролики и шутки компании.'}
+    ],
+    proof:[1],
+    causes:[
+      ['Люди заходят чаще и зовут других'],
+      ['Подписка подорожала, вот и вырос доход','С одного платящего те же 23,9 $ за квартал. Выросло число людей, а не цена.'],
+      ['Компания купила больше рекламы','Маркетинг почти тот же: 19,0 и 19,1 млн $ за квартал. Рост пришёл не оттуда.']
+    ],
+    truth:'Каждый день заходили 27% месячной аудитории, стало 30%. Сама компания объясняет рост рекомендациями и привычкой возвращаться.',
+    steps:[
+      ['Улучшать то, за чем заходят каждый день'],
+      ['Сразу удвоить весь рекламный бюджет','Рост держится на привычке и рекомендациях. Сначала проверь рекламу на малых деньгах.'],
+      ['Поднять цену для всех подписчиков','Платят только 7,5 человека из 100. Остальных высокая цена скорее остановит.']
+    ],
+    reason:'Привычка приводит людей без доплаты. Следить за ней просто: какая доля новичков заходит через неделю и через месяц.',
+    after:'К концу 2024 года DAU вырос ещё на 51% и перевалил за 40 млн.',
+    habit:'Раздели DAU на MAU, и увидишь привычку',
+    source:{title:'Письмо акционерам Duolingo, Q4 2023',url:'https://www.sec.gov/Archives/edgar/data/1562088/000156208824000048/q4fy23shareholderletter.htm'}
+  },
+  {
+    title:'Рост на рекламе',place:'Blue Apron, 2017',level:'Дырявое ведро',
+    brief:'Blue Apron возит домой наборы для ужина. За 2017 год клиентов стало на 28% меньше: 746 тысяч вместо 1 036. Почему?',
+    folders:[
+      {name:'По кварталам',heads:['Q1','Q2','Q3','Q4'],rows:[['Клиенты, тыс.','1 036','943','856','746'],['Реклама, млн $','60,6','34,5','34,2','25,2']],
+        note:'Реклама здесь: весь маркетинг, от ТВ до писем.'},
+      {name:'Привычки',heads:['Q1','Q2','Q3'],rows:[['Заказов у клиента','4,1','4,3','4,2'],['AOV, $','57,2','58,8','58,2']],
+        note:'Как часто заказывают за квартал и на какую сумму.'},
+      {name:'Выручка',heads:['Q1','Q4'],rows:[['Вся, млн $','244,8','187,7'],['На клиента, $','236','248']],
+        note:'Те, кто остался, тратят не меньше.'},
+      {name:'Убыток',heads:['Q1','Q4'],rows:[['За квартал, млн $','52,2','39,1'],['Реклама, % выручки','25','13']],
+        note:'Убыток меньше, но никуда не делся.'},
+      {name:'Все заказы',heads:['Q1','Q2','Q3'],rows:[['Заказы, тыс.','4 273','4 033','3 605']],
+        note:'Сколько заказов сделали за квартал.'},
+      {name:'Слова компании',heads:['Q4'],rows:[['Реклама урезана','по плану']],
+        note:'Так в отчёте объясняют, почему клиентов меньше.'}
+    ],
+    proof:[0,5],
+    causes:[
+      ['Рост держался на рекламе, а её урезали'],
+      ['Клиенты стали заказывать намного реже','Весной 4,3 заказа на клиента, осенью 4,2. Кто остался, заказывает как прежде.'],
+      ['Наборы подорожали, и люди ушли','Средний заказ почти тот же: 57 $ в начале года и 58 $ осенью.']
+    ],
+    truth:'Реклама упала с 60,6 до 25,2 млн $ за квартал, и новых стало меньше, чем ушедших. Эту причину назвала сама компания.',
+    steps:[
+      ['Узнать, надолго ли остаются новички'],
+      ['Вернуть рекламу на прежний уровень','Тогда на неё уходила четверть выручки, а убыток был 52 млн $. Клиенты вернутся вместе с убытком.'],
+      ['Раздать скидки всем, кто ещё заказывает','Они и так остались и тратят не меньше. Искать надо среди тех, кто ушёл.']
+    ],
+    reason:'Сравни LTV и CAC. Если новичок уходит раньше, чем окупится, реклама льёт воду в дырявое ведро.',
+    after:'В 2018 рекламу снова урезали. К концу года осталось 557 тысяч клиентов, ещё на 25% меньше.',
+    habit:'Представь, что рекламы нет. Кто останется?',
+    source:{title:'Отчёт Blue Apron, Q4 2017',url:'https://www.sec.gov/Archives/edgar/data/1701114/000155837018000612/ex-99d1.htm'}
+  },
+  {
+    title:'Дешевле и дольше',place:'Spotify, 2017',level:'Два числа спорят',
+    brief:'В 2015 подписчик Spotify приносил 6,84 € в месяц, в 2017 уже 5,32 €. Что случилось и плохо ли это?',
+    folders:[
+      {name:'Плата',heads:['2015','2016','2017'],rows:[['ARPU, €','6,84','6,20','5,32']],
+        note:'Выручка с одного подписчика за месяц.'},
+      {name:'Отток',heads:['2015','2016','2017'],rows:[['За месяц, %','7,7','6,6','5,5']],
+        note:'Средний срок равен 1 / отток. Посчитай для 2015 и 2017.'},
+      {name:'Подписчики',heads:['2015','2017'],rows:[['Платят, млн','28','71'],['Все, млн','91','159']],
+        note:'Остальные слушают бесплатно, с рекламой.'},
+      {name:'Тарифы',heads:['Плата','Отток'],rows:[['Семейный','ниже','ниже'],['Студенческий','ниже','ниже']],
+        note:'В сравнении с обычным. Так их описывает компания.'},
+      {name:'Музыка',heads:['2015','2017'],rows:[['Часы, млрд','17,4','40,3']],
+        note:'Сколько всего слушали за год.'},
+      {name:'Маржа',heads:['2015','2017'],rows:[['% выручки','11,6','20,8']],
+        note:'Что остаётся после выплат за музыку и прямых расходов.'}
+    ],
+    proof:[1,3],
+    causes:[
+      ['Новые тарифы дешевле, но с ними остаются'],
+      ['Подписчики уходят в сервисы подешевле','Отток упал с 7,7 до 5,5% в месяц, а платящих стало 71 млн. Люди не уходят, а приходят.'],
+      ['Сервис раздаёт скидки и на всех теряет','За весь срок подписчик приносил 89 €, а стал приносить 97 €. В месяц меньше, зато дольше.']
+    ],
+    truth:'Средний срок вырос с 13 до 18 месяцев. Было 6,84 / 7,7% = 89 € за весь срок, стало 5,32 / 5,5% = 97 €.',
+    steps:[
+      ['Считать прибыль с подписчика за весь срок'],
+      ['Закрыть семейный тариф и поднять ARPU','ARPU подрастёт, но уйдут те, кто остаётся дольше. Можно потерять больше, чем выиграть.'],
+      ['Снижать цену дальше: это же работает','Срок не растёт от любой скидки. Новую цену сначала проверяют на части людей.']
+    ],
+    reason:'97 € это выручка. Из неё платят за музыку: в 2017 после прямых расходов оставалась только пятая часть.',
+    after:'К концу 2018 ARPU упал до 4,89 €, а платящих стало 96 млн. Тогда же Spotify впервые заработал операционную прибыль: 94 млн € за квартал.',
+    habit:'Смотри на плату и на срок вместе',
+    source:{title:'Проспект Spotify, форма F-1',url:'https://www.sec.gov/Archives/edgar/data/0001639920/000119312518063434/d494294df1.htm'}
+  },
+  {
+    title:'Усохшая выручка',place:'Groupon, 2010',level:'Чьи это деньги',
+    brief:'Летом 2011 Groupon показал выручку за 2010 год: 713 млн $. Осенью за тот же год уже 313 млн $. Что случилось?',
+    folders:[
+      {name:'Две версии',heads:['Лето','Осень'],rows:[['Выручка, млн $','713','313'],['Себестоимость, млн $','433','43']],
+        note:'Один и тот же 2010 год в двух версиях документа.'},
+      {name:'Купоны',heads:['2010'],rows:[['Заплатили люди, млн $','745'],['Осталось Groupon, млн $','313']],
+        note:'Остальное получили кафе и салоны, чьи купоны продали.'},
+      {name:'Валовая прибыль',heads:['Лето','Осень'],rows:[['За 2010, млн $','280','270']],
+        note:'Выручка минус себестоимость.'},
+      {name:'Маркетинг',heads:['Лето','Осень'],rows:[['За 2010, млн $','263','291'],['% выручки','37','93']],
+        note:'Реклама и поиск новых подписчиков.'},
+      {name:'Подписчики',heads:['2010'],rows:[['На конец года, млн','50,6'],['Куплено купонов, млн','30,3']],
+        note:'Подписчики каждый день получают письма со скидками.'},
+      {name:'Новости',heads:['Сентябрь'],rows:[['Операционный директор','уходит']],
+        note:'Об этом сообщили вместе с новой версией отчёта.'}
+    ],
+    proof:[0,1],
+    causes:[
+      ['Из выручки убрали деньги партнёров'],
+      ['Люди вернули купоны на 400 млн $','Тогда просела бы и валовая прибыль. А она почти та же: 280 и 270 млн $.'],
+      ['Год закончился провалом продаж','Год один и тот же и давно закончился. Изменился не бизнес, а способ счёта.']
+    ],
+    truth:'Раньше записывали всю цену купона, потом только свою долю. Часть кафе и салонов вычли, и себестоимость упала с 433 до 43 млн $.',
+    steps:[
+      ['Пересчитать доли расходов заново'],
+      ['Взять в отчёт то число, что больше','В 713 млн $ были чужие деньги. С ними любой расход выглядит скромнее, чем есть.'],
+      ['Взять среднее из двух версий','Это не два замера, а два способа счёта. Среднее между ними ничего не значит.']
+    ],
+    reason:'В старой версии маркетинг занимал 37% выручки, в новой 93%. Почти всю свою долю Groupon тратил на рекламу.',
+    after:'В ноябре 2011 Groupon вышел на биржу уже с новым расчётом и собрал около 700 млн $.',
+    habit:'Спроси, чьи деньги записали в выручку',
+    source:{title:'Проспект Groupon, форма S-1/A',url:'https://sec.gov/Archives/edgar/data/1490281/000104746911008598/a2205238zs-1a.htm'}
+  },
+  {
+    title:'Лишний клик',place:'eBay, 2012',level:'Проверка опытом',
+    brief:'По обычному расчёту реклама в поиске окупалась у eBay в 40 раз. Её выключили в части США, а продажи почти не упали. Почему?',
+    folders:[
+      {name:'Расчёты',heads:['ROI, %'],rows:[['Обычный','4 173'],['С поправками','1 632'],['По опыту','-63']],
+        note:'Поправки учитывают место и день. Опыт сравнил районы.'},
+      {name:'Поиск по имени',heads:['Без рекламы'],rows:[['Всё равно пришли','99,5%']],
+        note:'Рекламу по слову «ebay» убрали, осталась обычная ссылка.'},
+      {name:'Кто покупает',heads:['Прирост'],rows:[['Новые и редкие','есть'],['Чаще 3 раз в год','почти 0']],
+        note:'Кому реклама добавила покупок.'},
+      {name:'План опыта',heads:['Число'],rows:[['Районы без рекламы','30%'],['Сколько дней','60']],
+        note:'В остальных районах всё шло как обычно.'},
+      {name:'Размах',heads:['США'],rows:[['Реклама за год, млн $','51'],['Слов в рекламе, млн','100+']],
+        note:'Так eBay покупал рекламу в поиске.'},
+      {name:'Продажи',heads:['Прирост'],rows:[['От рекламы','0,66%']],
+        note:'Так мало, что не отличить от случайности.'}
+    ],
+    proof:[1,2],
+    causes:[
+      ['Реклама ловила тех, кто и так шёл на eBay'],
+      ['Объявления были скучными, их не замечали','По ним нажимали и покупали, расчёт это видел. Вопрос, купили бы эти люди и без них.'],
+      ['Покупатели ушли к другим магазинам','Продажи почти не упали. Люди остались, просто пришли другой дорогой.']
+    ],
+    truth:'Рекламу по слову «ebay» выключили, и 99,5% кликов всё равно пришли по обычной ссылке. Отчёт приписывал рекламе чужую заслугу.',
+    steps:[
+      ['Проверить её на новых и редких гостях'],
+      ['Выключить всю рекламу раз и навсегда','Новых и редких покупателей она всё-таки приводила. Их стоит проверить отдельно.'],
+      ['Верить отчёту: там ведь точные цифры','Отчёт точно считает клики, но не знает, что было бы без них. Это покажет только опыт.']
+    ],
+    reason:'Прирост был только у тех, кто бывает на eBay редко. На них и ставят следующий опыт, снова с районами для сравнения.',
+    after:'После опыта eBay перестал покупать рекламу по запросам со своим именем.',
+    habit:'Отчёт видит клики, опыт видит пользу',
+    source:{title:'Исследование Блейка, Носко и Таделиса',url:'https://www.nber.org/papers/w20171.pdf'}
   }
-  const pending=d=>['film','study','quiz'].includes(d?.step);
-  const invited=d=>d?.step==='invited';
-  const earned=d=>invited(d)||d?.step==='done';
-  function ready(save,job){
-    return job.id==='ads'&&save.lessons.ads[0]&&['study','city','quiz'].includes(save.firstDay?.step);
-  }
-  function exercise(d,l){
-    return ['study','city'].includes(d?.step)&&l.job.id==='ads'&&l.number===0;
-  }
-  const followUp={
-    PPC:'Клик — это нажатие на объявление. Рекламу чайной увидели 1000 раз, нажали 30. При PPC платим за 30 кликов.',
-    CPC:'Как в вопросе босса. Потратили 900 рублей на 30 кликов. Один клик обошёлся в 30 рублей.',
-    CPM:'За 1000 показов рекламы чайной заплатили 900 рублей. CPM равен 900 рублям.',
-    CPL:'Из 30 кликов получили 6 заявок на дегустацию. 900 / 6 = 150 рублей за заявку.',
-    CPV:'Сняли ролик о чайнике. За 80 рублей получили 40 просмотров. По 2 рубля за просмотр.'
-  };
-  function exampleFor(d,l){
-    if((exercise(d,l)||earned(d))&&l.job.id==='ads'&&!l.number&&followUp[l.code])return followUp[l.code];
-    return l.term.example;
-  }
-  return {shots,acts,quiz,ready,restore,pending,invited,earned,exercise,exampleFor};
-})();
-if(typeof module!=='undefined')module.exports=DayStory;
+];
+if(typeof module!=='undefined')module.exports=Archive;
 
 </script>
-<script>
-'use strict';
-const Progress=(()=>{
-  const day=typeof module!=='undefined'?require('./first-day.js'):DayStory;
-  const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
-  const key='big-scary-boss-v2';
-  // Every completed lesson proves one of the three parts of a skill.
-  function skill(save,id){
-    const lessons=save.lessons[id];
-    return {level:lessons.filter(Boolean).length,required:lessons.length};
-  }
-  function status(save,id){
-    const n=ids.indexOf(id);
-    if(n<0)return 'locked';
-    if(save.interviews[id].passed)return 'passed';
-    // A migrated later pass also opens the skipped districts.
-    if(n&&!ids.slice(n-1).some(k=>save.interviews[k].passed))return 'locked';
-    if(id==='ads'&&day.invited(save.firstDay)&&save.lessons.ads[0])return 'interview';
-    const {level,required}=skill(save,id);
-    return level===required?'interview':'lessons';
-  }
-  function restore(data){
-    const save={lessons:{},interviews:{},current:ids[0]};
-    for(const id of ids){
-      const old=data?.interviews?.[id],passed=old?.passed===true;
-      const acc=old?.bestAccuracy;
-      save.interviews[id]={passed,bestAccuracy:passed&&Number.isFinite(acc)&&acc>=0&&acc<=100?acc:0};
-      // The story invitation allows an early interview, not free lesson credits.
-      const invited=id==='ads'&&day.invited(data?.firstDay)&&data?.lessons?.ads?.[0]===true;
-      save.lessons[id]=[0,1,2].map(i=>passed&&!invited||data?.lessons?.[id]?.[i]===true);
-    }
-    save.practice=Array.from({length:3},(_,i)=>{
-      const row=data?.practice?.[i];
-      const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
-      return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
-    });
-    // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
-    save.inquiry=Array.from({length:6},(_,i)=>[1,2].includes(data?.inquiry?.[i])?data.inquiry[i]:0);
-    const checkpoint=day.restore(data?.firstDay);
-    if(checkpoint){
-      // A corrupt checkpoint must not skip the first lesson.
-      save.firstDay=!save.lessons.ads[0]&&(day.invited(checkpoint)||checkpoint.step==='quiz')?
-        {step:'study'}:checkpoint;
-    }
-    save.current=ids.filter(id=>status(save,id)!=='locked').at(-1);
-    return save;
-  }
-  // Use the same lesson and rank rules as a completed campaign, without reading a real save.
-  function playtest(){
-    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
-    return {...restore({interviews}),playtest:true};
-  }
-  function migrate(v1){
-    const interviews={};
-    if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
-    return restore({interviews});
-  }
-  function write(save,storage){
-    if(save.playtest)return;
-    try{(storage??localStorage).setItem(key,JSON.stringify(save));}catch{}
-  }
-  function read(storage){
-    const get=k=>{try{return JSON.parse((storage??localStorage).getItem(k));}catch{return null;}};
-    const data=get(key);
-    if(data?.lessons&&data?.interviews)return restore(data);
-    const save=migrate(get('big-scary-boss-v1'));
-    write(save,storage);
-    return save;
-  }
-  function recordDay(save,checkpoint,storage){
-    const next=day.restore(checkpoint);
-    if(!next||day.earned(save.firstDay)&&!day.earned(next))return;
-    save.firstDay=next;write(save,storage);
-  }
-  function recordLesson(save,id,i,storage){
-    if(status(save,id)==='locked'||![0,1,2].includes(i))return;
-    save.lessons[id][i]=true;write(save,storage);
-  }
-  function recordWin(save,id,accuracy,storage){
-    if(!['interview','passed'].includes(status(save,id)))return;
-    const row=save.interviews[id];
-    row.passed=true;row.bestAccuracy=Math.max(row.bestAccuracy,accuracy);
-    save.current=restore(save).current;write(save,storage);
-  }
-  function recordPractice(save,id,count,score,storage){
-    if(!Number.isInteger(id)||!save.practice[id]||!Number.isInteger(count)||count<0||count>5||
-      !Number.isInteger(score)||score<0||score>500)return;
-    const row=save.practice[id];
-    row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
-    write(save,storage);
-  }
-  // Only the first attempt counts, because the answer is known after it.
-  function recordInquiry(save,k,solved,storage){
-    if(save.inquiry[k]!==0||k&&!save.inquiry[k-1])return false;
-    save.inquiry[k]=solved?2:1;write(save,storage);
-    return true;
-  }
-  return {recordInquiry,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
-})();
-if(typeof module!=='undefined')module.exports=Progress;
 
-</script>
-<script>
+  <script>
 'use strict';
 const interviews=typeof module!=='undefined'?require('./content.js').legacyInterviews:legacyInterviews;
 const streakStep=6;
@@ -1231,7 +2294,7 @@ const glyphs = {
   ' ':[0], '.':[0,0,0,0,0,0,4], ',':[0,0,0,0,0,4,4,8], '!':[4,4,4,4,4,0,4],
   '…':[0,0,0,0,0,0,21], '₽':[15,9,9,15,8,30,8],
   '?':[14,17,1,2,4,0,4], '/':[1,1,2,4,8,16,16], '-':[0,0,0,31,0,0,0],
-  '×':[0,17,10,4,10,17,0], '+':[0,4,4,31,4,4,0], '·':[0,0,0,4,0,0,0], '%':[24,25,2,4,8,19,3],
+  '×':[0,17,10,4,10,17,0], '÷':[0,4,0,31,0,4,0], '€':[7,8,30,8,30,8,7], '+':[0,4,4,31,4,4,0], '·':[0,0,0,4,0,0,0], '%':[24,25,2,4,8,19,3],
   '0':[14,17,17,17,17,17,14], '1':[4,12,4,4,4,4,14], '2':[14,17,1,2,4,8,31],
   '3':[31,2,4,2,1,17,14], '4':[2,6,10,18,31,2,2], '5':[31,16,16,30,1,17,14],
   '6':[6,8,16,30,17,17,14], '7':[31,1,2,4,8,8,8], '8':[14,17,17,14,17,17,14],
@@ -1360,8 +2423,9 @@ const markers={
   paper:{term:'#b02a37',number:'#1b5f96',stroke:'#ffd98c'},
   dark:{term:gold,number:'#91dffa'}
 };
-const markWord=/(?<![\w:])(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
-const markNumber=/(?<![\w:,])\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽])?(?![\w:])/g;
+// A quarter such as «Q2 22» is a date, so it takes the colour of numbers.
+const markWord=/(?<![\w:])(?!Q[1-4]\b)(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
+const markNumber=/(?<![\w:,])(?:Q[1-4](?: \d\d)?|\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽$€])?)(?![\w:])/g;
 function markText(msg){
   const list=[];
   for(const [kind,re] of [['term',markWord],['number',markNumber]])
@@ -7433,9 +8497,10 @@ function mapTargetVisible(b){
   return b.right-b.left>=14&&b.bottom-b.top>=14;
 }
 const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
+const ModeRules=typeof module!=='undefined'?require('./modes.js'):Modes;
 // The rooms where Li trains the player: three workshops and the bureau.
 const trainingRoom=n=>n>=8&&n<=10||n===12;
-function districtStatus(s,n){return n===12?'training':n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
+function districtStatus(s,n){return n===12?ModeRules.open(s,'inquiry')?'training':'locked':n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
   if(n===11)return {title:'Речной вокзал',description:'Выбери рекламу для парома',state:'ferry',action:'К заданию'};
   if(n===12)return Bureau.info();
@@ -7539,10 +8604,16 @@ function trainingCap(x,y,c){
     rect(-1,-3,3,1,paper);
   });
 }
-function drawPracticeBadge(b,badge,active,locked){
+// Something here is new: a small round tag that nods now and then.
+function newTag(x,y){
+  const b=y-(reduced.matches||clock%1900>260?0:2);
+  oval(x,b,6,6,ink);oval(x,b,5,5,'#e8614a');oval(x-1,b-1,3,3,'#ff8a68');
+  rect(x-1,b-4,2,5,paper);rect(x-1,b+2,2,2,paper);
+}
+function drawPracticeBadge(b,badge,active,locked,fresh){
   const {x,y,w,h,text}=badge;
-  const c=active?gold:locked?'#acb9da':'#68ffe2';
-  const fill=locked?'#303652':'#113847',center=Math.max(x+10,Math.min(x+w-10,b.x));
+  const c=active||fresh?gold:locked?'#acb9da':'#68ffe2';
+  const fill=locked?'#303652':fresh?'#4b3440':'#113847',center=Math.max(x+10,Math.min(x+w-10,b.x));
   box(x-1,y,w+2,h+2,4,ink);
   poly(ink,center-7,y+h-1,center+7,y+h-1,center,y+h+6);
   box(x,y,w,h,4,c);
@@ -7550,6 +8621,7 @@ function drawPracticeBadge(b,badge,active,locked){
   poly(c,center-4,y+h-1,center+4,y+h-1,center,y+h+3);
   trainingCap(x+13,y+9,c);
   label(text,x+48,y+6,active?gold:locked?'#d3d9ea':'#f3fff3',1,'center',.5);
+  if(fresh)newTag(x+w-3,y+2);
 }
 // Extend the same button to the label, without stealing clicks on adjacent lots.
 function bindPracticeBadge(button,b,badge){
@@ -7574,7 +8646,7 @@ function mapMarker(n,b,state,s,badge){
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
-  if(badge){drawPracticeBadge(b,badge,on,locked);return;}
+  if(badge){drawPracticeBadge(b,badge,on,locked,ModeRules.news(save,n));return;}
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
@@ -10388,8 +11460,35 @@ const Learn=(()=>{
     }else title(caption,x+w/2,cy,w-2,pressed?base:special?gold:paper,h>=29?2:1.5);
     target(id,caption==='Backspace'?'Стереть цифру':caption==='-'?'Сменить знак':caption,x,y,w,h);
   }
+  // A small table on paper: names on the left, figures in columns on the right.
+  // Columns share one width while it fits. Returns the bottom edge.
+  function sheet({heads,rows},left,right,top,dy){
+    const n=heads.length,names=Math.max(...rows.map(r=>measure(r[0],1,.25))),free=right-left+11-names;
+    const widths=size=>heads.map((h,i)=>Math.max(measure(h,1,.5),...rows.map(r=>measure(r[i+1],size,.5)))+11);
+    const size=dy>=17&&widths(1.5).reduce((a,b)=>a+b)<=free?1.5:1,own=widths(size);
+    const most=Math.max(...own),wide=n*most<=free?own.map(()=>most):own;
+    const column=i=>right-wide.slice(i+1).reduce((a,b)=>a+b,0),room=right-left-wide.reduce((a,b)=>a+b,0)+8;
+    heads.forEach((s,i)=>label(s,column(i),top,'#87606a',1,'right',.5));
+    rows.forEach((r,j)=>{
+      const v=top+10+j*dy,t=measure(r[0],size,.25)<=room?size:1;
+      if(j%2===0)box(left-5,v,right-left+10,dy-1,2,'#f3d9a866');
+      label(r[0],left,v+round((dy-7*t)/2),ink,t,'left',.25);
+      r.slice(1).forEach((s,i)=>label(s,column(i),v+round((dy-7*size)/2),'#2c5a9c',size,'right',.5));
+    });
+    return top+10+dy*rows.length;
+  }
+  // One of several answers: its number, the words and a tap area over the whole row.
+  function choice(id,index,words,x,y,w,h,c){
+    const on=hover===id,cy=y+round(h/2)-1,r=Math.min(9,Math.floor((h-5)/2)),slim=w<150,a=x+(slim?14:17);
+    row(id,x,y,w,h,c);
+    box(a-r,cy-r,2*r,2*r,3,on?gold:edge);
+    title(String(index+1),a,cy,15,on?base:c,1);
+    if(slim)centerText(words,x+26+(w-30)/2,y+1,w-31,h-4,on?gold:paper,1.5);
+    else centerText(words,x+31+(w-49)/2,y+1,w-55,h-4,on?gold:paper,1.5);
+    target(id,words,x,y,w,h);
+  }
   return {base,edge,plum,slate,text,jade,coral,sky,page,berry,frame,note,book,cup,star,tick,leaf,
-    button,arrow,bar,row,title,pill,hills,keyCap};
+    button,arrow,bar,row,title,pill,hills,keyCap,sheet,choice};
 })();
 
 if(typeof module!=='undefined')module.exports=Learn;
@@ -10568,7 +11667,7 @@ function bubbleFrame(x,y,w,h,down) {
 }
 // Thousands, dashes and one-letter words stay with their neighbours.
 function glue(text){
-  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽/=])/g,'\u00a0')
+  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽$€/=])/g,'\u00a0').replace(/(\d) (?=(?:млн|млрд|тыс)(?![а-я]))/g,'$1\u00a0')
     .replace(/(^|[ \u00a0])([а-яА-Я]) /g,'$1$2\u00a0');
 }
 function wrap(text,width,size,weight=.5){
@@ -13086,7 +14185,7 @@ function studyUI(){
     bar(a+91,foot+bh/2-2,w-228,Math.min(checkDuration,age),checkDuration);
   }else if(l.step==='done'){
     const passed=save.lessons[studyJob.id].filter(Boolean).length;
-    const next=l.opened?'Открыто · '+l.opened:passed===3?'Собеседование доступно':'Уроков по теме · '+passed+' / 3';
+    const next=passed===3?'Собеседование доступно':'Уроков по теме · '+passed+' / 3';
     const ht=large?78:58;
     note(a,y+8,inner,ht);
     Learn.star(a+21,y+25);Learn.star(a+inner-22,y+25);
@@ -13100,8 +14199,7 @@ function studyUI(){
       tick(u,cy+9);
     });
     const third=(inner-10)/3;
-    if(l.opened)button('locateLesson','На карте',a,foot,third,bh,false,'Показать на карте · '+l.opened);
-    else button('menu','Карта',a,foot,third,bh);
+    button('menu','Карта',a,foot,third,bh);
     button('catalogue','К урокам',a+5+third,foot,third,bh);
     if(DayStory.exercise(save.firstDay,l))button('day-exercise','Задача Ли',a+10+third*2,foot,third,bh,true);
     else button('teaCourse','Кейс',a+10+third*2,foot,third,bh,true,'Разобрать кейс по этому уроку');
@@ -13221,11 +14319,8 @@ function studyKey(key){
   if(result==='correct')audio.mentor(2,true);
   if(result==='hint'&&lesson.misses===2)audio.mentor(2);
   if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1){
-    const locks=Practice.rooms.map((_,i)=>Practice.status(save,i));
     lesson.newCredit=!save.lessons[studyJob.id][lesson.number];
     Progress.recordLesson(save,studyJob.id,lesson.number);
-    lesson.newRoom=Practice.rooms.findIndex((_,i)=>locks[i]==='locked'&&Practice.status(save,i)==='training');
-    lesson.opened=Practice.rooms[lesson.newRoom]?.title;
   }
   studyTime=clock;dirty=true;
   live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
@@ -13234,7 +14329,7 @@ function studyAnnouncement(){
   if(mode==='school'&&topicPicker)return 'Выбери тему. Стрелки или цифры от 1 до 7.';
   if(mode==='school')return 'Мастер Ли. Термины и курс. '+studyJob.company+'. '+(Progress.status(save,studyJob.id)==='locked'?'Доступен только просмотр.':'Выбери урок или термин.');
   if(lesson.step==='check')return 'Время проверки. Вспомни пять терминов. Время не ограничено.';
-  if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ')+(lesson.newCredit?'. Изучено терминов '+Career.knowledge(save).learned:'')+(lesson.opened?'. Открыто '+lesson.opened:'');
+  if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ')+(lesson.newCredit?'. Изучено терминов '+Career.knowledge(save).learned:'');
   const t=lesson.term;
   if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,DayStory.exampleFor(save.firstDay,lesson)][lesson.card];
   const q=lesson.question;
@@ -14153,24 +15248,31 @@ const WorkshopArt=(()=>{
 <script>
 'use strict';
 
+// Three practice buildings. Each is a ladder of three steps with five tasks on a step.
 const Workshop=(()=>{
-  let session,opened=false,hint=false,invalid=false,changed=0,unlocked=false;
-  const rooms=Practice.rooms;
-  const buttonKeys=['1','2','3','4','5','6','7','8','9','-', '0',',','Backspace'];
+  const {rooms,slot,stepOpen,reached,enough}=Practice;
+  const keypad=['1','2','3','4','5','6','7','8','9','-','0',',','Backspace'];
+  const pad=['1','2','3','÷','Backspace','4','5','6','×','C','7','8','9','-','%','0','000',',','+','='];
+  const strip=['1','2','3','4','5','6','7','8','9','0','000',',','%','÷','×','-','+','=','C','Backspace'];
+  const typed={'/':'÷',':':'÷','*':'×','.':',',Delete:'C'};
+  // The second series of a chart keeps off the verdict colours.
+  const lilac='#d9b3ff';
+  const drafts=[];
+  let room=0,session=null,opened=false,hint=false,invalid=false,changed=0,unlocked=false;
   function layout(){
     const side=W>=407;
-    const w=side?Math.min(405,round(W*.665)):W-14,h=side?Math.min(308,H-43):Math.min(357,Math.max(225,H-119));
+    const w=side?Math.min(405,round(W*.665)):W-14,h=side?Math.min(308,H-43):Math.min(404,Math.max(225,H-119));
     const x=W-w-7,y=side?round((H+29-h)/2):H-h-7;
     const cx=round(side?x/2:W/2);
     const scale=side?Math.min((x-5)/143,(H-38)/175):Math.min(1.83,(y-31)/129,W/163);
     const cy=side?round(H*.55):round(y-61*scale-2);
     return {x,y,w,h,cx,cy,scale};
   }
-  function backdrop(){WorkshopArt.backdrop(session.kind,layout());}
+  function backdrop(){WorkshopArt.backdrop(room,layout());}
   function art(t){
-    const age=reduced.matches?2400:clock-changed,s=session;
-    WorkshopArt.animate(s.kind,t,layout(),{
-      age,arrival:age,bright:s.checked&&s.good,success:s.checked&&s.good&&!reduced.matches?age:-1,
+    const age=reduced.matches?2400:clock-changed,good=!!session?.checked&&session.good;
+    WorkshopArt.animate(room,t,layout(),{
+      age,arrival:age,bright:good,success:good&&!reduced.matches?age:-1,
       talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking()
     });
   }
@@ -14180,8 +15282,18 @@ const Workshop=(()=>{
     cityPanel(x,y,w,25,c);
     trainingCap(x+14,y+12,c);
     label('Практика',x+round((w+21)/2),y+9,c,1,'center',.5);
-    target(id,'Практика с мастером Ли. Четыре здания',x,y,w,25);
+    const news=Object.keys(Modes.list).some(mode=>Modes.fresh(save,mode));
+    if(news)newTag(x+w-3,y+3);
+    target(id,'Практика с мастером Ли. Четыре здания'+(news?'. Есть новое':''),x,y,w,25);
   }
+  // Three ascending bars: the steps of a room the player can take.
+  function stairs(x,y,n,c){
+    for(let i=0;i<3;i++){
+      const h=4+4*i;
+      rect(x+i*7,y-h,6,h,ink);rect(x+i*7+1,y-h+1,4,h-2,i<n?c:'#5b5475');
+    }
+  }
+  const stepsOpen=k=>[0,1,2].filter(n=>stepOpen(save,k,n)).length;
   function card(info,l){
     const k=info.practice,w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
     const locked=info.state==='locked',c=locked?ice:rooms[k].color;
@@ -14190,58 +15302,61 @@ const Workshop=(()=>{
     box(x+7,y+7,45,45,4,ink);WorkshopArt.emblem(k,x+29,y+30);
     label(info.title,tx,y+8,c,1.5,'left',.5);
     const sub=info.grade+' · Мастер Ли';
-    label(measure(sub,1,.5)<end-tx?sub:info.grade,tx,y+24,paper,1,'left',.5);
+    label(measure(sub,1,.5)<Math.min(end,x+w-77)-tx?sub:info.grade,tx,y+24,paper,1,'left',.5);
     if(l.tall||w>=406){
       trainingCap(x+w-49,y+10,locked?ice:'#68ffe2');
       label('Тренажёр',x+w-49,y+18,locked?ice:'#68ffe2',1,'center',.5);
     }
-    const help=locked?info.description:save.practice[k].runs?'Рекорд '+save.practice[k].best+'/5 · '+save.practice[k].score+' очков':info.description;
-    const lines=wrap(help,end-tx,1);
-    lines.forEach((s,i)=>label(s,tx,y+36+i*11,locked?'#ffb79e':ice,1,'left',.5));
+    const shift=locked?0:27;
+    if(!locked)stairs(tx,y+47,stepsOpen(k),c);
+    wrap(info.description,end-tx-shift,1).forEach((s,i)=>label(s,tx+shift,y+(locked?36:37)+i*11,locked?'#ffb79e':ice,1,'left',.5));
     action(locked?'lab-list':'lab-go-'+k,locked?'Условия':'Начать',
       l.tall?x+9:x+w-83,l.tall?y+h-33:y+(w>=406?30:18),l.tall?w-18:75,!locked);
   }
   function list(){
     const w=Math.min(380,W-14),h=Math.min(320,H-12),x=round((W-w)/2),y=round((H-h)/2);
-    const {frame,note,title,button,bar}=Learn;
+    const {frame,note,title,button}=Learn;
     rect(0,0,W,H,'#0b0f29bd');frame(x,y,w,h,Learn.jade);
     note(x+10,y+9,w-20,45);
     Learn.hills(x+w-118,y+10,104,40,reduced.matches?0:clock);
     title('Практика',x+21,y+23,w-130,ink,2,'left');
     title('Без таймера',x+21,y+40,w-126,Learn.berry,1,'left');
     const bh=h>=300?34:26,step=(h-72-bh)/4,roomy=step>=48;
-    rooms.forEach((room,k)=>{
-      const info=Practice.info(save,k),lock=info.state==='locked',c=lock?Learn.text:room.color;
-      const id='lab-go-'+k,v=y+59+step*k,a=x+58,hot=id===hover;
-      Learn.row(id,x+10,v,w-20,step-4,c);
-      at(x+34,v+step/2-3,()=>{if(lock)ctx.globalAlpha=.55;WorkshopArt.emblem(k,0,0);});
-      title(room.title,a,v+(roomy?11:10),w-97,c,1.5,'left');
-      if(roomy)title(room.task,a,v+24,w-92,paper,1,'left');
-      const r=save.practice[k];
-      const text=lock?info.description:r.runs?'Рекорд '+r.best+'/5 · '+r.score+' очков':'Начать тренировку';
-      if(!lock&&r.runs){
-        bar(a,v+step-(roomy?14:17),48,r.best,5,c);
-        title(text,a+56,v+step-(roomy?12:15),w-137,c,1,'left');
-      }else title(text,a,v+step-(roomy?12:15),w-77,lock?Learn.coral:c,1,'left');
-      if(!lock)Learn.arrow(x+w-26,v+17,hot?gold:c);
+    // One line per building, a closed one says which company opens it.
+    function line(i,id,{state,title:name,description:about},task,c,emblem){
+      const lock=state==='locked',fresh=Modes.news(save,i<3?i+8:12),v=y+59+step*i,a=x+58,tone=lock?Learn.text:c;
+      Learn.row(id,x+10,v,w-20,step-4,tone,fresh);
+      at(x+34,v+step/2-3,()=>{if(lock)ctx.globalAlpha=.55;emblem();});
+      title(name,a,v+(roomy?11:10),w-97,tone,1.5,'left');
+      if(roomy)title(task,a,v+24,w-92,paper,1,'left');
+      const low=v+step-(roomy?12:15);
+      if(i<3&&!lock)stairs(a,low+4,stepsOpen(i),c);
+      title(about,i<3&&!lock?a+27:a,low,w-(i<3&&!lock?104:77),lock?Learn.coral:c,1,'left');
+      if(fresh)Learn.pill('Новое',x+w-61,v+5,gold);
+      else if(!lock)Learn.arrow(x+w-26,v+17,hover===id?gold:c);
       else at(x+w-28,v+15,()=>{ctx.scale(.5,.5);Landmarks.lock();});
-      target(id,[room.title,room.task,info.status,text,lock?'Показать на карте':'Начать'].join('. '),x+10,v,w-20,step-4);
-    });
-    const {title:name,description:about}=Bureau.info(),v=y+59+step*3,a=x+58,hot=hover==='inq-enter',c='#ffbe65';
-    Learn.row('inq-enter',x+10,v,w-20,step-4,c);
-    at(x+34,v+step/2-3,()=>BureauArt.emblem(0,0));
-    title(name,a,v+(roomy?11:10),w-97,c,1.5,'left');
-    if(roomy)title('Шесть дел: улики, причина, шаг',a,v+24,w-92,paper,1,'left');
-    title(about,a,v+step-(roomy?12:15),w-77,c,1,'left');
-    Learn.arrow(x+w-26,v+17,hot?gold:c);
-    target('inq-enter',[name,about,'Начать'].join('. '),x+10,v,w-20,step-4);
+      target(id,[name,task,about,lock?'Показать на карте':'Начать'].join('. '),x+10,v,w-20,step-4);
+    }
+    rooms.forEach((r,k)=>line(k,'lab-go-'+k,Practice.info(save,k),r.task,r.color,()=>WorkshopArt.emblem(k,0,0)));
+    line(3,'inq-enter',Bureau.info(),'Улики, причина и следующий шаг','#ffbe65',()=>BureauArt.emblem(0,0));
     button('lab-map','Карта',x+11,y+h-bh-8,w-22,bh);
   }
   function enter(k){
-    session=new Practice.Session(k,save.practice[k].runs);
+    room=k;session=null;
     hint=opened=invalid=unlocked=false;changed=clock;
     changeMode('practice');audio.mentor(4);
   }
+  function startStep(n){
+    if(!stepOpen(save,room,n)){
+      audio.tone(290,220,.16,.08);
+      live.textContent='Ступень закрыта. '+condition(n);return;
+    }
+    // An unfinished row of tasks waits for the player on its step.
+    const k=slot(room,n);
+    session=drafts[k]||=new Practice.Session(room,save.practice[k].runs,Math.random,n);
+    hint=invalid=unlocked=false;changed=clock;audio.mentor(4);
+  }
+  const condition=n=>enough+' из 5 на ступени '+n+' откроют эту';
   function showMap(list){
     opened=list;audio.stopVoice();
     if(mode!=='lobby'){changeMode('lobby');CityCamera.reveal(selection);}
@@ -14250,13 +15365,14 @@ const Workshop=(()=>{
   }
   function mark(answer){
     const s=session;
-    if(s.checked||s.finished)return;
+    if(!s.waiting)return;
     if(s.submit(answer)===undefined){invalid=true;audio.tone(200,150,.12,.07);return;}
     changed=clock;
     if(s.index===4){
-      const locked=s.kind<2&&Practice.status(save,s.kind+1)==='locked';
-      Progress.recordPractice(save,s.kind,s.right,s.score);
-      unlocked=locked&&Practice.status(save,s.kind+1)!=='locked';
+      const next=s.step+1,shut=next<3&&!stepOpen(save,room,next);
+      Progress.recordPractice(save,slot(room,s.step),s.right,s.score);
+      delete drafts[slot(room,s.step)];
+      unlocked=shut&&stepOpen(save,room,next);
     }
     audio.mentor(s.good?3:2,s.good);
     if(s.good){
@@ -14276,63 +15392,93 @@ const Workshop=(()=>{
     }
     if(mode!=='practice')return;
     const s=session;
-    if(id==='lab-close'){hint=false;changed=clock;}
+    if(id==='lab-steps'||id==='lab-menu'){session=null;hint=false;changed=clock;audio.stopVoice();}
+    else if(id.startsWith('lab-step-'))startStep(Number(id.slice(9)));
+    else if(!s)return;
+    else if(id==='lab-close'){hint=false;changed=clock;}
     else if(hint)return;
     else if(id==='lab-help'&&!s.checked){
       hint=s.help=true;changed=clock;audio.mentor(4);
     }else if(id.startsWith('lab-key-')){
       const key=id.slice(8);
-      s.digit(key);invalid=false;audio.key();
+      if(s.way==='formula')s.press(key);else s.digit(key);
+      invalid=false;audio.key();
       pressedKey=key==='.'?',':key;keyUntil=clock+125;
+    }else if(id.startsWith('lab-card-')){
+      if(s.insert(Number(id.slice(9)))){invalid=false;audio.tone(900,1500,.07,.09,0,'noise');audio.key();}
     }else if(id==='lab-check')mark();
-    else if(id.startsWith('lab-pick-'))mark((s.task.items||Practice.days)[Number(id.slice(9))]);
+    else if(id.startsWith('lab-pick-'))mark((s.task.items||s.task.labels)[Number(id.slice(9))]);
     else if(id==='lab-next'&&s.checked&&!s.finished){
       s.advance();changed=clock;invalid=false;
       if(s.finished&&s.right>=3)StudyFX.earn(true);else audio.mentor(3);
     }
-    announce();
+    hover='';announce();
   }
   function keypress(key){
-    const s=session;
+    const s=session,n=/^[1-5]$/.test(key)?Number(key)-1:-1,go=['Enter',' ','ArrowRight'].includes(key);
     let id;
-    if(key==='Escape')id=hint?'lab-close':'lab-map';
+    if(key==='Escape')id=hint?'lab-close':s?'lab-steps':'lab-map';
     else if(opened){
-      if(/^[1-3]$/.test(key))id='lab-go-'+(Number(key)-1);
-      if(key==='4')id='inq-enter';
+      if(n>=0&&n<3)id='lab-go-'+n;
+      if(n===3)id='inq-enter';
+    }else if(!s){
+      if(n>=0&&n<3)id='lab-step-'+n;
+      else if(go)id='lab-step-'+reached(save,room);
     }else if(hint||s.checked){
-      if(['Enter',' ','ArrowRight'].includes(key))id=hint?'lab-close':s.finished?'lab-list':'lab-next';
+      if(go)id=hint?'lab-close':s.finished?forward()[0]:'lab-next';
     }else if(['?','h','р'].includes(key.toLowerCase()))id='lab-help';
-    else if(s.kind===1){
-      if(buttonKeys.includes(key)||key==='.')id='lab-key-'+key;
+    else if(s.way==='number'){
+      if(keypad.includes(key)||key==='.')id='lab-key-'+key;
       if(key==='Enter')id='lab-check';
-    }else if(/^[1-5]$/.test(key)&&Number(key)<=(s.task.items||Practice.days).length)id='lab-pick-'+(Number(key)-1);
+    }else if(s.way==='formula'){
+      const k=typed[key]||key;
+      if(pad.includes(k))id='lab-key-'+k;
+      if(key==='Enter')id='lab-check';
+    }else if(n>=0&&n<(s.task.items||s.task.labels).length)id='lab-pick-'+n;
     if(!id)return false;
     choose(id);return true;
   }
+  const figure=(v,series)=>v.toFixed(series.values.every(Number.isInteger)?0:series.digits).replace('.',',').replace(/\B(?=(\d{3})+(,|$))/g,'\u00a0');
+  function facts(q){
+    if(q.series)return q.series.map(s=>s.name+': '+s.values.map((v,i)=>q.labels[i]+' '+figure(v,s)).join(', ')).join('. ');
+    if(q.table)return q.table.rows.map(([name,...v])=>name+': '+v.map((n,i)=>q.table.heads[i]+' '+n).join(', ')).join('. ');
+    return q.cards?q.cards.map(c=>c.name+' '+Formula.format(c.value)+' '+c.unit).join(', '):'';
+  }
   function description(){
-    const s=session,q=s.task;
+    const s=session;
+    if(!s)return rooms[room].title+'. Выбери ступень. '+rooms[room].steps.map(([name,about],n)=>(n+1)+'. '+name+'. '+(stepOpen(save,room,n)?about:condition(n))).join('. ');
+    const q=s.task;
     if(s.finished)return 'Верно '+s.right+' из 5. Очков '+s.score+'. '+resultText();
     if(hint)return 'Подсказка. '+q.hint;
-    if(s.checked)return verdict()+'. '+q.why;
-    const data=q.values?q.unit+' '+q.values.map((n,i)=>Practice.days[i]+' '+n).join(', '):'';
-    return [rooms[s.kind].title,'Задача '+(s.index+1)+' из 5',q.text,data,s.kind===1?(invalid?'Введите число':s.input+' '+q.unit):''].join('. ');
+    if(s.checked)return [verdict(),wordy(q)&&!s.good?q.answer:'',q.why].filter(Boolean).join('. ');
+    const entry=s.way==='number'?s.input+' '+q.unit:s.way==='formula'?s.formula.text+' '+q.unit:q.items?q.items.join('. '):'';
+    return [rooms[room].title,'Задача '+(s.index+1)+' из 5',q.text,facts(q),invalid?'Введите число':entry].filter(Boolean).join('. ');
   }
+  // A sentence is too long for the verdict line and gets a line of its own.
+  const wordy=q=>!!q.items&&measure(q.answer,1.5,.5)>104;
   function verdict(){
-    const s=session,q=s.task;
-    const answer=q.answer+(s.kind===1?' '+q.unit:s.kind===2&&s.index===3?' п. п.':'');
-    return s.good?answer+' · Верно! +'+(s.help?60:100):'Ответ Ли · '+answer;
+    const s=session,plus='Верно! +'+(s.help?60:100);
+    if(wordy(s.task))return s.good?plus:'Есть ответ точнее';
+    return s.good?s.say()+' · '+plus:'Ответ Ли · '+s.say();
   }
+  const names=()=>rooms[room].steps.map(([name])=>name);
   function resultText(){
-    const s=session;
-    if(unlocked)return 'Открыто новое здание — '+rooms[s.kind+1].title+'!';
-    if(s.kind<2&&Practice.status(save,s.kind+1)==='locked')return 'Реши 3 задачи из 5, чтобы открыть следующее здание.';
-    return s.right===5?'Отличная работа! Все пять ответов верны.':s.right>=3?'Хорошая работа! Попробуй другую тренировку.':'Ещё один подход? Теперь ты знаешь, на что смотреть.';
+    const s=session,next=names()[s.step+1];
+    if(unlocked)return 'Открыта ступень '+(s.step+2)+' · '+next+'. Задачи там сложнее.';
+    if(next&&!stepOpen(save,room,s.step+1))return 'Реши '+enough+' задачи из 5, чтобы открыть ступень «'+next+'».';
+    return s.right===5?'Все пять ответов верны. При повторе задачи будут другими.':s.right>=3?'При повторе задачи будут другими.':'Ещё один подход? Теперь ты знаешь, на что смотреть.';
+  }
+  // What the gold button of the results leads to.
+  function forward(){
+    const s=session,next=s.step+1;
+    if(next<3&&stepOpen(save,room,next))return ['lab-step-'+next,'Дальше · '+names()[next]];
+    return s.right>=enough?['lab-list','Все тренировки']:['lab-step-'+s.step,'Ещё раз'];
   }
   function results(x,y,w,h){
     const s=session,c=x+w/2,pass=s.right>=3,large=h>286,bh=large?34:26;
     const bottom=y+h-10-bh,next=bottom-bh-5;
     const {title,button,note,jade}=Learn;
-    const heading=unlocked?'Новое здание!':s.right===5?'Без ошибок!':pass?'Отличная работа!':'Итоги тренировки';
+    const heading=unlocked?'Новая ступень!':s.right===5?'Без ошибок!':s.right===4?'Отличная работа!':pass?'Хорошая работа!':'Итоги тренировки';
     const pageH=round((next-y)*.55);
     note(x+10,y+10,w-20,pageH,pass?jade:gold);
     title(heading,c,y+26,w-64,ink,2);
@@ -14345,14 +15491,41 @@ const Workshop=(()=>{
     coin(c-41,y+pageH+23);
     title(s.score+' очков',c+8,y+pageH+23,150,gold);
     centerText(resultText(),c,y+pageH+33,w-29,next-y-pageH-35,paper);
-    const more=s.kind<2&&Practice.status(save,s.kind+1)!=='locked';
-    button(more?'lab-go-'+(s.kind+1):'lab-list',more?'Дальше · '+rooms[s.kind+1].title:'Все тренировки',x+10,next,w-20,bh,true,undefined,1);
-    const half=round((w-26)/2);
-    button('lab-go-'+s.kind,'Ещё раз',x+10,bottom,half,bh);
-    button(more?'lab-list':'lab-exit',more?'Практика':'Карта',x+16+half,bottom,half,bh);
+    const [id,caption]=forward(),half=round((w-26)/2),again=id==='lab-step-'+s.step;
+    button(id,caption,x+10,next,w-20,bh,true,undefined,1);
+    button(again?'lab-menu':'lab-step-'+s.step,again?'Ступени':'Ещё раз',x+10,bottom,half,bh);
+    button(again?'lab-exit':'lab-menu',again?'Карта':'Ступени',x+16+half,bottom,half,bh);
   }
-  function header(x,y,w,k){
-    const s=session,c=rooms[k].color;
+  // The ladder of a room: what each step teaches, the best result or the way to open it.
+  function menu(x,y,w,h){
+    const {steps,color,task}=rooms[room],{title,row,text}=Learn,now=reached(save,room);
+    title('Выбери ступень',x+12,y+18,w*.55,paper,1.5,'left');
+    title(task,x+w-12,y+18,w*.42,text,1,'right');
+    const dy=(h-44)/3,u=w-22;
+    steps.forEach(([name,about],n)=>{
+      const open=stepOpen(save,room,n),k=slot(room,n),{runs,best,score}=save.practice[k],kept=drafts[k];
+      const id='lab-step-'+n,a=x+11,b=round(y+34+n*dy),v=Math.floor(dy-5),big=v>=74,tone=open?color:text;
+      row(id,a,b,u,v,tone,open&&n===now&&!runs);
+      const left=a+45,mid=b+round(v/2)-1,wide=u-(v>=52?62:58);
+      box(a+8,mid-14,29,28,4,Learn.edge);
+      if(open)title(String(n+1),a+23,mid,20,hover===id?gold:color,2);
+      else at(a+23,mid,()=>{ctx.scale(.72,.72);Landmarks.lock();});
+      const top=mid-(big?26:19);
+      title(name,left,top+3,wide,hover===id?gold:open?paper:'#a7a1c0',big?2:1.5,'left');
+      title(about,left,top+(big?23:17),wide,open?text:'#918bab',big?1.25:1,'left');
+      const low=top+(big?42:32);
+      if(!open)title(condition(n),left,low,wide,Learn.coral,1,'left');
+      else if(kept)title('Продолжить · задача '+(kept.index+1)+' из 5',left,low,wide,gold,1,'left');
+      else if(runs){
+        for(let i=0;i<5;i++)box(left+i*9,low-4,7,7,1,i<best?Learn.jade:'#554c71');
+        title('Лучший результат '+best+' из 5'+(u>300?' · '+score+' очков':''),left+51,low,wide-51,Learn.jade,1,'left');
+      }else title('Пять задач без таймера',left,low,wide,color,1,'left');
+      if(open)Learn.arrow(a+u-12,mid,hover===id?gold:color);
+      target(id,['Ступень '+(n+1),name,about,!open?condition(n):runs?'Лучший результат '+best+' из 5':'Начать'].join('. '),a,b,u,v);
+    });
+  }
+  function header(x,y,w){
+    const s=session,c=rooms[room].color;
     label((s.index+1)+' / 5',x+11,y+15,paper,1,'left',.5);
     for(let i=0;i<5;i++){
       const a=x+53+i*12;
@@ -14382,7 +15555,7 @@ const Workshop=(()=>{
     Learn.title(value,x+w/2,cy,w-(w>=143?60:8),on?gold:paper,max);
     target(id,value,x,y,w,h);
   }
-  function pad(x,y,w,h){
+  function numberPad(x,y,w,h){
     const s=session,q=s.task;
     const field=w-110,bh=h>=152?34:27;
     box(x,y,field,bh-1,4,invalid?Learn.coral:'#708080');
@@ -14393,132 +15566,272 @@ const Workshop=(()=>{
     Learn.title(q.unit,x+field-9,y+bh/2-1,43,gold,1.5,'right');
     Learn.button('lab-check','Проверить',x+field+6,y,104,bh,true);
     const dy=(h-bh-5)/4;
-    buttonKeys.forEach((key,i)=>{
+    keypad.forEach((key,i)=>{
       const row=Math.min(3,Math.floor(i/3)),step=(w+4)/(i<9?3:4);
       const a=x+round((i<9?i%3:i-9)*step),v=y+bh+5+round(row*dy);
       Learn.keyCap('lab-key-'+key,key,a,v,Math.floor(step)-4,Math.floor(dy)-2,
         clock<keyUntil&&pressedKey===key,false,key==='Backspace'||key==='-'||key===',');
     });
   }
+  // The end of a long formula stays in view.
+  function fit(text,width,size){
+    if(measure(text,size,.5)<=width)return text;
+    let k=1;
+    while(k<text.length&&measure('…'+text.slice(k),size,.5)>width)k++;
+    return '…'+text.slice(k);
+  }
+  function screen(x,y,w,h){
+    const s=session,{formula:f}=s,{unit}=s.task,two=h>=34,value=f.value;
+    box(x,y,w,h-1,4,invalid?Learn.coral:'#708080');box(x+1,y+1,w-2,h-3,3,'#172737');
+    let total=value===undefined?'':'= '+Formula.format(value)+(unit==='%'?'':' '+unit);
+    if(measure(total,1,.5)>w-18)total='= очень много';
+    const size=measure(f.text,1.5,.5)<=w-(two?18:30+measure(total,1.5,.5))?1.5:1,line=y+(two?round(h*.3):round(h/2)-1);
+    const space=w-18-(two||!total?0:measure(total,1.25,.5)+9);
+    const say=invalid?'Закончи формулу':f.empty?'Собери формулу':fit(f.text,space,size);
+    Learn.title(say,x+9,line,space,invalid?Learn.coral:f.empty?Learn.text:Learn.jade,f.empty||invalid?1.5:size,'left');
+    const caption='Ответ · '+unit,room=w-26-measure(caption,1,.5),alone=measure(total,1,.5)>room;
+    if(two&&!alone)Learn.title(caption,x+9,y+round(h*.71),64,Learn.text,1,'left');
+    if(total&&!(invalid&&!two))Learn.title(total,x+w-9,two?y+round(h*.69):line,two?alone?w-18:room:w-60,gold,two?1.5:1.25,'right');
+  }
+  // A data card is a slip of paper, an empty draft is only its outline.
+  function slip(place,x,y,w,h){
+    const s=session,{cards}=s.task,card=cards[place],draft=card?undefined:s.drafts[place-cards.length],id='lab-card-'+place;
+    if(!card&&draft===undefined){
+      for(let a=x+2;a<x+w-3;a+=6){rect(a,y,3,1,'#6d6288');rect(a,y+h-2,3,1,'#6d6288');}
+      for(let b=y+2;b<y+h-4;b+=6){rect(x,b,1,3,'#6d6288');rect(x+w-1,b,1,3,'#6d6288');}
+      Learn.title('Черновик',x+w/2,y+round(h/2)-1,w-8,'#a79fc2',1);
+      return;
+    }
+    const lift=hover===id?1:0,face=card?Learn.page:'#dcf3df',value=Formula.format(card?card.value:draft)+(card?.unit?(card.unit==='%'?'':' ')+card.unit:'');
+    box(x,y+2,w,h-2,3,Learn.edge);box(x,y-lift,w,h-2,3,lift?gold:card?'#de996a':'#7fb894');box(x+1,y+1-lift,w-2,h-5,2,face);
+    rect(x+1,y+3-lift,2,h-9,card?rooms[room].color:Learn.jade);
+    const name=card?card.name:'Черновик',narrow=measure(name,1,.25)+measure(value,1,.5)>w-15;
+    if(h>=24||h>=21&&narrow){
+      const low=h<24;
+      label(name,x+w/2,y+(low?2:4)-lift,'#87606a',1,'center',measure(name,1,.25)<=w-8?.25:0);
+      Learn.title(value,x+w/2,y+round(h/2)+4-lift,w-10,'#1b5f96',low?1:1.5);
+    }else{
+      // The colour already tells a draft from the data, so its name gives way first.
+      const cy=y+round(h/2)-5-lift,brief=!card&&narrow;
+      if(!brief)label(name,x+6,cy,'#87606a',1,'left',.25);
+      label(value,brief?x+w/2:x+w-5,cy,'#1b5f96',1,brief?'center':'right',.5);
+    }
+    target(id,name+' · '+value,x,y,w,h);
+  }
+  function deck(x,y,w,h,wide){
+    const n=session.task.cards.length;
+    // Rows of slips: the data first, the two drafts last.
+    const rows=wide?[...Array.from({length:n},(_,i)=>[i]),[n,n+1]]:n===1?[[0,1,2]]:n===2?[[0,1],[2,3]]:n===3?[[0,1,2],[3,4]]:[[0,1,2],[3,4,5]];
+    const dy=wide?h/5:Math.min(h/rows.length,34),top=y+h-dy*rows.length;
+    rows.forEach((row,j)=>{
+      const dx=(w+4)/row.length;
+      row.forEach((place,i)=>slip(place,x+round(i*dx),round(top+j*dy),Math.floor(dx)-4,Math.floor(dy)-3));
+    });
+    return top;
+  }
+  function keyRows(keys,columns,x,y,w,h){
+    const dx=(w+3)/columns,dy=(h+2)/(keys.length/columns);
+    keys.forEach((key,i)=>Learn.keyCap('lab-key-'+key,key,x+round(i%columns*dx),y+round(Math.floor(i/columns)*dy),
+      Math.floor(dx)-3,Math.floor(dy)-2,clock<keyUntil&&pressedKey===key,false,!/^\d+$/.test(key)));
+  }
+  // The question, the data and a calculator. A low wide panel puts them side by side,
+  // the smallest one has its keys in two long rows.
+  function formulaPad(x,y,w,h,ask){
+    const check=(a,b,u,v)=>Learn.button('lab-check','Проверить',a,b,u,v,true);
+    if(h<235&&w>=280){
+      const right=Math.min(180,round(w*.45)),left=w-right-7,deckH=round(h*.52),a=x+left+7,kh=h-34-32;
+      ask(x,y,left,deck(x,y+h-deckH,left,deckH,true)-y-4);
+      screen(a,y,right,34);keyRows(pad,5,a,y+38,right,kh-2);check(a,y+h-28,right,28);
+      return;
+    }
+    const low=h<235,side=h<285,kh=low?55:Math.min(144,round(h*.41)),bar=side?30:36,foot=side?0:35;
+    let v=y+h-foot-kh;
+    keyRows(low?strip:pad,low?10:5,x,v,w,kh);
+    if(!side)check(x,y+h-31,w,31);
+    v-=bar+2;screen(x,v,side?w-101:w,bar);
+    if(side)check(x+w-96,v,96,bar-1);
+    const deckH=Math.min(66,Math.max(50,round(h*.2)));
+    ask(x,y,w,deck(x,v-deckH-1,w,deckH,false)-y-4);
+  }
   function plot(x,y,w,h,answering){
-    const s=session,q=s.task,step=w/5,bottom=y+h-18,high=Math.max(...q.values);
-    const rise=Math.max(13,h-(h>112?56:52));
+    const s=session,q=s.task,{labels,series,from=0,same}=q,pair=series.length>1,n=labels.length;
+    const gutter=from?24:0,step=(w-gutter)/n,centre=i=>x+gutter+step*(i+.5);
+    const fits=q.source&&measure(q.source,1,.5)<=w-12,origin=fits?q.source:'Отчёт '+q.company;
+    const credit=q.source&&h>=(pair?112:100)?11:0,bottom=y+h-18-(pair?22:0)-credit;
+    const scale='Шкала с '+from,wide=measure(series.map(a=>a.name).join(''),1,.5)+(from?measure(scale,1,.5)-22:0)>w-52;
+    const head=(pair||from)&&wide?29:18;
+    const big=h>112,rise=Math.max(13,bottom-y-head-(pair?6:big?21:16));
+    // Two series squeezed flat say less than their figures, which stay under the axis.
+    const flat=pair&&rise<20;
+    const top=a=>Math.max(...(same?series:[a]).flatMap(b=>b.values)),height=(v,a)=>round(rise*(v-from)/(top(a)-from));
     box(x,y,w,h,5,'#141830');
-    Learn.title(q.unit,x+9,y+10,w-16,Learn.text,1,'left');
-    for(let j=0;j<4;j++){
+    let from0=x+9;
+    series.forEach((a,i)=>{
+      const c=i?lilac:Learn.sky,row=i&&head>18?11:0,at=i&&head===18?from0:x+9;
+      if(pair){if(a.line){rect(at,y+9+row,10,2,c);rect(at+3,y+7+row,5,5,c);}else rect(at+2,y+6+row,7,8,c);}
+      Learn.title(a.name,at+(pair?15:0),y+10+row,w-(from?92:16),pair?c:Learn.text,1,'left');
+      from0=at+15+measure(a.name,1,.5)+11;
+    });
+    if(from){
+      label(String(from),x+21,bottom-7,Learn.text,1,'right',.5);
+      label(String(Math.ceil(top(series[0]))),x+21,bottom-rise-1,Learn.text,1,'right',.5);
+      Learn.title(scale,head>18?x+9:x+w-9,y+(head>18?21:10),74,gold,1,head>18?'left':'right');
+    }
+    if(!flat)for(let j=0;j<4;j++){
       const v=bottom-rise*j/3;
-      if(!j)rect(x+7,v,w-14,1,'#766484');
-      else for(let a=x+8;a<x+w-8;a+=6)rect(a,v,3,1,'#373350');
+      if(!j)rect(x+gutter+(gutter?2:7),v,w-gutter-(gutter?9:14),1,'#766484');
+      else for(let a=x+gutter+8;a<x+w-8;a+=6)rect(a,v,3,1,'#373350');
     }
-    const points=q.values.map((value,i)=>{
-      const day=Practice.days[i],a=x+step*(i+.5),b=bottom-round(rise*value/high);
-      const id='lab-pick-'+i,on=answering&&hover===id;
-      const picked=s.checked&&q.point&&day===q.answer;
-      const color=picked?Learn.jade:s.checked&&q.point&&day===s.picked?Learn.coral:on?gold:Learn.sky;
-      if(on||picked)box(a-step*.5+4,y+15,step-8,h-17,3,color+'20');
-      if(answering)target(id,day+' · '+value,x+step*i,y+9,step,h-9);
-      return {value,a,b,day,color,on,picked};
+    const spots=labels.map((name,i)=>{
+      const id='lab-pick-'+i,on=answering&&hover===id,right=s.checked&&q.point&&name===q.answer,wrong=s.checked&&q.point&&!right&&name===s.picked;
+      const mark=right?Learn.jade:wrong?Learn.coral:on?gold:'';
+      if(on||right)box(centre(i)-step/2+3,y+head-2,step-6,bottom-y-head+(pair?38:17),3,mark+'20');
+      if(answering)target(id,name+' · '+series.map(a=>figure(a.values[i],a)).join(' · '),x+gutter+step*i,y+9,step,h-9-credit);
+      return {name,mark,right,on};
     });
-    if(!q.bars)points.slice(1).forEach(({a,b,color},i)=>{
-      const prev=points[i];
-      line(prev.a,prev.b,a,b,color,2);
-    });
-    for(const {value,a,b,day,color,on,picked} of points){
-      if(q.bars){
-        const r=round(step*.25);
-        box(a-r,b,2*r,bottom-b,2,color);
-        if(bottom-b>4){
-          rect(a-r+2,b+3,r*2-4,bottom-b-3,'#19154b44');
-          rect(a+r-4,b+2,3,bottom-b-2,'#19154b44');rect(a-r+3,b,2*r-6,1,paper);
+    for(const [k,a] of series.entries()){
+      const c=k?lilac:Learn.sky,at=a.values.map((v,i)=>bottom-height(v,a));
+      if(a.line&&!flat)at.slice(1).forEach((b,i)=>line(centre(i),at[i],centre(i+1),b,c,2));
+      at.forEach((b,i)=>{
+        if(flat)return;
+        const {mark}=spots[i],tone=mark||c,m=round(centre(i));
+        if(a.line){
+          oval(m,b,5,5,'#141830');oval(m,b,4,4,k?c:tone);rect(m-1,b-1,3,3,paper);
+          return;
         }
-      }else{
-        oval(a,b,5,5,'#141830');oval(a,b,4,4,color);rect(a-1,b-1,3,3,paper);
-      }
-      const big=h>112,top=b-(q.bars?9:12)-(big?3:0);
-      box(a-12,top-(big?7:5),25,big?15:11,2,'#141830');
-      Learn.title(String(value),a,top,23,on||picked?color:paper,big?1.5:1);
-      if(answering||picked){
-        box(a-15,bottom+3,31,13,3,on||picked?color:Learn.slate);
-      }
-      Learn.title(day,a,bottom+9,26,on||picked?ink:color,1);
+        const r=round(Math.min(step*.25,23));
+        box(m-r,b,2*r,Math.max(1,bottom-b),2,tone);
+        if(bottom-b>4){
+          rect(m-r+2,b+3,r*2-4,bottom-b-3,'#19154b44');
+          rect(m+r-4,b+2,3,bottom-b-2,'#19154b44');rect(m-r+3,b,2*r-6,1,paper);
+        }
+      });
+      // One series carries its figures on the marks, two of them share rows under the axis.
+      const size=big?1.5:1,figures=a.values.map(v=>figure(v,a)),above=i=>at[i]-(a.line?12:9)-(big?3:0);
+      if(!pair)figures.forEach((text,i)=>{
+        const u=Math.max(25,measure(text,size,.5)+5);
+        box(centre(i)-u/2,above(i)-(big?7:5),u,big?15:11,2,'#141830');
+      });
+      figures.forEach((text,i)=>{
+        if(pair)Learn.title(text,centre(i),bottom+20+k*11,step-3,c,1);
+        else Learn.title(text,centre(i),above(i),step-2,spots[i].mark||paper,size);
+      });
     }
+    // Narrow columns keep the quarter and leave out its year.
+    const brief=labels.some(name=>measure(name,1,.5)>step-3);
+    spots.forEach(({name,mark,right,on},i)=>{
+      const m=centre(i),u=Math.max(31,measure(name,1,.5)+9);
+      if(answering||right)box(m-u/2,bottom+3,u,pair?12:13,3,on||right?mark:Learn.slate);
+      Learn.title(brief?name.split(' ')[0]:name,m,bottom+9,step-3,on||right?ink:mark||Learn.text,1);
+    });
+    if(credit)Learn.title(origin,x+w/2,y+h-7,w-12,'#8f88ad',1);
   }
   function response(x,y,w,h){
     const s=session,q=s.task,c=x+w/2,bh=h>281?34:26,foot=y+h-bh-9;
-    const tint=s.good?Learn.jade:Learn.coral;
+    const tint=s.good?Learn.jade:Learn.coral,long=wordy(q);
     const top=y+38;
     Learn.title(verdict(),c,top+9,w-24,tint,h>267?2:1.5);
-    const room=foot-top-28;
-    const split=s.kind===2?Math.min(135,Math.max(68,round(room*.53))):round(room*.39);
-    const middle=top+21;
-    if(s.kind===2)plot(x+11,middle,w-22,split,false);
+    const area=foot-top-28,middle=top+21,tableH=q.table?26+15*q.table.rows.length:0;
+    // The smallest screen has no room for both the chart and a long answer.
+    const table=q.table&&tableH<area*.5,chart=q.series&&(!long||area>=130);
+    const split=chart?Math.min(150,Math.max(68,round(area*(q.series.length>1?.6:.53)))):table?tableH:round(area*(long?.32:.39));
+    if(chart)plot(x+11,middle,w-22,split,false);
+    else if(table){Learn.note(x+11,middle,w-22,split,rooms[room].color);Learn.sheet(q.table,x+23,x+w-23,middle+7,15);}
     else{
       box(x+11,middle,w-22,split,4,Learn.edge);
       centerText(q.text,c,middle,w-36,split-4,Learn.text,1.25);
     }
-    const why=s.good?q.why:'Твой ответ — '+s.picked+(s.kind===1?' '+q.unit:s.kind===2&&s.index===3?' п. п.':'')+'\n'+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
+    const own=s.good||long?'':'Твой ответ — '+(s.way==='choice'||s.way==='point'?s.picked:s.say(s.picked))+'\n'+(Practice.metricNotes[s.picked]?Practice.metricNotes[s.picked]+' ':'');
     const start=middle+split+5,height=foot-start-6;
     Learn.note(x+11,start,w-22,height,tint);
-    centerText(why,c,start+2,w-42,height-8,ink,1.5,.25);
+    // A long right answer heads the explanation.
+    const rows=long?wrap(q.answer,w-62,height>84?1.5:1,.5):[],size=height>84?1.5:1,used=rows.length*(size*7+3)+(rows.length?3:0);
+    rows.forEach((r,i)=>label(r,c,start+6+i*(size*7+3),'#1f6156',size,'center',.5));
+    centerText(own+q.why,c,start+2+used,w-42,height-8-used,ink,1.5,.25);
     if(s.good)StudyFX.sweep(x+11,start,w-22,height);
     Learn.button('lab-next',s.index===4?'Итоги':'Дальше',x+11,foot,w-22,bh,true,undefined,1);
   }
   function question(x,y,w,h){
-    const s=session,q=s.task,room=rooms[s.kind],c=x+w/2;
+    const s=session,q=s.task,color=rooms[room].color,c=x+w/2;
     const top=y+38,bottom=y+h-10,start=x+11,width=w-22;
     const {note,button,title}=Learn;
     if(hint){
       const bh=h>281?34:26;
       Learn.cup(c-86,top+21,reduced.matches?0:clock);
       title('Подсказка Ли',c+10,top+20,w-72,gold,2);
-      note(start,top+43,width,bottom-top-bh-86,room.color);
+      note(start,top+43,width,bottom-top-bh-86,color);
       centerText(q.hint,c,top+46,width-22,bottom-top-bh-94,ink);
       centerText('С подсказкой можно получить 60 очков из 100.',c,bottom-bh-41,w-32,36,Learn.text,1);
       button('lab-close','К задаче',start,bottom-bh,width,bh,true);
       return;
     }
     if(s.checked){response(x,y,w,h);return;}
-    function ask(height){
-      note(start,top,width,height,room.color);
-      centerText(q.text,c,top+2,width-18,height-7,ink,1.5,.25);
+    function ask(a,b,u,v){
+      note(a,b,u,v,color);
+      centerText(q.text,a+u/2,b+2,u-18,v-7,ink,1.5,.25);
     }
-    if(s.kind===0){
-      const dy=Math.min(54,round(h*.15)),a=bottom-3*dy;
-      ask(a-top-25);
-      title('Выбери показатель',c,a-12,w-32,room.color,1);
-      q.items.forEach((v,i)=>option('lab-pick-'+i,v,start,a+i*dy,width,dy-4,room.color,i));
-    }else if(s.kind===1){
+    const options=(a,b,u,dy)=>q.items.forEach((v,i)=>
+      Learn.choice('lab-pick-'+i,i,v,a,round(b+i*dy),u,Math.floor(dy)-4,color));
+    if(s.way==='number'){
       const area=Math.min(196,round(h*.555));
-      ask(bottom-area-top-6);
-      pad(start,bottom-area,width,area);
-    }else{
-      const rows=q.point?0:s.index===4?3:1;
+      ask(start,top,width,bottom-area-top-6);
+      numberPad(start,bottom-area,width,area);
+    }else if(s.way==='formula')formulaPad(start,top,width,bottom-top,ask);
+    else if(!q.series){
+      const plain=!s.step,dy=plain?Math.min(54,round(h*.15)):Math.min(48,Math.max(26,(bottom-top)*.15)),a=bottom-3*dy+(plain?0:4);
+      if(plain){
+        ask(start,top,width,a-top-25);
+        title('Выбери показатель',c,a-12,w-32,color,1);
+        q.items.forEach((v,i)=>option('lab-pick-'+i,v,start,a+i*dy,width,dy-4,color,i));
+        return;
+      }
+      const page=a-top-6;
+      if(!q.table)ask(start,top,width,page);
+      else{
+        const rows=q.table.rows.length,row=Math.max(12,Math.min(22,Math.floor((page-50)/rows))),used=17+row*rows;
+        note(start,top,width,page,color);
+        centerText(q.text,c,top+2,width-18,page-used-8,ink,1.5,.25);
+        Learn.sheet(q.table,start+12,start+width-12,top+page-used-2,row);
+      }
+      options(start,a,width,dy);
+    }else if(q.point||h>=290||w<300){
+      const small=q.items&&!s.step&&s.index===3,rows=q.point?0:small?1:3;
       const dy=rows===3?Math.min(42,round(.112*h)):35;
       const base=bottom-dy*rows;
-      const gap=Math.min(round(h*.276),base-top-72);
-      ask(gap-5);
+      const gap=Math.min(round(h*.276),base-top-72,q.point?999:round((base-top)*.42));
+      ask(start,top,width,gap-5);
       plot(start,top+gap,width,base-top-gap-4,q.point);
-      q.items?.forEach((v,i)=>{
-        const step=rows===3?width+5:(width+5)/3;
-        option('lab-pick-'+i,v,start+(rows===3?0:i*step),base+(rows===3?i*dy:0),step-5,dy-3,room.color,i);
+      if(small)q.items.forEach((v,i)=>{
+        const u=(width+5)/3;
+        option('lab-pick-'+i,v,start+i*u,base,u-5,dy-3,color,i);
       });
+      else if(rows)options(start,base,width,dy+(4/3));
+    }else{
+      // A low wide panel keeps the chart tall and the answers beside it.
+      const gap=Math.min(round(h*.24),52),area=bottom-top-gap;
+      const side=round(width*(q.items.every(s=>s.length<23)?.36:.42));
+      ask(start,top,width,gap-5);
+      plot(start,top+gap,width-side-6,area,false);
+      options(start+width-side,top+gap,side,(area+4)/3);
     }
   }
   function draw(){
-    const {x,y,w,h,cx,cy,scale}=layout(),s=session,k=s.kind,c=rooms[k].color;
+    const {x,y,w,h,cx,cy,scale}=layout(),s=session,c=rooms[room].color;
     StudyFX.draw(cx,cy,scale);
-    Learn.button('lab-map','Карта',6,6,61);soundControl(W-33,6,audio.muted);
-    const title=rooms[k].title;
+    if(s)Learn.button('lab-steps','Ступени',6,6,61);else Learn.button('lab-map','Карта',6,6,61);
+    soundControl(W-33,6,audio.muted);
+    const title=s?names()[s.step]:rooms[room].title;
     const size=measure(title,1.5,.5)<W-158?1.5:1;
     const tw=measure(title,size,.5)+27;
     Learn.frame(round((W-tw)/2),6,tw,27,c);
     Learn.title(title,W/2,18,tw-14,c,size);
     Learn.frame(x,y,w,h,c);
-    if(s.finished)results(x,y,w,h);
-    else{header(x,y,w,k);question(x,y,w,h);}
+    if(!s)menu(x,y,w,h);
+    else if(s.finished)results(x,y,w,h);
+    else{header(x,y,w);question(x,y,w,h);}
   }
   return {closeList(){opened=false;},draw,backdrop,art,enter,card,list,shortcut,chooseItem,keypress,description,
-    get directory(){return opened;},get kind(){return session?.kind??-1;}};
+    get directory(){return opened;},get kind(){return room;},get session(){return session;}};
 })();
 
 </script>
@@ -14646,12 +15959,16 @@ const BureauArt=(()=>{
 <script>
 'use strict';
 
-// The investigation room: a shelf of six cases, then folders, a cause and a next step.
+// The investigation room: two shelves of six cases, then folders, a cause and a next step.
 const Bureau=(()=>{
-  const {cases,Session,available,count}=Inquiry;
-  const accent='#ffbe65',closed='#c98f58';
-  const drafts=[];
-  let session=null,folder=-1,changed=0,fresh=false,lit=true;
+  const {Session,available,count}=Inquiry;
+  const accent='#ffbe65',closed='#c98f58',dim='#8d86a8';
+  const shelves={
+    inquiry:{name:'Дела',cases:Inquiry.cases,about:'Открой три папки и назови причину'},
+    archive:{name:'Архив',cases:Archive,about:'Настоящие компании, числа из их отчётов'}
+  };
+  const drafts={inquiry:[],archive:[]};
+  let shelf='inquiry',session=null,folder=-1,changed=0,fresh=false,lit=true;
   function layout(){
     const side=W>=407;
     const w=side?Math.min(430,round(W*.67)):W-14,h=side?Math.min(330,H-43):Math.min(404,Math.max(236,H-100));
@@ -14669,23 +15986,27 @@ const Bureau=(()=>{
       talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking()});
   }
   function info(){
-    const n=count(save),solved=count(save,'solved');
-    return {inquiry:true,state:'training',title:'Расследование',grade:'Аналитика',status:'Открыто',
-      description:n?'Разобрано '+n+' из 6 · раскрыто '+solved:'Шесть дел. Найди причину по уликам'};
+    const open=Modes.open(save,'inquiry'),n=count(save,'inquiry');
+    return {inquiry:true,state:open?'training':'locked',title:'Расследование',grade:'Аналитика',status:open?'Открыто':'Закрыто',
+      description:!open?Modes.condition('inquiry'):Modes.open(save,'archive')?'Дела '+n+' из 6 · архив компаний '+count(save,'archive')+' из 6':
+        n?'Разобрано '+n+' из 6 · раскрыто '+count(save,'inquiry','solved'):'Шесть дел. Найди причину по уликам'};
   }
   function card(l){
-    const {title,grade,description}=info(),w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
-    cityPanel(x,y,w,h,accent);
+    const {title,grade,description,state}=info(),w=Math.min(W-10,476),x=round((W-w)/2),y=l.dock+1,h=H-y-6;
+    const locked=state==='locked',c=locked?ice:accent,cap=locked?ice:'#68ffe2';
+    cityPanel(x,y,w,h,c);
     const tx=x+59,end=x+w-(l.tall?11:89);
     box(x+7,y+7,45,45,4,ink);BureauArt.emblem(x+29,y+31);
-    label(title,tx,y+8,accent,1.5,'left',.5);
+    label(title,tx,y+8,c,1.5,'left',.5);
     label(grade+' · Мастер Ли',tx,y+24,paper,1,'left',.5);
-    if(l.tall||w>=406){trainingCap(x+w-49,y+10,'#68ffe2');label('Тренажёр',x+w-49,y+18,'#68ffe2',1,'center',.5);}
-    wrap(description,end-tx,1).forEach((s,i)=>label(s,tx,y+36+i*11,ice,1,'left',.5));
-    action('inq-enter','К делам',l.tall?x+9:x+w-83,l.tall?y+h-33:y+(w>=406?30:18),l.tall?w-18:75,true);
+    if(l.tall||w>=406){trainingCap(x+w-49,y+10,cap);label('Тренажёр',x+w-49,y+18,cap,1,'center',.5);}
+    wrap(description,end-tx,1).forEach((s,i)=>label(s,tx,y+36+i*11,locked?'#ffb79e':ice,1,'left',.5));
+    action(locked?'lab-list':'inq-enter',locked?'Условия':'К делам',l.tall?x+9:x+w-83,l.tall?y+h-33:y+(w>=406?30:18),l.tall?w-18:75,!locked);
   }
   function enter(){
-    selection=12;session=null;folder=-1;changed=clock;
+    selection=12;
+    if(!Modes.open(save,'inquiry')){dirty=true;audio.tone(290,220,.16,.08);return;}
+    session=null;folder=-1;changed=clock;
     changeMode('inquiry');audio.mentor(4);
   }
   function show(next){
@@ -14705,12 +16026,18 @@ const Bureau=(()=>{
     changed=clock;
     // The attempt is spent as soon as an answer has been shown.
     if(s.phase==='stepped'||!good){
-      if(Progress.recordInquiry(save,s.index,s.phase==='stepped'&&s.solved))fresh=true;
+      if(Progress.recordCase(save,shelf,s.index,s.phase==='stepped'&&s.solved))fresh=true;
     }
     react(good);
   }
   function chooseItem(id){
-    if(id==='inq-enter'){Workshop.closeList();enter();return;}
+    if(id==='inq-enter'){
+      Workshop.closeList();
+      if(mode==='lobby')CityCamera.reveal(12);
+      enter();
+      if(mode!=='inquiry')live.textContent=info().description;
+      return;
+    }
     if(id==='inq-lamp'){
       lit=!lit;audio.tone(lit?700:480,lit?980:330,.05,.16,0,'triangle');
       live.textContent=lit?'Лампа зажжена.':'Лампа приглушена. Слышно дождь.';
@@ -14723,13 +16050,22 @@ const Bureau=(()=>{
       live.textContent=info().title;return;
     }
     if(id==='inq-list'||id==='inq-shelf'){show(null);audio.stopVoice();}
-    else if(id.startsWith('inq-case-')){
-      const k=Number(id.slice(9));
-      if(!cases[k]||!available(save,k)){audio.tone(290,220,.16,.08);return;}
+    else if(id.startsWith('inq-tab-')){
+      if(s||!shelves[id.slice(8)])return;
+      shelf=id.slice(8);changed=clock;rustle();
+    }else if(id.startsWith('inq-case-')){
+      const k=Number(id.slice(9)),{cases}=shelves[shelf],old=drafts[shelf];
+      if(!cases[k]||!Modes.open(save,shelf)||!available(save,shelf,k)){audio.tone(290,220,.16,.08);return;}
       // An unfinished case keeps its folders, so leaving does not give new ones.
-      if(!drafts[k]||drafts[k].phase==='done'){drafts[k]=new Session(k);fresh=false;}
-      show(drafts[k]);audio.mentor(4);
+      if(!old[k]||old[k].phase==='done'){old[k]=new Session(k,Math.random,cases);fresh=false;}
+      show(old[k]);audio.mentor(4);
     }else if(!s)return;
+    else if(id==='inq-source'){
+      if(!s.file.source)return;
+      window.open(s.file.source.url,'_blank','noopener');
+      live.textContent='Источник открыт в новой вкладке. '+s.file.source.title;
+      return;
+    }
     else if(id.startsWith('inq-folder-')){
       const k=Number(id.slice(11));
       if(s.phase!=='desk')return;
@@ -14756,7 +16092,8 @@ const Bureau=(()=>{
     if(key==='Escape')id=!s?'inq-map':folder>=0?'inq-close':s.phase==='cause'?'inq-desk':'inq-list';
     else if(!s){
       if(n>=0)id='inq-case-'+n;
-      else if(go)id='inq-case-'+Math.max(0,save.inquiry.indexOf(0));
+      else if(key==='ArrowLeft'||key==='ArrowRight')id='inq-tab-'+(shelf==='archive'?'inquiry':'archive');
+      else if(go)id='inq-case-'+Math.max(0,save[shelf].indexOf(0));
     }else if(folder>=0){if(go)id='inq-close';}
     else if(s.phase==='desk'){
       if(n>=0)id='inq-folder-'+n;
@@ -14769,12 +16106,12 @@ const Bureau=(()=>{
   const table=f=>f.rows.map(([name,...v])=>name+': '+v.map((n,i)=>(f.heads[i]+' '+n)).join(', ')).join('. ');
   function verdict(){
     const s=session,f=s.file,step=s.phase==='stepped',k=step?s.step:s.cause;
-    const good=k===0,names=f.proof.map(i=>'«'+f.folders[i].name+'»');
-    const why=(step?f.steps:f.causes)[k][1];
+    const good=k===0,names=f.proof.map(i=>'«'+f.folders[i].name+'»'),list=step?f.steps:f.causes;
     const proof=step?'':s.proved?'Улика: папка '+names[f.proof.findIndex(i=>s.opened.includes(i))]:
       'Улика осталась в папке '+names[0];
+    // After a miss: why it was one, then the better answer and its explanation.
     return {good,proof,title:step?(good?'Верный шаг':'Есть шаг лучше'):good?'Причина найдена':'Ложный след',
-      text:good?(step?f.reason:f.truth):why+'\n'+(step?f.steps[0][0]+'. '+f.reason:f.truth)};
+      why:good?'':list[k][1],right:good?'':list[0][0],text:step?f.reason:f.truth};
   }
   function summary(){
     const s=session;
@@ -14786,15 +16123,18 @@ const Bureau=(()=>{
   }
   function description(){
     const s=session;
-    if(!s)return 'Расследование. Выбери дело. '+info().description;
+    if(!s){
+      const {name,about}=shelves[shelf];
+      return ['Расследование',name,...Modes.open(save,shelf)?[about,'Раскрыто '+count(save,shelf,'solved')+' из 6']:[promise,Modes.condition(shelf)]].join('. ');
+    }
     const f=s.file;
     if(folder>=0)return 'Папка '+f.folders[folder].name+'. '+table(f.folders[folder])+'. '+f.folders[folder].note;
     if(s.phase==='desk')return f.title+'. '+f.brief+' Можно открыть папок: '+s.left;
-    if(s.phase==='done')return (s.solved?'Дело раскрыто. ':'Дело разобрано. ')+summary()+' Приём: '+f.habit;
+    if(s.phase==='done')return (s.solved?'Дело раскрыто. ':'Дело разобрано. ')+summary()+(f.after?' Что было дальше: '+f.after:'')+' Приём: '+f.habit;
     if(s.phase==='cause')return 'В чём причина? '+s.options().join('. ');
     if(s.phase==='step')return 'Что делать дальше? '+s.options().join('. ');
     const v=verdict();
-    return [v.title,v.text,v.proof].filter(Boolean).join('. ');
+    return [v.title,v.why,v.right,v.text,v.proof].filter(Boolean).join('. ').replaceAll('..','.');
   }
   // A round wax seal for a solved case and a plain tick for a studied one.
   function seal(x,y,r,solved){
@@ -14803,22 +16143,50 @@ const Bureau=(()=>{
     oval(x,y,r-1,r-1,'#cf4a4f');oval(x,y,r-3,r-3,'#a93445');
     Learn.star(x,y,gold);
   }
+  const promise='Ozon, Duolingo, Blue Apron, Spotify, Groupon и eBay. Шесть настоящих историй, и все числа взяты из открытых отчётов.';
+  // The shelves are two folder tabs above the cases.
+  function tabs(x,y,w){
+    const dx=(w-17)/2;
+    Object.entries(shelves).forEach(([id,{name}],i)=>{
+      const tab='inq-tab-'+id,a=round(x+11+i*dx),u=Math.floor(dx-5),on=shelf===id,hot=hover===tab;
+      const open=Modes.open(save,id),fresh=!on&&Modes.fresh(save,id),n=count(save,id,'solved');
+      const c=on?Learn.base:hot?gold:open?paper:Learn.text,words=name+(open&&!fresh?' · '+n+' из 6':'');
+      box(a,y+9,u,on?23:21,4,Learn.edge);
+      box(a+1,y+10,u-2,on?21:18,3,on?accent:hot?'#5a507b':'#41395e');
+      rect(a+4,y+10,u-8,1,on?'#ffe9a9':'#8d7ba0');
+      const extra=fresh?47:open?0:17,size=measure(words,1.5,.5)<=u-16-extra?1.5:1,t=measure(words,size,.5);
+      const left=round(a+(u-t-extra)/2);
+      label(words,left,y+(size>1?14:16),c,size,'left',.5);
+      if(fresh)Learn.pill('Новое',left+t+6,y+12,gold);
+      else if(!open)at(left+t+11,y+18,()=>{ctx.scale(.5,.5);Landmarks.lock();});
+      target(tab,name+'. '+(open?'Раскрыто '+n+' из 6':Modes.condition(id)),a,y+9,u,24);
+    });
+  }
   function list(x,y,w,h){
-    const {title,row,text}=Learn,n=count(save,'solved');
-    title('Дела на столе',x+12,y+18,w*.5,paper,1.5,'left');
-    title('Раскрыто '+n+' из 6',x+w-12,y+18,w*.42,n?gold:text,1,'right');
-    const top=y+34,dx=(w-22+6)/2,dy=(h-44)/3;
-    cases.forEach((c,k)=>{
-      const open=available(save,k),state=save.inquiry[k],id='inq-case-'+k;
+    const {title,row,text}=Learn,{cases,about}=shelves[shelf],open=Modes.open(save,shelf),c=x+w/2;
+    tabs(x,y,w);
+    if(!open){
+      const page=Math.min(150,h-90),top=y+42+Math.floor((h-86-page)*.4);
+      Learn.note(x+11,top,w-22,page,accent);
+      title('Архив компаний',c,top+17,w-50,Learn.berry,2);
+      centerText(promise,c,top+28,w-46,page-44,ink,1.5,.25);
+      title(Modes.condition(shelf),c,top+page+18,w-30,accent,1.5);
+      return;
+    }
+    title(about,c,y+41,w-26,text,1);
+    const top=y+49,dx=(w-22+6)/2,dy=(h-58)/3;
+    cases.forEach((f,k)=>{
+      const open=available(save,shelf,k),state=save[shelf][k],id='inq-case-'+k,real=!!f.source;
       const a=round(x+11+k%2*dx),b=round(top+Math.floor(k/2)*dy),u=Math.floor(dx-6),v=Math.floor(dy-5);
       row(id,a,b,u,v,open?accent:text,state===0&&open);
-      const tone=open?hover===id?gold:paper:'#8d86a8',mid=b+round(v/2)-1;
+      const tone=open?hover===id?gold:paper:dim,mid=b+round(v/2)-1;
       if(state)seal(a+17,mid,11,state===2);
-      else{box(a+7,mid-9,20,18,3,Learn.edge);title(String(k+1),a+17,mid,18,open?accent:'#8d86a8',1.5);}
-      centerText(c.title,a+31+(u-36)/2,mid-(v>=58?26:21),u-37,v>=58?34:29,tone,1.5);
-      title(state===2?'Раскрыто':state?'Разобрано':open?c.level:'После дела '+k,a+31+(u-36)/2,mid+(v>=58?19:16),u-37,
-        state===2?gold:open?Learn.jade:'#8d86a8',1);
-      target(id,['Дело '+(k+1),c.title,c.place,state===2?'Раскрыто':state?'Разобрано':open?'Новое':'Откроется после дела '+k].join('. '),a,b,u,v);
+      else{box(a+7,mid-9,20,18,3,Learn.edge);title(String(k+1),a+17,mid,18,open?accent:dim,1.5);}
+      // A real company is known by its name, an invented one by the riddle.
+      const head=real?f.place:f.title,note=state===2?'Раскрыто':state?'Разобрано':open?real?f.title:f.level:'После дела '+k;
+      centerText(head,a+31+(u-36)/2,mid-(v>=58?26:21),u-37,v>=58?34:29,tone,1.5);
+      title(note,a+31+(u-36)/2,mid+(v>=58?19:16),u-37,state===2?gold:open?Learn.jade:dim,1);
+      target(id,['Дело '+(k+1),f.title,f.place,state===2?'Раскрыто':state?'Разобрано':open?'Новое':'Откроется после дела '+k].join('. '),a,b,u,v);
     });
   }
   function header(x,y,w){
@@ -14857,22 +16225,12 @@ const Bureau=(()=>{
   }
   function reading(x,y,w,h){
     const f=session.file.folders[folder],bottom=y+h-10,bh=h>286?32:26,top=y+36;
-    const page=bottom-bh-6-top,left=x+23,right=x+w-23,n=f.heads.length;
+    const page=bottom-bh-6-top,left=x+23,right=x+w-23;
     Learn.note(x+11,top,w-22,page,accent);
     Learn.title(f.name,left,top+13,w-60,Learn.berry,2,'left');
-    const dy=Math.min(23,Math.floor((page-26-13-32)/f.rows.length)),size=dy>=17?1.5:1;
-    const wide=Math.max(...f.rows.flatMap(r=>r.slice(1)).concat(f.heads).map(s=>measure(s,size,.5)))+11;
-    const column=i=>right-(n-1-i)*wide,head=top+30;
-    f.heads.forEach((s,i)=>label(s,column(i),head-3,'#87606a',1,'right',.5));
-    f.rows.forEach((r,j)=>{
-      const v=head+7+j*dy;
-      if(j%2===0)box(left-5,v,right-left+10,dy-1,2,'#f3d9a866');
-      const room=column(0)-wide-left+8,t=measure(r[0],size,.25)<=room?size:1;
-      label(r[0],left,v+round((dy-7*t)/2),ink,t,'left',.25);
-      r.slice(1).forEach((s,i)=>label(s,column(i),v+round((dy-7*size)/2),'#2c5a9c',size,'right',.5));
-    });
-    const end=head+7+dy*f.rows.length;
-    centerText(f.note,x+w/2,end+3,w-54,Math.min(46,top+page-end-9),ink,1.25,.25);
+    const dy=Math.min(27,Math.floor((page-26-13-32)/f.rows.length)),spare=page-85-dy*f.rows.length,drop=Math.max(0,Math.min(26,round(spare*.2)));
+    const end=Learn.sheet(f,left,right,top+27+drop,dy)+drop;
+    centerText(f.note,x+w/2,end+3,w-54,Math.min(46,top+page-end-9),ink,page>150?1.5:1.25,.25);
     Learn.button('inq-close','К папкам',x+11,bottom-bh+2,w-22,bh,true,undefined,-1);
   }
   function question(x,y,w,h){
@@ -14885,12 +16243,7 @@ const Bureau=(()=>{
     }else top+=Math.floor(spare/2);
     Learn.title(cause?'В чём причина?':'Что делать дальше?',c,top+7,w-30,accent,1.5);
     s.options().forEach((text,k)=>{
-      const id='inq-pick-'+k,v=top+18+k*dy,u=dy-4,on=hover===id;
-      Learn.row(id,x+11,v,w-22,u,accent);
-      box(x+19,v+round(u/2)-10,18,18,3,on?gold:Learn.edge);
-      Learn.title(String(k+1),x+28,v+round(u/2)-1,15,on?ink:accent,1);
-      centerText(text,x+42+(w-60)/2,v+1,w-66,u-4,on?gold:paper,1.5);
-      target(id,text,x+11,v,w-22,u);
+      Learn.choice('inq-pick-'+k,k,text,x+11,top+18+k*dy,w-22,dy-4,accent);
     });
     if(cause)Learn.button('inq-desk','Перечитать папки',x+11,bottom-bh+2,w-22,bh,false,undefined,-1);
   }
@@ -14899,8 +16252,19 @@ const Bureau=(()=>{
     Learn.title(v.title,c,y+43,w-30,tint,h>267?2:1.5);
     const top=y+56,foot=v.proof?17:3,page=bottom-bh-top-foot;
     Learn.note(x+11,top,w-22,page,tint);
-    centerText(v.text,c,top+1,w-42,page-7,ink,1.5,.25);
-    if(v.good)StudyFX.sweep(x+11,top,w-22,page);
+    if(v.good){centerText(v.text,c,top+1,w-42,page-7,ink,1.5,.25);StudyFX.sweep(x+11,top,w-22,page);}
+    else{
+      const u=w-40,parts=[[v.why,ink,.25],[v.right,'#1f6156',.5],[v.text,ink,.25]];
+      const high=s=>parts.map(([text,,b])=>wrap(text,u,s,b).length*(s*8+3)),free=s=>page-6-high(s).reduce((a,b)=>a+b);
+      const size=[1.5,1.25].find(s=>free(s)>=12)||1,gap=Math.max(1,Math.min(14,Math.floor(free(size)/4)));
+      let v0=top+Math.max(1,round((free(size)-3*gap)/2)+1);
+      parts.forEach(([text,color,b],i)=>{
+        const t=high(size)[i];
+        centerText(text,c,v0,u,t,color,size,b);v0+=t+gap;
+        // A dotted line keeps the miss apart from the answer.
+        if(!i){if(gap>4)for(let a=-60;a<60;a+=6)rect(c+a,v0-1,3,1,'#dfac80');v0+=gap;}
+      });
+    }
     if(v.proof)Learn.title(v.proof,c,top+page+9,w-26,session.proved?gold:Learn.coral,1);
     Learn.button('inq-next',session.phase==='named'?'Дальше':'Итог дела',x+11,bottom-bh+2,w-22,bh,true,undefined,1);
   }
@@ -14920,6 +16284,27 @@ const Bureau=(()=>{
     Learn.button('inq-shelf','Все дела',x+11,b,last?w-22:half,bh,last);
     if(!last)Learn.button('inq-case-'+(s.index+1),'Дело '+(s.index+2),x+16+half,b,w-27-half,bh,true,undefined,1);
   }
+  // A true story ends with what the company saw next and a link to its report.
+  function chronicle(x,y,w,h){
+    const s=session,f=s.file,bottom=y+h-10,bh=h>286?32:26,c=x+w/2,solved=s.solved,last=s.index===5;
+    const b=bottom-bh+2,top=y+34,area=b-top-5,roomy=area>190,r=roomy?17:13;
+    const head=roomy?52:42,habit=Math.max(39,round(area*.24)),page=area-head-habit-5,left=x+11+2*r+9;
+    seal(x+13+r,top+round(head/2)-3,r,solved);
+    Learn.title(solved?'Дело раскрыто!':'Дело разобрано',left,top+7,x+w-14-left,solved?gold:paper,roomy?2:1.5,'left');
+    const note=fresh?summary():summary()+' Печать даёт только первая попытка.',width=x+w-14-left,rows=wrap(note,width,1);
+    rows.forEach((t,i)=>label(t,left,top+(roomy?19:15)+i*10,Learn.text,1,'left',.25));
+    Learn.note(x+11,top+head,w-22,page,accent);
+    Learn.title('Что было дальше',c,top+head+10,w-60,Learn.berry,1);
+    centerText(f.after,c,top+head+16,w-44,page-25,ink,1.5,.25);
+    const p=b-habit-5;
+    Learn.note(x+11,p,w-22,habit,solved?gold:Learn.jade);
+    Learn.title('Приём сыщика',c,p+9,w-60,Learn.berry,1);
+    centerText(f.habit,c,p+14,w-44,habit-20,ink,1.5,.5);
+    const half=round((w-27)*.4);
+    Learn.button('inq-source','Источник',x+11,b,half,bh,false,'Источник. '+f.source.title+'. Откроется в новой вкладке');
+    if(last)Learn.button('inq-shelf','Все дела',x+16+half,b,w-27-half,bh,true);
+    else Learn.button('inq-case-'+(s.index+1),'Дело '+(s.index+2),x+16+half,b,w-27-half,bh,true,undefined,1);
+  }
   function draw(){
     const {x,y,w,h,cx,cy,scale}=layout(),s=session;
     StudyFX.draw(cx,cy,scale);
@@ -14934,7 +16319,7 @@ const Bureau=(()=>{
     if(folder>=0)reading(x,y,w,h);
     else if(s.phase==='desk')desk(x,y,w,h);
     else if(s.phase==='cause'||s.phase==='step')question(x,y,w,h);
-    else if(s.phase==='done')results(x,y,w,h);
+    else if(s.phase==='done')(s.file.after?chronicle:results)(x,y,w,h);
     else response(x,y,w,h);
   }
   return {info,card,enter,layout,backdrop,art,draw,chooseItem,keypress,description,get session(){return session;}};
@@ -17313,12 +18698,6 @@ function choose(id) {
       openSchool(jobs[(jobs.indexOf(studyJob)+(id==='previousJob'?-1:1)+jobs.length)%jobs.length]);
     }
   }else if(mode==='lesson'){
-    if(id==='locateLesson'&&lesson.step==='done'&&lesson.opened){
-      selection=8+lesson.newRoom;
-      audio.stopVoice();changeMode('lobby');CityCamera.reveal(selection,true);
-      live.textContent='Открыто новое здание. '+lesson.opened;
-      return;
-    }
     if(id==='catalogue')openSchool(studyJob);
     if(id==='backCard')studyBack();
     if(id==='forward')studyNext();

@@ -240,12 +240,6 @@ function choose(id) {
       openSchool(jobs[(jobs.indexOf(studyJob)+(id==='previousJob'?-1:1)+jobs.length)%jobs.length]);
     }
   }else if(mode==='lesson'){
-    if(id==='locateLesson'&&lesson.step==='done'&&lesson.opened){
-      selection=8+lesson.newRoom;
-      audio.stopVoice();changeMode('lobby');CityCamera.reveal(selection,true);
-      live.textContent='Открыто новое здание. '+lesson.opened;
-      return;
-    }
     if(id==='catalogue')openSchool(studyJob);
     if(id==='backCard')studyBack();
     if(id==='forward')studyNext();

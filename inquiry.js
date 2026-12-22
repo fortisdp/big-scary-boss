@@ -2,6 +2,7 @@
 
 // Investigation cases. Six folders lie on the desk, three can be opened. The player
 // names the cause, then the next step. Every figure is checked in inquiry.test.cjs.
+// The archive of real companies in archive.js is a second list for the same rules.
 const Inquiry=(()=>{
   const limit=3;
   // A folder holds a table: column heads, then rows of a name and its figures.
@@ -33,7 +34,7 @@ const Inquiry=(()=>{
       truth:'Картой платили 120 раз, стало 0. Наличными как было 180, так и осталось. Это ровно 120 пропавших заказов.',
       steps:[
         ['Починить карту и сделать пробный заказ'],
-        ['Дать всем скидку 20 % на неделю','Скидка не поможет тому, у кого не проходит карта. А остальные заплатят меньше.'],
+        ['Дать всем скидку 20% на неделю','Скидка не поможет тому, у кого не проходит карта. А остальные заплатят меньше.'],
         ['Купить больше рекламы для сайта','Новые люди дойдут до той же сломанной оплаты. Деньги уйдут, заказов почти не прибавится.']
       ],
       reason:'Сначала чинят место, где люди застряли. Пробный заказ покажет, что путь снова открыт.',
@@ -178,7 +179,7 @@ const Inquiry=(()=>{
         {name:'Близнецы',heads:['Первая','Вторая'],rows:[['Гости','1 000','1 000'],['Покупки','48','61']],
           note:'Прошлая проверка: обе кнопки были одинаковые.'},
         {name:'План',heads:['Число'],rows:[['Нужно гостей','8 000'],['Показали','1 000']],
-          note:'На каждую кнопку, чтобы заметить рост с 5 % до 6 %.'},
+          note:'На каждую кнопку, чтобы заметить рост с 5% до 6%.'},
         {name:'Мнения',heads:['Старая','Новая'],rows:[['Нравится','3','12']],
           note:'Опросили 15 друзей продавца.'},
         {name:'Средний чек',heads:['Старая','Новая'],rows:[['Чек, ₽','800','800']],
@@ -187,7 +188,7 @@ const Inquiry=(()=>{
       proof:[2,3],
       causes:[
         ['Пока неясно: такая разница бывает и случайно'],
-        ['Новая кнопка лучше: продаёт на 20 % больше','60 больше 50 на 20 %, это верно. Но две одинаковые кнопки однажды разошлись ещё сильнее.'],
+        ['Новая кнопка лучше: продаёт на 20% больше','60 больше 50 на 20%, это верно. Но две одинаковые кнопки однажды разошлись ещё сильнее.'],
         ['Кнопки одинаковые: разницы между ними нет','Этого мы тоже не знаем. Гостей слишком мало, чтобы заметить небольшую разницу.']
       ],
       truth:'Две одинаковые кнопки дали 48 и 61 покупку: разница 13. Здесь разница 10. По 1 000 гостей мало, по плану нужно 8 000.',
@@ -206,12 +207,12 @@ const Inquiry=(()=>{
     return list;
   }
   class Session {
-    constructor(index,rand=Math.random){
-      this.index=index;this.opened=[];this.extra=0;
+    constructor(index,rand=Math.random,list=cases){
+      this.list=list;this.index=index;this.opened=[];this.extra=0;
       this.phase='desk';this.cause=this.step=undefined;
       this.orders=[shuffled(rand),shuffled(rand)];
     }
-    get file(){return cases[this.index];}
+    get file(){return this.list[this.index];}
     get left(){return limit+this.extra-this.opened.length;}
     // The desk stays open for reading until the cause has been named.
     get closed(){return this.cause!==undefined;}
@@ -250,9 +251,9 @@ const Inquiry=(()=>{
     // The habit that failed first, in the order of the investigation.
     get slip(){return this.solved?'':this.cause!==0?'cause':!this.proved?'proof':this.step!==0?'step':'extra';}
   }
-  // The cases open one after another. A mistake never blocks the way.
-  const available=(save,k)=>k===0||!!save.inquiry[k-1];
-  const count=(save,what)=>save.inquiry.filter(v=>what==='solved'?v===2:v>0).length;
+  // The cases of a shelf open one after another. A mistake never blocks the way.
+  const available=(save,shelf,k)=>k===0||!!save[shelf][k-1];
+  const count=(save,shelf,what)=>save[shelf].filter(v=>what==='solved'?v===2:v>0).length;
   return {cases,limit,Session,available,count};
 })();
 if(typeof module!=='undefined')module.exports=Inquiry;

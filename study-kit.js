@@ -147,8 +147,35 @@ const Learn=(()=>{
     }else title(caption,x+w/2,cy,w-2,pressed?base:special?gold:paper,h>=29?2:1.5);
     target(id,caption==='Backspace'?'Стереть цифру':caption==='-'?'Сменить знак':caption,x,y,w,h);
   }
+  // A small table on paper: names on the left, figures in columns on the right.
+  // Columns share one width while it fits. Returns the bottom edge.
+  function sheet({heads,rows},left,right,top,dy){
+    const n=heads.length,names=Math.max(...rows.map(r=>measure(r[0],1,.25))),free=right-left+11-names;
+    const widths=size=>heads.map((h,i)=>Math.max(measure(h,1,.5),...rows.map(r=>measure(r[i+1],size,.5)))+11);
+    const size=dy>=17&&widths(1.5).reduce((a,b)=>a+b)<=free?1.5:1,own=widths(size);
+    const most=Math.max(...own),wide=n*most<=free?own.map(()=>most):own;
+    const column=i=>right-wide.slice(i+1).reduce((a,b)=>a+b,0),room=right-left-wide.reduce((a,b)=>a+b,0)+8;
+    heads.forEach((s,i)=>label(s,column(i),top,'#87606a',1,'right',.5));
+    rows.forEach((r,j)=>{
+      const v=top+10+j*dy,t=measure(r[0],size,.25)<=room?size:1;
+      if(j%2===0)box(left-5,v,right-left+10,dy-1,2,'#f3d9a866');
+      label(r[0],left,v+round((dy-7*t)/2),ink,t,'left',.25);
+      r.slice(1).forEach((s,i)=>label(s,column(i),v+round((dy-7*size)/2),'#2c5a9c',size,'right',.5));
+    });
+    return top+10+dy*rows.length;
+  }
+  // One of several answers: its number, the words and a tap area over the whole row.
+  function choice(id,index,words,x,y,w,h,c){
+    const on=hover===id,cy=y+round(h/2)-1,r=Math.min(9,Math.floor((h-5)/2)),slim=w<150,a=x+(slim?14:17);
+    row(id,x,y,w,h,c);
+    box(a-r,cy-r,2*r,2*r,3,on?gold:edge);
+    title(String(index+1),a,cy,15,on?base:c,1);
+    if(slim)centerText(words,x+26+(w-30)/2,y+1,w-31,h-4,on?gold:paper,1.5);
+    else centerText(words,x+31+(w-49)/2,y+1,w-55,h-4,on?gold:paper,1.5);
+    target(id,words,x,y,w,h);
+  }
   return {base,edge,plum,slate,text,jade,coral,sky,page,berry,frame,note,book,cup,star,tick,leaf,
-    button,arrow,bar,row,title,pill,hills,keyCap};
+    button,arrow,bar,row,title,pill,hills,keyCap,sheet,choice};
 })();
 
 if(typeof module!=='undefined')module.exports=Learn;

@@ -55,9 +55,10 @@ function mapTargetVisible(b){
   return b.right-b.left>=14&&b.bottom-b.top>=14;
 }
 const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
+const ModeRules=typeof module!=='undefined'?require('./modes.js'):Modes;
 // The rooms where Li trains the player: three workshops and the bureau.
 const trainingRoom=n=>n>=8&&n<=10||n===12;
-function districtStatus(s,n){return n===12?'training':n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
+function districtStatus(s,n){return n===12?ModeRules.open(s,'inquiry')?'training':'locked':n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
   if(n===11)return {title:'Речной вокзал',description:'Выбери рекламу для парома',state:'ferry',action:'К заданию'};
   if(n===12)return Bureau.info();
@@ -161,10 +162,16 @@ function trainingCap(x,y,c){
     rect(-1,-3,3,1,paper);
   });
 }
-function drawPracticeBadge(b,badge,active,locked){
+// Something here is new: a small round tag that nods now and then.
+function newTag(x,y){
+  const b=y-(reduced.matches||clock%1900>260?0:2);
+  oval(x,b,6,6,ink);oval(x,b,5,5,'#e8614a');oval(x-1,b-1,3,3,'#ff8a68');
+  rect(x-1,b-4,2,5,paper);rect(x-1,b+2,2,2,paper);
+}
+function drawPracticeBadge(b,badge,active,locked,fresh){
   const {x,y,w,h,text}=badge;
-  const c=active?gold:locked?'#acb9da':'#68ffe2';
-  const fill=locked?'#303652':'#113847',center=Math.max(x+10,Math.min(x+w-10,b.x));
+  const c=active||fresh?gold:locked?'#acb9da':'#68ffe2';
+  const fill=locked?'#303652':fresh?'#4b3440':'#113847',center=Math.max(x+10,Math.min(x+w-10,b.x));
   box(x-1,y,w+2,h+2,4,ink);
   poly(ink,center-7,y+h-1,center+7,y+h-1,center,y+h+6);
   box(x,y,w,h,4,c);
@@ -172,6 +179,7 @@ function drawPracticeBadge(b,badge,active,locked){
   poly(c,center-4,y+h-1,center+4,y+h-1,center,y+h+3);
   trainingCap(x+13,y+9,c);
   label(text,x+48,y+6,active?gold:locked?'#d3d9ea':'#f3fff3',1,'center',.5);
+  if(fresh)newTag(x+w-3,y+2);
 }
 // Extend the same button to the label, without stealing clicks on adjacent lots.
 function bindPracticeBadge(button,b,badge){
@@ -196,7 +204,7 @@ function mapMarker(n,b,state,s,badge){
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
-  if(badge){drawPracticeBadge(b,badge,on,locked);return;}
+  if(badge){drawPracticeBadge(b,badge,on,locked,ModeRules.news(save,n));return;}
   if(on){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);

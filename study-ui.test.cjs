@@ -6,14 +6,15 @@ const companies=require('./content.js').companies;
 const {Lesson}=require('./lesson.js');
 const DayStory=require('./first-day.js'),Progress=require('./progress.js'),Practice=require('./practice.js');
 const Inquiry=require('./inquiry.js'),TeaCases=require('./tea-cases.js'),Career=require('./career.js');
+const Modes=require('./modes.js'),Formula=require('./formula.js'),Archive=require('./archive.js');
 const sound=new Proxy({},{get:()=>()=>{}});
 function screen(){
   let seed=548;
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
   const env=vm.createContext({companies,DayStory,Progress,TeaCases,Career,
     Lesson:class extends Lesson{constructor(job,n){super(job,n,random);}},
-    Inquiry,BureauArt:{folder(){},emblem(){}},
-    Practice:{...Practice,Session:class extends Practice.Session{constructor(k,n){super(k,n,random);}}},
+    Inquiry,Archive,Modes,Formula,BureauArt:{folder(){},emblem(){}},Landmarks:{lock(){}},practiceShortcut:()=>({}),
+    Practice:{...Practice,Session:class extends Practice.Session{constructor(k,n,_,step){super(k,n,random,step);}}},
     keyboardRows:['qwertyuiop','asdfghjkl','zxcvbnm'],pressedKey:'',clock:9999,keyUntil:0,mode:'school',selection:0,hover:'',reduced:{matches:true},audio:sound,save:Progress.playtest(),
     CityPaint:{},announce(){},live:{},WorkshopArt:{emblem(){}},changeMode(mode){env.mode=mode;},
     keys:{blur(){}},makeRoom(){},dirty:true});
@@ -77,27 +78,44 @@ function screen(){
       }
       for(let a=0;a<3;a++){action('answer-'+a);action('teaBack');}
     }
-    for(let k=0;k<3;k++)for(let n=0;n<3;n++){
-      save.practice[k].runs=n;Workshop.enter(k);
+    // Every step of the practice rooms: open, closed and finished, with a right and a wrong answer.
+    const lab=id=>{Workshop.chooseItem(id);run(Workshop.draw);};
+    for(let k=0;k<3;k++)for(let step=0;step<3;step++)for(let n=0;n<9;n++){
+      Workshop.enter(k);run(Workshop.draw);
+      const row=save.practice[k+3*step];
+      row.runs=n%3;row.best=n%6;
+      save.playtest=false;run(Workshop.draw);save.playtest=true;
+      lab('lab-step-'+step);
       for(let q=0;q<5;q++){
-        run(Workshop.draw);
-        Workshop.chooseItem('lab-help');run(Workshop.draw);Workshop.chooseItem('lab-close');
-        if(k===1){Workshop.chooseItem('lab-key-1');Workshop.chooseItem('lab-check');}
-        else Workshop.chooseItem('lab-pick-0');
-        run(Workshop.draw);Workshop.chooseItem('lab-next');
+        lab('lab-help');lab('lab-close');
+        const at=(q+n)%3;
+        if(k===1&&step){
+          lab('lab-check');lab('lab-card-0');lab('lab-key-÷');lab('lab-card-1');lab('lab-key-=');
+          for(const key of ['×','000','÷','%','+','9','8','7','6','5','4','3','×','1','000','-','8','8','8','8'])lab('lab-key-'+key);
+          lab('lab-key-=');lab('lab-key-C');lab('lab-key-'+(at||9));lab('lab-check');
+        }else if(k===1){lab('lab-check');lab('lab-key-1');lab('lab-check');}
+        else lab('lab-pick-'+at);
+        lab('lab-next');
+        if(q===2){lab('lab-steps');lab('lab-step-'+step);}
       }
-      run(Workshop.draw);
     }
-    // Every folder, answer and result of the investigations, on the first and a later attempt.
+    // Every folder, answer and result on both shelves, on the first and a later attempt.
     const inspect=id=>{Bureau.chooseItem(id);run(Bureau.draw);};
-    for(const seen of [0,1,2]){
-      save.inquiry.fill(seen);Bureau.enter();run(Bureau.draw);run(Workshop.list);
-      for(let k=0;k<6;k++)for(let a=0;a<3;a++){
-        save.inquiry.fill(seen||1);save.inquiry[k]=seen;
-        inspect('inq-case-'+k);
-        for(let f=0;f<6;f++){inspect('inq-folder-'+(f+a)%6);inspect('inq-close');if(f===3)inspect('inq-more');}
-        inspect('inq-accuse');inspect('inq-desk');inspect('inq-accuse');
-        inspect('inq-pick-'+a);inspect('inq-next');inspect('inq-pick-'+(a+k)%3);inspect('inq-next');inspect('inq-list');
+    for(const shelf of ['inquiry','archive']){
+      Bureau.enter();inspect('inq-list');inspect('inq-tab-'+shelf);
+      for(const seen of [0,1,2]){
+        save[shelf].fill(seen);run(Bureau.draw);run(Workshop.list);
+        // A closed archive and closed buildings, then the full set again.
+        save.playtest=false;run(Bureau.draw);run(Workshop.list);save.playtest=true;
+        for(let k=0;k<6;k++)for(let a=0;a<3;a++){
+          save[shelf].fill(seen||1);save[shelf][k]=seen;
+          inspect('inq-case-'+k);
+          for(let f=0;f<6;f++){inspect('inq-folder-'+(f+a)%6);inspect('inq-close');if(f===3)inspect('inq-more');}
+          inspect('inq-accuse');inspect('inq-desk');inspect('inq-accuse');
+          inspect('inq-pick-'+a);inspect('inq-next');inspect('inq-pick-'+(a+k)%3);inspect('inq-next');
+          if(Bureau.session.phase!=='done')throw Error('Unfinished case '+shelf+k);
+          inspect('inq-list');
+        }
       }
     }
     for(let i=0;i<3;i++){Harbour.start();run(Harbour.draw);Harbour.chooseItem('port-1');run(Harbour.draw);}

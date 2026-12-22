@@ -465,7 +465,7 @@ function studyUI(){
     bar(a+91,foot+bh/2-2,w-228,Math.min(checkDuration,age),checkDuration);
   }else if(l.step==='done'){
     const passed=save.lessons[studyJob.id].filter(Boolean).length;
-    const next=l.opened?'Открыто · '+l.opened:passed===3?'Собеседование доступно':'Уроков по теме · '+passed+' / 3';
+    const next=passed===3?'Собеседование доступно':'Уроков по теме · '+passed+' / 3';
     const ht=large?78:58;
     note(a,y+8,inner,ht);
     Learn.star(a+21,y+25);Learn.star(a+inner-22,y+25);
@@ -479,8 +479,7 @@ function studyUI(){
       tick(u,cy+9);
     });
     const third=(inner-10)/3;
-    if(l.opened)button('locateLesson','На карте',a,foot,third,bh,false,'Показать на карте · '+l.opened);
-    else button('menu','Карта',a,foot,third,bh);
+    button('menu','Карта',a,foot,third,bh);
     button('catalogue','К урокам',a+5+third,foot,third,bh);
     if(DayStory.exercise(save.firstDay,l))button('day-exercise','Задача Ли',a+10+third*2,foot,third,bh,true);
     else button('teaCourse','Кейс',a+10+third*2,foot,third,bh,true,'Разобрать кейс по этому уроку');
@@ -600,11 +599,8 @@ function studyKey(key){
   if(result==='correct')audio.mentor(2,true);
   if(result==='hint'&&lesson.misses===2)audio.mentor(2);
   if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1){
-    const locks=Practice.rooms.map((_,i)=>Practice.status(save,i));
     lesson.newCredit=!save.lessons[studyJob.id][lesson.number];
     Progress.recordLesson(save,studyJob.id,lesson.number);
-    lesson.newRoom=Practice.rooms.findIndex((_,i)=>locks[i]==='locked'&&Practice.status(save,i)==='training');
-    lesson.opened=Practice.rooms[lesson.newRoom]?.title;
   }
   studyTime=clock;dirty=true;
   live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
@@ -613,7 +609,7 @@ function studyAnnouncement(){
   if(mode==='school'&&topicPicker)return 'Выбери тему. Стрелки или цифры от 1 до 7.';
   if(mode==='school')return 'Мастер Ли. Термины и курс. '+studyJob.company+'. '+(Progress.status(save,studyJob.id)==='locked'?'Доступен только просмотр.':'Выбери урок или термин.');
   if(lesson.step==='check')return 'Время проверки. Вспомни пять терминов. Время не ограничено.';
-  if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ')+(lesson.newCredit?'. Изучено терминов '+Career.knowledge(save).learned:'')+(lesson.opened?'. Открыто '+lesson.opened:'');
+  if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ')+(lesson.newCredit?'. Изучено терминов '+Career.knowledge(save).learned:'');
   const t=lesson.term;
   if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,DayStory.exampleFor(save.firstDay,lesson)][lesson.card];
   const q=lesson.question;

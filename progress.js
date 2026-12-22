@@ -28,13 +28,15 @@ const Progress=(()=>{
       const invited=id==='ads'&&day.invited(data?.firstDay)&&data?.lessons?.ads?.[0]===true;
       save.lessons[id]=[0,1,2].map(i=>passed&&!invited||data?.lessons?.[id]?.[i]===true);
     }
-    save.practice=Array.from({length:3},(_,i)=>{
+    // Three rooms, then the same rooms on their second and third step.
+    save.practice=Array.from({length:9},(_,i)=>{
       const row=data?.practice?.[i];
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
     // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
-    save.inquiry=Array.from({length:6},(_,i)=>[1,2].includes(data?.inquiry?.[i])?data.inquiry[i]:0);
+    for(const shelf of ['inquiry','archive'])
+      save[shelf]=Array.from({length:6},(_,i)=>[1,2].includes(data?.[shelf]?.[i])?data[shelf][i]:0);
     const checkpoint=day.restore(data?.firstDay);
     if(checkpoint){
       // A corrupt checkpoint must not skip the first lesson.
@@ -89,11 +91,12 @@ const Progress=(()=>{
     write(save,storage);
   }
   // Only the first attempt counts, because the answer is known after it.
-  function recordInquiry(save,k,solved,storage){
-    if(save.inquiry[k]!==0||k&&!save.inquiry[k-1])return false;
-    save.inquiry[k]=solved?2:1;write(save,storage);
+  function recordCase(save,shelf,k,solved,storage){
+    const row=save[shelf];
+    if(row[k]!==0||k&&!row[k-1])return false;
+    row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {recordInquiry,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  return {recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

@@ -203,6 +203,16 @@ function mapMarker(n,b,state,s,badge){
     poly(gold,b.x-5,cy-6,b.x+6,cy-6,b.x,cy);
   }
 }
+// The way into the like-catching game, outside the numbered career buildings.
+function arcadeSign(place){
+  if(!place)return;
+  const {cx,sign:{x,y,w,h}}=place,on=hover==='likes-enter',c=on?gold:'#ff9fc4';
+  box(x-1,y,w+2,h+2,4,ink);poly(ink,cx-7,y+h-1,cx+7,y+h-1,cx,y+h+6);
+  box(x,y,w,h,4,c);box(x+1,y+1,w-2,h-2,3,'#3c1f44');poly(c,cx-4,y+h-1,cx+4,y+h-1,cx,y+h+3);
+  sprite(x+7,y+3,Pastimes.thumb,{w:c,g:c});
+  label('Лайки',x+43,y+6,on?gold:'#fff0f5',1,'center',.5);
+  target('likes-enter','Лента лайков · мини-игра',place.x,place.y,place.w,place.h);
+}
 function vacancyCard(info,layout){
   if(info.state==='ferry'){Harbour.card(layout);return;}
   if(info.inquiry){Bureau.card(layout);return;}
@@ -285,6 +295,7 @@ function cityUI(){
     if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
   ctx.restore();
+  arcadeSign(Pastimes.entrance(layout,view));
   CitySecrets.controls(layout,view);
   CityCamera.controls();
   Atlas.shortcut(layout);

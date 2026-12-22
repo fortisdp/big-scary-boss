@@ -39,7 +39,7 @@ function target(id,caption,x,y,w,h) {
     const el=document.createElement('button');
     el.type='button';
     el.dataset.action=id;
-    if(id.startsWith('place')||id.startsWith('secret-'))el.className='city-target';
+    if(id.startsWith('place')||id.startsWith('secret-')||id==='likes-enter')el.className='city-target';
     el.addEventListener('click',event=>{
       if(mode==='lobby'&&id.startsWith('place')&&event.pointerType==='touch'&&tapped!==Number(id.slice(5))){
         tapped=selection=Number(id.slice(5));CityCamera.reveal(selection);dirty=true;return;
@@ -81,8 +81,8 @@ function inTeaRoom(){return mode==='school'||mode==='lesson'||mode==='course';}
 function makeRoom(){
   // The city uses a denser pixel grid than the close-up interview scenes.
   const city=mode==='lobby';
-  stage.classList.toggle('map',city);
-  const viewport=city?cityLayout(W,H):{width:W,height:H};
+  stage.classList.toggle('map',city);stage.classList.toggle('catching',mode==='likes');
+  const viewport=city?cityLayout(W,H):mode==='likes'?LikeStage.view():{width:W,height:H};
   if(city){
     CityCamera.prepare(viewport);
     cityBackground();
@@ -103,6 +103,7 @@ function makeRoom(){
   else if(mode==='prologue')DayComic.backdrop();
   else if(mode==='practice')Workshop.backdrop();
   else if(mode==='inquiry')Bureau.backdrop();
+  else if(mode==='likes')LikeStage.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
@@ -139,6 +140,7 @@ function resize(){
   // Very dense screens draw at half density and let the browser double it exactly.
   const dense=devicePixelRatio||1,cut=Math.ceil(scale*dense/6);
   ui.width=round(round(W*scale)*dense/cut);ui.height=round(round(H*scale)*dense/cut);
+  if(mode==='likes')LikeStage.resized();
   makeRoom();dirty=true;
 }
 function announce(){
@@ -147,6 +149,7 @@ function announce(){
   else if(mode==='prologue')live.textContent=DayComic.description();
   else if(mode==='practice')live.textContent=Workshop.description();
   else if(mode==='inquiry')live.textContent=Bureau.description();
+  else if(mode==='likes')live.textContent=LikeStage.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
@@ -202,6 +205,7 @@ function choose(id) {
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
   else if(mode==='inquiry'||mode==='lobby'&&id.startsWith('inq-'))Bureau.chooseItem(id);
+  else if(mode==='likes'||mode==='lobby'&&id==='likes-enter')LikeStage.chooseItem(id);
   else if(mode==='practice'||mode==='lobby'&&(Workshop.directory||id.startsWith('lab-')))Workshop.chooseItem(id);
   else if(mode==='title')TitleScreen.chooseItem(id);
   else if(mode==='prologue')DayComic.chooseItem(id);
@@ -360,6 +364,10 @@ document.addEventListener('keydown',e=>{
     if(Bureau.keypress(key))e.preventDefault();
     return;
   }
+  if(mode==='likes'){
+    if(LikeStage.keypress(key))e.preventDefault();
+    return;
+  }
   if(mode==='course'){
     if(LiCourse.keypress(key))e.preventDefault();
     return;
@@ -474,6 +482,7 @@ function finishUI(){
 }
 function draw() {
   if(Volume.open&&!dirty)return;
+  if(mode==='likes'){LikeStage.draw();return;}
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
     if(!dirty&&reduced.matches&&(mode==='title'||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
@@ -566,6 +575,7 @@ function frame(now) {
     clock+=dt;
     updateTimer(now);
     if(mode==='prologue')DayComic.update();
+    if(mode==='likes')LikeStage.tick(dt);
     if(mode==='intro')entryAudio(storyboard[slide],clock-slideTime);
     if(mode==='lesson'&&lesson.step==='check'){
       const age=clock-studyTime;
@@ -587,6 +597,7 @@ function frame(now) {
   const day=mode==='prologue';
   audio.cityMusic(!document.hidden&&mode==='lobby');
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
+  LikeStage.music(!document.hidden&&mode==='likes');
   audio.rain(!document.hidden&&mode==='inquiry');
   audio.studyMusic(!document.hidden&&(inTeaRoom()||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
@@ -612,5 +623,7 @@ function bindPages(){
     else choose(dx<0?'forward':'backCard');
   });
 }
-bindPages();CityCamera.bind();resize();announce();TitleScreen.boot();draw();
+bindPages();CityCamera.bind();LikeStage.bind();resize();announce();TitleScreen.boot();
+if(query.get('likes')==='1')LikeStage.enter();
+draw();
 requestAnimationFrame(frame);

@@ -102,8 +102,8 @@ const Learn=(()=>{
     box(x,y,w,h-4,4,primary?'#ff9849':on?'#c29eb0':'#78638c');
     box(x+1,y+1,w-2,h-6,3,face);
     rect(x+4,y+1,w-8,1,primary?'#fff2a4':'#9684ac');
-    const arrowOn=dir&&measure(caption,1.5,.5)<w-24;
-    const size=measure(caption,1.5,.5)<w-7?1.5:1;
+    const arrowOn=dir&&measure(caption,1.5,.5)<w-28;
+    const size=[1.5,1.25].find(n=>measure(caption,n,.5)<w-11)||1;
     const cy=y+round(h/2)-2;
     if(caption)label(caption,x+w/2-(arrowOn?dir*5:0),cy-round(3.5*size),c,size,'center',.5);
     if(arrowOn||!caption)arrow(!caption?x+w/2:dir>0?x+w-13:x+11,cy-1,c,dir);
@@ -125,7 +125,7 @@ const Learn=(()=>{
     }
   }
   function title(str,x,y,width,c=paper,max=1.5,align='center'){
-    const size=measure(str,max,.5)<=width?max:measure(str,1.5,.5)<=width?1.5:1;
+    const size=[max,1.5,1.25].find(n=>n<=max&&measure(str,n,.5)<=width)||1;
     label(str,x,y-round(size*3.5),c,size,align,.5);
   }
   function pill(str,x,y,c=gold){

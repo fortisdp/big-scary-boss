@@ -134,14 +134,33 @@ function bubbleFrame(x,y,w,h,down) {
     rect(7,h-6,w-14,1,'#ffdda2');
   });
 }
+// Thousands, dashes and one-letter words stay with their neighbours.
+function glue(text){
+  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽/=])/g,'\u00a0')
+    .replace(/(^|[ \u00a0])([а-яА-Я]) /g,'$1$2\u00a0');
+}
 function wrap(text,width,size,weight=.5){
+  if(text.includes('\n'))return text.split('\n').flatMap(s=>wrap(s,width,size,weight));
   const lines=[''];
+  text=glue(text);
   for(const word of text.split(' ')){
     const last=lines.at(-1);
     if(last&&measure(last+' '+word,size,weight)>width)lines.push(word);
     else lines[lines.length-1]=(last?last+' ':'')+word;
   }
   return lines;
+}
+// The same number of lines at the narrowest width, so no word is left alone.
+function balanced(text,width,size,weight=.5){
+  if(text.includes('\n'))return text.split('\n').flatMap(s=>balanced(s,width,size,weight));
+  let rows=wrap(text,width,size,weight);
+  if(rows.length<2)return rows;
+  for(let w=width-6;w>width*.55;w-=6){
+    const next=wrap(text,w,size,weight);
+    if(next.length>rows.length||next.some(row=>measure(row,size,weight)>w))break;
+    rows=next;
+  }
+  return rows;
 }
 function speech(W,top,game,miss,age,tall,reply) {
   const small=W<407;
@@ -161,11 +180,12 @@ function speech(W,top,game,miss,age,tall,reply) {
       label(code,mid,small?7:10,miss?'#b3243c':'#cd402f',smallTitle?2:3,'center',1);
       const available=w-14;
       let size=1.5,lines=wrap(game.question.clue,available,size);
-      if(lines.length>(small?2:4)||lines.some(s=>measure(s,size,.5)>available)){size=1;lines=wrap(game.question.clue,available,size);}
+      while(size>1&&(lines.length>(small?2:size>1.25?3:4)||lines.some(s=>measure(s,size,.5)>available))){size-=.25;lines=wrap(game.question.clue,available,size);}
+      lines=balanced(game.question.clue,available,size);
       const lineH=size*7+(lines.length===4?2:3);
       const cy=smallTitle?35:small?46:60;
       const start=round(cy-(lines.length*lineH)/2);
-      lines.forEach((row,i)=>label(row,mid,start+i*lineH,ink,size,'center',.5));
+      lines.forEach((row,i)=>richLabel(row,mid,start+i*lineH,ink,size,'center',.5));
     }else if(game.phase==='correct'){
       const maxHeight=h-14;
       for(const size of [2,1.5,1]){
@@ -269,8 +289,8 @@ function action(id,caption,x,y,w,primary=false,accessible=caption,h=25) {
   box(x,y,w,h-1,3,primary?'#c36b2b':'#596994');
   box(x+1,y+1,w-2,h-5,2,fill);
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
-  const s=measure(caption,1.5,.5)<w-10?1.5:1;
-  label(caption,x+w/2,y+round((h-25)/2)+(s===1?8:6),primary?ink:paper,s,'center',.5);
+  const s=[1.5,1.25].find(n=>measure(caption,n,.5)<w-10)||1;
+  label(caption,x+w/2,y+round((h-25)/2)+(s<1.5?s===1?8:7:6),primary?ink:paper,s,'center',.5);
   target(id,accessible,x,y,w,h);
 }
 function pauseCard(W,H,game) {
@@ -279,10 +299,10 @@ function pauseCard(W,H,game) {
   rect(0,0,W,H,'#100e24ab');panel(x,y,w,209,true);
   label('ПАУЗА',mid,y+12,paper,2,'center',1);
   label(game.job.company,mid,y+33,gold,1.5,'center',.5);
-  label('Расшифруйте сокращение по-английски.',mid,y+54,paper,1,'center',.5);
-  label('Скорость даёт до ×2, серия ещё до ×2.',mid,y+68,paper,1,'center',.5);
-  label('Промах или тайм-аут обнуляет серию.',mid,y+82,'#ff9982',1,'center',.5);
-  label('За ответ 100 очков, без ошибок 150.',mid,y+96,mint,1,'center',.5);
+  const rules=[['Расшифруйте сокращение по-английски.',paper],['Скорость даёт до ×2, серия ещё до ×2.',paper],
+    ['Промах или тайм-аут обнуляет серию.','#ff9982'],['За ответ 100 очков, без ошибок 150.',mint]];
+  const size=rules.every(([s])=>measure(s,1.25,.5)<=w-24)?1.25:1;
+  rules.forEach(([s,c],i)=>label(s,mid,y+53+i*14,c,size,'center',.5));
   action('resume','Продолжить',x+14,y+113,w-28,true);
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);

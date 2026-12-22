@@ -872,9 +872,28 @@ if(typeof module!=='undefined')module.exports={Lesson};
 const ink = '#201b32', paper = '#fff3ce', gold = '#ffce58', ice = '#bcd2e6';
 let ctx;
 const round = Math.round;
+// The interface canvas has one cell per screen pixel. Edges drawn there land on whole
+// screen pixels at any window size, so nothing is blurred or doubled by scaling.
+let crisp=null;
+function sharpen(canvas,width,height){
+  crisp=canvas.getContext('2d');
+  crisp.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+  crisp.imageSmoothingEnabled=false;
+  crisp.clearRect(0,0,width,height);
+  return crisp;
+}
 function rect(x,y,w,h,col) {
   ctx.fillStyle = col;
-  ctx.fillRect(round(x),round(y),round(w),round(h));
+  x=round(x);y=round(y);w=round(w);h=round(h);
+  if(ctx===crisp){
+    const {a,b,c,d,e,f}=ctx.getTransform();
+    if(!b&&!c){
+      const left=round(a*x+e),top=round(d*y+f);
+      ctx.fillRect((left-e)/a,(top-f)/d,(round(a*(x+w)+e)-left)/a,(round(d*(y+h)+f)-top)/d);
+      return;
+    }
+  }
+  ctx.fillRect(x,y,w,h);
 }
 function line(x,y,X,Y,col,weight=1) {
   x=round(x); y=round(y); X=round(X); Y=round(Y);
@@ -943,9 +962,9 @@ const glyphs = {
   ' ':[0], '.':[0,0,0,0,0,0,4], ',':[0,0,0,0,0,4,4,8], '!':[4,4,4,4,4,0,4],
   '…':[0,0,0,0,0,0,21], '₽':[15,9,9,15,8,30,8],
   '?':[14,17,1,2,4,0,4], '/':[1,1,2,4,8,16,16], '-':[0,0,0,31,0,0,0],
-  '×':[0,17,10,4,10,17,0], '+':[0,4,4,31,4,4,0], '·':[0,0,0,4,0,0,0], '%':[17,1,2,4,8,16,17],
-  '0':[14,17,19,21,25,17,14], '1':[4,12,4,4,4,4,14], '2':[14,17,1,2,4,8,31],
-  '3':[30,1,1,14,1,1,30], '4':[2,6,10,18,31,2,2], '5':[31,16,16,30,1,17,14],
+  '×':[0,17,10,4,10,17,0], '+':[0,4,4,31,4,4,0], '·':[0,0,0,4,0,0,0], '%':[24,25,2,4,8,19,3],
+  '0':[14,17,17,17,17,17,14], '1':[4,12,4,4,4,4,14], '2':[14,17,1,2,4,8,31],
+  '3':[31,2,4,2,1,17,14], '4':[2,6,10,18,31,2,2], '5':[31,16,16,30,1,17,14],
   '6':[6,8,16,30,17,17,14], '7':[31,1,2,4,8,8,8], '8':[14,17,17,14,17,17,14],
   '9':[14,17,17,15,1,2,12],
   A:[14,17,17,31,17,17,17], B:[30,17,17,30,17,17,30], C:[14,17,16,16,16,17,14],
@@ -957,15 +976,15 @@ const glyphs = {
   S:[15,16,16,14,1,1,30], T:[31,4,4,4,4,4,4], U:[17,17,17,17,17,17,14],
   V:[17,17,17,17,17,10,4], W:[17,17,17,21,21,21,10], X:[17,17,10,4,10,17,17],
   Y:[17,17,10,4,4,4,4], Z:[31,1,2,4,8,16,31],
-  Б:[31,16,16,30,17,17,30], Г:[31,16,16,16,16,16,16], Д:[7,9,9,9,9,31,17],
-  Ё:[10,0,31,16,30,16,31], Ж:[21,21,21,14,21,21,21], З:[30,1,1,14,1,1,30],
-  И:[17,17,19,21,25,17,17], Й:[10,4,17,19,21,25,17], Л:[7,9,9,9,9,9,17],
+  Б:[31,16,16,30,17,17,30], Г:[31,16,16,16,16,16,16], Д:[6,10,10,10,10,31,17],
+  Ё:[10,0,31,16,16,30,16,16,31], Ж:[21,21,21,14,21,21,21], З:[14,17,1,6,1,17,14],
+  И:[17,17,19,21,25,17,17], Й:[10,4,17,17,19,21,25,17,17], Л:[7,9,9,9,9,9,17],
   П:[31,17,17,17,17,17,17], У:[17,17,17,15,1,17,14], Ф:[4,14,21,21,21,14,4],
   Ц:[18,18,18,18,18,31,1], Ч:[17,17,17,15,1,1,1], Ш:[21,21,21,21,21,21,31],
   Щ:[21,21,21,21,21,31,1], Ъ:[24,8,8,14,9,9,14], Ы:[17,17,17,29,21,21,29],
-  Ь:[16,16,16,30,17,17,30], Э:[14,17,1,15,1,17,14], Ю:[18,21,21,29,21,21,18],
+  Ь:[16,16,16,30,17,17,30], Э:[14,17,1,7,1,17,14], Ю:[18,21,21,29,21,21,18],
   Я:[15,17,17,15,5,9,17],
-  a:[0,0,14,1,15,17,15], b:[16,16,30,17,17,17,30], c:[0,0,15,16,16,16,15],
+  a:[0,0,14,1,15,17,15], b:[16,16,30,17,17,17,30], c:[0,0,14,17,16,17,14],
   d:[1,1,15,17,17,17,15], e:[0,0,14,17,31,16,14], f:[6,9,8,30,8,8,8],
   g:[0,0,15,17,17,17,15,1,14], h:[16,16,30,17,17,17,17], i:[4,0,4,4,4,4,4],
   j:[2,0,2,2,2,2,2,18,12], k:[16,16,18,20,24,20,18], l:[8,8,8,8,8,8,4],
@@ -975,16 +994,19 @@ const glyphs = {
   v:[0,0,17,17,17,10,4], w:[0,0,17,17,21,21,10], x:[0,0,17,10,4,10,17],
   y:[0,0,17,17,17,17,15,1,14], z:[0,0,31,2,4,8,31],
   б:[3,12,16,30,17,17,14], в:[0,0,30,17,30,17,30], г:[0,0,31,16,16,16,16],
-  д:[0,0,7,9,9,9,31,17], ё:[10,0,14,17,31,16,14], ж:[0,0,21,21,14,21,21],
-  з:[0,0,30,1,14,1,30], и:[0,0,17,19,21,25,17], й:[10,4,17,19,21,25,17],
+  д:[0,0,6,10,10,10,31,17], ё:[10,0,14,17,31,16,14], ж:[0,0,21,21,14,21,21],
+  з:[0,0,14,17,6,17,14], и:[0,0,17,19,21,25,17], й:[10,4,17,19,21,25,17],
   к:[0,0,17,18,28,18,17], л:[0,0,7,9,9,9,17], м:[0,0,17,27,21,17,17],
   н:[0,0,17,17,31,17,17], п:[0,0,31,17,17,17,17], т:[0,0,31,4,4,4,4],
   у:[0,0,17,17,17,17,15,1,14], ф:[4,4,14,21,21,21,14,4,4], ц:[0,0,18,18,18,18,31,1],
   ч:[0,0,17,17,15,1,1], ш:[0,0,21,21,21,21,31], щ:[0,0,21,21,21,21,31,1],
   ъ:[0,0,24,8,14,9,14], ы:[0,0,17,17,29,21,29], ь:[0,0,16,16,30,17,30],
-  э:[0,0,30,1,15,1,30], ю:[0,0,18,21,29,21,18], я:[0,0,15,17,15,9,17]
+  э:[0,0,14,17,7,17,14], ю:[0,0,18,21,29,21,18], я:[0,0,15,17,15,9,17]
 };
 [...'АВСЕНКМОРТХасеорх'].forEach((c,i)=>glyphs[c]=glyphs['ABCEHKMOPTXaceopx'[i]]);
+glyphs['\u00a0']=glyphs[' '];
+// Capital accents sit above the cap line instead of squeezing the letter.
+const rise={'Й':2,'Ё':2};
 const font = {};
 for(const [char,rows] of Object.entries(glyphs)) {
   const cols = rows.reduce((a,b)=>a|b,0);
@@ -995,7 +1017,7 @@ for(const [char,rows] of Object.entries(glyphs)) {
     let start=-1;
     for(let x=0;x<=5;x++) {
       if(row & (16>>x)) { if(start===-1) start=x; }
-      else if(start!==-1){ runs.push([start-left,y,x-start]); start=-1; }
+      else if(start!==-1){ runs.push([start-left,y-(rise[char]||0),x-start]); start=-1; }
     }
   });
   font[char]={width,runs};
@@ -1004,17 +1026,107 @@ function advance(ch,size=1,weight=0) { return ((font[ch]||font['?']).width+1)*si
 function measure(msg,size=1,weight=0) {
   return [...msg].reduce((n,ch)=>n+advance(ch,size,weight),-size);
 }
-function label(msg,x,y,col,size=1,align='left',weight=0) {
+// Fit a letter to screen pixels: every stem of a given text size gets the same width,
+// and steps between diagonal cells are filled with a half-step for a smoother curve.
+const fitted=new Map();
+function fitGlyph(ch,cx,cy,extra){
+  const id=ch+cx+' '+cy+' '+extra;
+  let out=fitted.get(id);
+  if(out)return out;
+  if(fitted.size>6000)fitted.clear();
+  out=[];
+  const {runs}=font[ch]||font['?'];
+  const bar=Math.max(1,round(cy)),stem=Math.max(1,round(cx))+extra;
+  const half=Math.max(1,Math.floor(Math.min(bar,stem)/2));
+  const X=i=>round(i*cx),Y=j=>round(j*cy);
+  const on=(i,j)=>runs.some(([a,b,n])=>b===j&&i>=a&&i<a+n);
+  for(const [a,j,n] of runs){
+    out.push([X(a),Y(j),X(a+n-1)+stem-X(a),bar]);
+    for(let i=a;i<a+n;i++){
+      // Close the rounding gap between two cells of one stem.
+      if(on(i,j+1)&&Y(j+1)>Y(j)+bar)out.push([X(i),Y(j)+bar,stem,Y(j+1)-Y(j)-bar]);
+      if(on(i,j+1))continue;
+      for(const s of [-1,1])if(on(i+s,j+1)&&!on(i+s,j)){
+        const y=Y(j+1);
+        if(s>0)out.push([X(i)+stem,y-half,half,half],[X(i+1)-half,y,half,half]);
+        else out.push([X(i)-half,y-half,half,half],[X(i-1)+stem,y,half,half]);
+      }
+    }
+  }
+  fitted.set(id,out);
+  return out;
+}
+function label(msg,x,y,col,size=1,align='left',weight=0,tint) {
   const width = measure(msg,size,weight);
   if(align==='center') x-=width/2;
   if(align==='right') x-=width;
   x=round(2*x)/2;
   ctx.fillStyle=col;
+  if(ctx===crisp){
+    const m=ctx.getTransform(),{a,b,c,d,e,f}=m;
+    if(a>0&&d>0&&!b&&!c){
+      const cx=size*a,cy=size*d,top=round(d*y+f);
+      const extra=weight>.5?round(weight*a):weight?Math.max(1,round(weight*a/2)):0;
+      ctx.setTransform(1,0,0,1,0,0);
+      [...msg].forEach((ch,i)=>{
+        if(tint)ctx.fillStyle=tint[i]||col;
+        const left=round(a*x+e);
+        for(const [u,v,w,h] of fitGlyph(ch,cx,cy,extra))ctx.fillRect(left+u,top+v,w,h);
+        x+=advance(ch,size,weight);
+      });
+      ctx.setTransform(m);
+      return;
+    }
+  }
   for(const ch of msg){
     for(const [dx,dy,len] of (font[ch]||font['?']).runs)
       ctx.fillRect(x+dx*size,y+dy*size,len*size+weight,size);
     x+=advance(ch,size,weight);
   }
+}
+
+// Two marker colours are used in every trainer: terms and numbers. On paper a term also
+// gets a highlighter stroke. Verdict colours (green, coral) are never used for them.
+const markers={
+  paper:{term:'#b02a37',number:'#1b5f96',stroke:'#ffd98c'},
+  dark:{term:gold,number:'#91dffa'}
+};
+const markWord=/(?<![\w:])(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
+const markNumber=/(?<![\w:,])\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽])?(?![\w:])/g;
+function markText(msg){
+  const list=[];
+  for(const [kind,re] of [['term',markWord],['number',markNumber]])
+    for(const m of msg.matchAll(re))list.push({kind,start:m.index,end:m.index+m[0].length});
+  return list;
+}
+function richLabel(msg,x,y,col,size=1,align='left',weight=0,marks=markText(msg)){
+  const set=col===ink?markers.paper:[paper,'#d4cfec'].includes(col)?markers.dark:null;
+  if(!set||!marks.length){label(msg,x,y,col,size,align,weight);return;}
+  const width=measure(msg,size,weight),tint=[];
+  const left=align==='center'?x-width/2:align==='right'?x-width:x;
+  for(const {kind,start,end} of marks){
+    for(let i=start;i<end;i++)tint[i]=set[kind];
+    if(kind==='term'&&set.stroke){
+      const a=left+(start?measure(msg.slice(0,start),size,weight)+size:0);
+      rect(a-1,y+2*size,measure(msg.slice(start,end),size,weight)+3,6*size,set.stroke);
+    }
+  }
+  label(msg,x,y,col,size,align,weight,tint);
+}
+// Which letters of the English phrase make up the abbreviation: Lifetime Value -> LTV.
+function termMarks(code,full){
+  const out=[],text=full.toUpperCase();
+  let pos=0;
+  for(const c of code.toUpperCase()){
+    const ch=c==='2'?'T':c;
+    let hit=-1;
+    for(let i=pos;i<text.length&&hit<0;i++)
+      if(text[i]===ch&&(!i||/[^A-Z0-9]/.test(text[i-1]))&&!/^AND\b/.test(text.slice(i)))hit=i;
+    if(hit<0)hit=text.indexOf(ch,pos);
+    if(hit<0)continue;
+    out.push(hit);pos=hit+1;
+  }
+  return out;
 }
 
 </script>
@@ -9866,8 +9978,8 @@ const Learn=(()=>{
     box(x,y,w,h-4,4,primary?'#ff9849':on?'#c29eb0':'#78638c');
     box(x+1,y+1,w-2,h-6,3,face);
     rect(x+4,y+1,w-8,1,primary?'#fff2a4':'#9684ac');
-    const arrowOn=dir&&measure(caption,1.5,.5)<w-24;
-    const size=measure(caption,1.5,.5)<w-7?1.5:1;
+    const arrowOn=dir&&measure(caption,1.5,.5)<w-28;
+    const size=[1.5,1.25].find(n=>measure(caption,n,.5)<w-11)||1;
     const cy=y+round(h/2)-2;
     if(caption)label(caption,x+w/2-(arrowOn?dir*5:0),cy-round(3.5*size),c,size,'center',.5);
     if(arrowOn||!caption)arrow(!caption?x+w/2:dir>0?x+w-13:x+11,cy-1,c,dir);
@@ -9889,7 +10001,7 @@ const Learn=(()=>{
     }
   }
   function title(str,x,y,width,c=paper,max=1.5,align='center'){
-    const size=measure(str,max,.5)<=width?max:measure(str,1.5,.5)<=width?1.5:1;
+    const size=[max,1.5,1.25].find(n=>n<=max&&measure(str,n,.5)<=width)||1;
     label(str,x,y-round(size*3.5),c,size,align,.5);
   }
   function pill(str,x,y,c=gold){
@@ -10089,14 +10201,33 @@ function bubbleFrame(x,y,w,h,down) {
     rect(7,h-6,w-14,1,'#ffdda2');
   });
 }
+// Thousands, dashes and one-letter words stay with their neighbours.
+function glue(text){
+  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽/=])/g,'\u00a0')
+    .replace(/(^|[ \u00a0])([а-яА-Я]) /g,'$1$2\u00a0');
+}
 function wrap(text,width,size,weight=.5){
+  if(text.includes('\n'))return text.split('\n').flatMap(s=>wrap(s,width,size,weight));
   const lines=[''];
+  text=glue(text);
   for(const word of text.split(' ')){
     const last=lines.at(-1);
     if(last&&measure(last+' '+word,size,weight)>width)lines.push(word);
     else lines[lines.length-1]=(last?last+' ':'')+word;
   }
   return lines;
+}
+// The same number of lines at the narrowest width, so no word is left alone.
+function balanced(text,width,size,weight=.5){
+  if(text.includes('\n'))return text.split('\n').flatMap(s=>balanced(s,width,size,weight));
+  let rows=wrap(text,width,size,weight);
+  if(rows.length<2)return rows;
+  for(let w=width-6;w>width*.55;w-=6){
+    const next=wrap(text,w,size,weight);
+    if(next.length>rows.length||next.some(row=>measure(row,size,weight)>w))break;
+    rows=next;
+  }
+  return rows;
 }
 function speech(W,top,game,miss,age,tall,reply) {
   const small=W<407;
@@ -10116,11 +10247,12 @@ function speech(W,top,game,miss,age,tall,reply) {
       label(code,mid,small?7:10,miss?'#b3243c':'#cd402f',smallTitle?2:3,'center',1);
       const available=w-14;
       let size=1.5,lines=wrap(game.question.clue,available,size);
-      if(lines.length>(small?2:4)||lines.some(s=>measure(s,size,.5)>available)){size=1;lines=wrap(game.question.clue,available,size);}
+      while(size>1&&(lines.length>(small?2:size>1.25?3:4)||lines.some(s=>measure(s,size,.5)>available))){size-=.25;lines=wrap(game.question.clue,available,size);}
+      lines=balanced(game.question.clue,available,size);
       const lineH=size*7+(lines.length===4?2:3);
       const cy=smallTitle?35:small?46:60;
       const start=round(cy-(lines.length*lineH)/2);
-      lines.forEach((row,i)=>label(row,mid,start+i*lineH,ink,size,'center',.5));
+      lines.forEach((row,i)=>richLabel(row,mid,start+i*lineH,ink,size,'center',.5));
     }else if(game.phase==='correct'){
       const maxHeight=h-14;
       for(const size of [2,1.5,1]){
@@ -10224,8 +10356,8 @@ function action(id,caption,x,y,w,primary=false,accessible=caption,h=25) {
   box(x,y,w,h-1,3,primary?'#c36b2b':'#596994');
   box(x+1,y+1,w-2,h-5,2,fill);
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
-  const s=measure(caption,1.5,.5)<w-10?1.5:1;
-  label(caption,x+w/2,y+round((h-25)/2)+(s===1?8:6),primary?ink:paper,s,'center',.5);
+  const s=[1.5,1.25].find(n=>measure(caption,n,.5)<w-10)||1;
+  label(caption,x+w/2,y+round((h-25)/2)+(s<1.5?s===1?8:7:6),primary?ink:paper,s,'center',.5);
   target(id,accessible,x,y,w,h);
 }
 function pauseCard(W,H,game) {
@@ -10234,10 +10366,10 @@ function pauseCard(W,H,game) {
   rect(0,0,W,H,'#100e24ab');panel(x,y,w,209,true);
   label('ПАУЗА',mid,y+12,paper,2,'center',1);
   label(game.job.company,mid,y+33,gold,1.5,'center',.5);
-  label('Расшифруйте сокращение по-английски.',mid,y+54,paper,1,'center',.5);
-  label('Скорость даёт до ×2, серия ещё до ×2.',mid,y+68,paper,1,'center',.5);
-  label('Промах или тайм-аут обнуляет серию.',mid,y+82,'#ff9982',1,'center',.5);
-  label('За ответ 100 очков, без ошибок 150.',mid,y+96,mint,1,'center',.5);
+  const rules=[['Расшифруйте сокращение по-английски.',paper],['Скорость даёт до ×2, серия ещё до ×2.',paper],
+    ['Промах или тайм-аут обнуляет серию.','#ff9982'],['За ответ 100 очков, без ошибок 150.',mint]];
+  const size=rules.every(([s])=>measure(s,1.25,.5)<=w-24)?1.25:1;
+  rules.forEach(([s,c],i)=>label(s,mid,y+53+i*14,c,size,'center',.5));
   action('resume','Продолжить',x+14,y+113,w-28,true);
   const half=round((w-37)/2);
   action('retry','С начала',x+14,y+143,half);
@@ -11964,19 +12096,13 @@ const LiCourse=(()=>{
       target(id,s,a,6,w-1,27);
     });
   }
-  function fit(str,x,y,w,h,c=paper,max=1.5,align='left',codes){
-    for(let size=max;size>=1;size-=.5){
-      const weight=size>1?0:.5,lines=wrap(str,w,size,weight);
-      const dy=Math.min(size*10+2,Math.floor(h/lines.length));
-      if(size>1&&dy<9*size+1)continue;
+  function fit(str,x,y,w,h,c=paper,max=1.5,align='left'){
+    for(let size=max;size>=1;size-=.25){
+      const weight=size>1?.25:.5,lines=wrap(str,w,size,weight);
+      const dy=Math.min(size*10+2,Math.floor((h-4)/lines.length));
+      if(size>1&&(dy<9*size||lines.some(s=>measure(s,size,weight)>w)))continue;
       const start=y+round((h-lines.length*dy)/2+(dy-8*size)/2);
-      lines.forEach((s,i)=>{
-        const top=start+i*dy;
-        label(s,align==='left'?x:x+w/2,top,c,size,align,weight);
-        if(codes)for(const m of s.matchAll(/[A-Za-z0-9]+/g)){
-          if(codes.includes(m[0]))label(m[0],x+measure(s.slice(0,m.index),size,weight)+size,top,berry,size,'left',weight);
-        }
-      });
+      lines.forEach((s,i)=>richLabel(s,align==='left'?x:x+w/2,start+i*dy,c,size,align,weight));
       return;
     }
   }
@@ -12038,7 +12164,7 @@ const LiCourse=(()=>{
     const heading=word?codes[book.word]:u.title;
     const hue=review?book.passed?jade:Learn.coral:c;
     emblem(book.chapter,x+13,y+14,1.5);
-    caption(heading,x+33,y+8,w-92,word?jade:paper,1.5,'left');
+    caption(heading,x+33,y+8,w-92,word?gold:paper,1.5,'left');
     caption(kicker,x+33,y+23,w-92,hue,1,'left');
     const total=u.pages.length+1;
     caption((book.step+1)+' / '+total,x+w-1,y+8,48,muted,1,'right');
@@ -12046,7 +12172,7 @@ const LiCourse=(()=>{
     const bh=big?34:26,footer=y+h-bh,wh=big?32:24,wordsY=footer-wh-5;
     const start=y+34;
     if(question){
-      const lines=wrap(u.question,w-22,1.5,0).length;
+      const lines=wrap(u.question,w-22,1.5,.25).length;
       const dy=Math.max(27,Math.min(big?53:42,Math.floor((h-bh-52-lines*15)/3)));
       const first=footer-4-dy*3;
       note(x,start,w,first-start-5,c);
@@ -12083,15 +12209,15 @@ const LiCourse=(()=>{
     const area=b-start-11;
     if(word){
       const t=companies[book.chapter].terms[heading];
-      const band=Math.min(37,wrap(t.full,w-20,1.5,0).length*16+5);
+      const band=Math.min(37,wrap(t.full,w-20,1.5,.25).length*16+5);
       const body=t.what+' '+t.tracks+' '+t.example;
-      const usedHeight=Math.min(area-band,wrap(body,w-20,1.5,0).length*17+6);
+      const usedHeight=Math.min(area-band,wrap(body,w-20,1.5,.25).length*17+6);
       const top=start+4+Math.floor((area-band-usedHeight)/2);
       fit(t.full,x+10,top,w-20,band,berry);
       fit(body,x+10,top+band,w-20,usedHeight,ink);
     }else{
       const paragraph=review?u.answers[book.answer][1]:u.pages[book.step];
-      fit(paragraph,x+10,start+4,w-20,area,ink,1.5,'left',codes);
+      fit(paragraph,x+10,start+4,w-20,area,ink);
       if(review&&book.passed)StudyFX.sweep(x,start,w,b-start);
     }
     codes.forEach((code,i)=>{
@@ -12101,8 +12227,8 @@ const LiCourse=(()=>{
     });
     if(word){button('teaBack','К разбору',x,footer,w,bh,true,undefined,-1);return;}
     button('teaBack','Назад',x,footer,83,bh,false,undefined,-1);
-    const next=review?book.passed?(book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Далее';
-    const width=Math.min(w-88,Math.max(113,measure(next,1.5,.5)+26));
+    const next=review?book.passed?(book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Дальше';
+    const width=Math.min(w-88,Math.max(113,measure(next,1.5,.5)+32));
     button('teaNext',next,x+w-width,footer,width,bh,true,undefined,1);
   }
   function finish(x,y,w,h){
@@ -12382,9 +12508,10 @@ function studyArt(t){
 }
 function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
   let s=maxSize,rows=wrap(text,w,s,weight);
-  while(s>1&&rows.length*(s*8+3)>h){s-=.5;rows=wrap(text,w,s,weight);}
+  while(s>1&&(rows.length*(s*8+3)>h||rows.some(row=>measure(row,s,weight)>w))){s-=.25;rows=wrap(text,w,s,weight);}
+  rows=balanced(text,w,s,weight);
   const dy=s*8+3;
-  rows.forEach((row,i)=>label(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
+  rows.forEach((row,i)=>richLabel(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
 }
 // Reflow whole words, reserving a maximum of two rows even for EBITDA.
 function answerRows(words,w){
@@ -12403,18 +12530,26 @@ function slots(g,cx,y,w,miss=false){
   const {cell,dense,rows,gap}=answerRows(g.question.words,w);
   const size=dense?1:cell>=14?2:cell>=10?1.5:1;
   const correct=g.phase==='correct'||g.phase==='hired';
+  // Letters that form the abbreviation keep the term colour, so it can be read back.
+  const key=new Set();
+  if(g.question.kind==='full'){
+    const spaced=[];
+    let from=0;
+    for(const n of g.question.words){spaced.push(g.question.letters.slice(from,from+n));from+=n;}
+    const phrase=spaced.join(' ');
+    for(const at of termMarks(g.question.code,phrase))key.add(at-phrase.slice(0,at).split(' ').length+1);
+  }
   let k=0;
   rows.forEach((row,i)=>{
     let x=cx-(row.reduce((a,b)=>a+b)*cell+gap*(row.length-1))/2;
-    row.forEach((n,j)=>{
-      const slope=Math.min(2,8/Math.max(row.length-1,1));
-      const base=round(y+(i-(rows.length-1)/2)*14+(dense?0:((row.length-1)/2-j)*slope));
+    const base=round(y+(i-(rows.length-1)/2)*14);
+    row.forEach(n=>{
       for(let a=0;a<n;a++,k++,x+=cell){
         const filled=k<g.pos,now=k===g.pos,lit=filled&&k===g.pos-1&&clock<keyUntil&&!reduced.matches;
         const ch=filled?g.revealed[k]:now?(g.hint||(miss?'!':'')):'';
-        const tint=now?(miss?Learn.coral:gold):filled?Learn.jade:'#8c81a9';
+        const tint=now?(miss?Learn.coral:gold):filled?key.has(k)?gold:Learn.jade:'#9d92bb';
         const height=round(7*size)+(dense?5:8),top=base-Math.floor(height/2)-(lit?1:0);
-        box(x,top,cell-1,height,cell>9?2:1,now?tint:filled?correct?'#22534f':'#284249':'#17162b');
+        box(x,top,cell-1,height,cell>9?2:1,now?tint:filled?key.has(k)?'#5a3f3c':correct?'#22534f':'#284249':'#3b345a');
         rect(x+1,top+height-2,cell-3,1,now?'#b56546':tint);
         if(ch)label(ch,x+(cell-1)/2,top+round(height/2-3.5*size)-1,now?ink:tint,size,'center',.5);
       }
@@ -12530,7 +12665,7 @@ function catalogue(){
       button('day-exercise','Задача Ли',a+83,foot,inner-83,tall?34:27,true,'Задача Ли',1);
       return;
     }
-    const caption=next<0?'На собеседование':bookmark?'Далее · '+studyJob.lessons[bookmark.number][bookmark.index]:'Начать урок '+(next+1);
+    const caption=next<0?'На собеседование':bookmark?'Дальше · '+studyJob.lessons[bookmark.number][bookmark.index]:'Начать урок '+(next+1);
     button(next<0?'office':'studyStart',caption,a+83,foot,inner-83,tall?34:27,true,caption,1);
   }
 }
@@ -12623,39 +12758,39 @@ function studyUI(){
       const s=lines.length>1&&ph<73?1.5:2;
       const rows=wrap(t.full,inner-22,s,.5);
       const codeSize=ph>=85?3:2;
-      title(code,cx,cy-rows.length*s*5-2,w-40,Learn.berry,codeSize);
+      title(code,cx,cy-rows.length*s*5-2,w-40,markers.paper.term,codeSize);
+      const marks=termMarks(code,t.full);
       const off=cy+round(codeSize*4)-(rows.length-1)*s*5;
       rows.forEach((r,i)=>{
-        let left=cx-measure(r,s,.5)/2;
+        const left=cx-measure(r,s,.5)/2;
         const top=off+i*s*10-round(s*3.5);
-        for(const word of r.split(' ')){
-          label(word,left,top,ink,s,'left',.5);
-          label(word[0],left,top,Learn.berry,s,'left',.5);
-          left+=measure(word+' ',s,.5)+s;
-        }
+        const before=rows.slice(0,i).join(' ').length+(i?1:0);
+        richLabel(r,left,top,ink,s,'left',.5,marks.filter(n=>n>=before&&n<before+r.length)
+          .map(n=>({kind:'term',start:n-before,end:n-before+1})));
       });
     }else{
       const msg=[null,t.what,t.tracks,DayStory.exampleFor(save.firstDay,l)][l.card];
       const offset=inner>=350?78:0;
       if(offset){
-        title(code,a+40,cy-1,68,Learn.berry,2);
+        title(code,a+40,cy-1,68,markers.paper.term,2);
         rect(a+offset,pageY+11,1,ph-24,'#dfac80');
-      }else title(code,cx,pageY+12,inner-22,Learn.berry);
-      centerText(msg,cx+offset/2,pageY+(offset?4:21),inner-offset-22,ph-(offset?9:27),ink);
+      }else title(code,cx,pageY+13,inner-22,markers.paper.term,2);
+      centerText(msg,cx+offset/2,pageY+(offset?4:23),inner-offset-22,ph-(offset?9:29),ink);
     }
-    for(let i=0;i<4;i++)box(cx-23+13*i,foot+bh/2-4,8,5,2,i<=l.card?gold:'#635579');
+    for(let i=0;i<4;i++)box((a+82+x+w-122)/2-23+13*i,foot+bh/2-4,8,5,2,i<=l.card?gold:'#635579');
     button('backCard','Назад',a,foot,82,bh,false,'Назад',-1);
-    const next=l.lastCard?(l.preview?'К урокам':'К проверке'):l.card===3?'Дальше':'Далее';
+    const next=l.lastCard?(l.preview?'К урокам':'К проверке'):'Дальше';
     button('forward',next,x+w-122,foot,112,bh,true,next,1);
   }else{
     const q=l.question,correct=l.phase==='correct';
     const s=q.kind==='calc'?'Число':q.kind==='name'?'Сокращение':q.code;
     title((l.index+1)+' / '+l.queue.length,a+2,y+16,65,text,1,'left');
-    bar(a+50,y+14,Math.min(64,round(w*.17)),l.index+(correct?1:0),l.queue.length);
+    const pill=measure(s,1,.5)+14;
+    bar(a+50,y+14,Math.min(64,round(w*.17),Math.floor(cx-pill/2-a-58)),l.index+(correct?1:0),l.queue.length);
     title('Серия '+l.streak,x+w-13,y+16,85,l.streak?gold:text,1,'right');
     const v=y+28,ph=h-86;
     note(a,v,inner,ph,correct?jade:gold);
-    Learn.pill(s,cx-(measure(s,1,.5)+14)/2,y+9,correct?jade:gold);
+    Learn.pill(s,cx-pill/2,y+9,correct?jade:gold);
     centerText(q.clue,cx,v+1,inner-20,ph-5,ink);
     const sy=y+h-36;
     slots(l,cx,sy,w-27,l.misses>0);
@@ -13266,7 +13401,7 @@ const TitleScreen=(()=>{
         ['Выучи 105 терминов у Мастера Ли.',paper],['На каждом собеседовании нужно',paper],
         ['расшифровать 15 сокращений.',paper],['Вводи ответ по буквам на английском.',paper],
         ['Семь боссов ждут тебя в городе.',gold]];
-      lines.forEach(([line,c],i)=>label(line,mid,y+46+i*16,c,i?1:1.5,'center',.5));
+      lines.forEach(([line,c],i)=>label(line,mid,y+(i?48:43)+i*16,c,i?1:1.5,'center',.5));
       action('day-replay','Смотреть «Первый день»',x+15,y+166,260);
     }
     action('backTitle','Назад',x+15,y+198,260,true);
@@ -13377,7 +13512,7 @@ const Volume=(()=>{
   function rows(x,y){
     channels.forEach(([key,name],i)=>{
       const v=y+i*36,n=percent(key),color=audio.muted?'#9aa3c7':i?gold:mint;
-      label(name,x+15,v+1,paper,1.5,'left',.5);
+      label(name,x+15,v+2,paper,1.25,'left',.5);
       label(n+'%',x+15,v+17,color,1,'left',.5);
       action(key+'Down','-',x+86,v,26,false,name+' тише');
       const input=slider(key,name);
@@ -13945,9 +14080,9 @@ const Workshop=(()=>{
     if(s.kind===2)plot(x+11,middle,w-22,split,false);
     else{
       box(x+11,middle,w-22,split,4,Learn.edge);
-      centerText(q.text,c,middle,w-36,split,Learn.text,1);
+      centerText(q.text,c,middle,w-36,split-4,Learn.text,1.25);
     }
-    const why=s.good?q.why:'Твой ответ — '+s.picked+'. '+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
+    const why=s.good?q.why:'Твой ответ — '+s.picked+(s.kind===1?' '+q.unit:s.kind===2&&s.index===3?' п. п.':'')+'\n'+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
     const start=middle+split+5,height=foot-start-6;
     Learn.note(x+11,start,w-22,height,tint);
     centerText(why,c,start+2,w-42,height-8,ink,1.5,.25);
@@ -14116,7 +14251,7 @@ const Harbour=(()=>{
       const gap=big?14:11;
       task.rows.forEach((r,j)=>{
         const line=r.name+' · '+r.formula,cy=v+(j+.5)*gap;
-        if(j===task.winner)tick(cx-measure(line,1,.5)/2-10,cy);
+        if(j===task.winner)tick(cx-measure(line,1,.5)/2-13,cy);
         title(line,cx,cy,inner-20,j===task.winner?jade:Learn.text,1);
       });
       centerText(task.why,cx,v+2*gap,inner,foot-v-2*gap-2,paper,1);
@@ -16113,7 +16248,7 @@ const DayComic=(()=>{
     soundControl(W-33,header,audio.muted);
     target('day-picture','Следующий кадр',0,header+28,W,y-header-28);
     const prev=day.index>0;
-    const next=last()?replay?'В меню':'К уроку':'Далее';
+    const next=last()?replay?'В меню':'К уроку':'Дальше';
     const base=y+h-38;
     if(text){
       Learn.frame(x,y,w,h,color);
@@ -16280,7 +16415,9 @@ function resize(){
     topY=80+round((H-480)*.39);
     answerY=topY+192+round((H-480)*.13);
   }
-  ui.width=W*2;ui.height=H*2;
+  // Very dense screens draw at half density and let the browser double it exactly.
+  const dense=devicePixelRatio||1,cut=Math.ceil(scale*dense/6);
+  ui.width=round(round(W*scale)*dense/cut);ui.height=round(round(H*scale)*dense/cut);
   makeRoom();dirty=true;
 }
 function announce(){
@@ -16635,7 +16772,7 @@ function draw() {
       storyFrame(kind,game.job,t);
     });
     if(intro&&!reduced.matches)StoryFilm.transition(age,storyboard[slide][0]);
-    ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+    ctx=sharpen(ui,W,H);
     if(mode==='title')TitleScreen.ui(clock);
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
@@ -16676,7 +16813,7 @@ function draw() {
   if(!dirty&&uiKey===prevUI&&(!active||paused))return;
   prevUI=uiKey;
   used.clear();
-  ctx=ui.getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,W,H);
+  ctx=sharpen(ui,W,H);
   speech(W,topY,game,miss,reduced.matches?2000:age,touchKeys,reply);
   if(showResult) resultCard(W,Math.min(H-81,answerY-6),game);
   else {

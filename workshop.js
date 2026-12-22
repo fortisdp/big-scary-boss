@@ -292,9 +292,9 @@ const Workshop=(()=>{
     if(s.kind===2)plot(x+11,middle,w-22,split,false);
     else{
       box(x+11,middle,w-22,split,4,Learn.edge);
-      centerText(q.text,c,middle,w-36,split,Learn.text,1);
+      centerText(q.text,c,middle,w-36,split-4,Learn.text,1.25);
     }
-    const why=s.good?q.why:'Твой ответ — '+s.picked+'. '+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
+    const why=s.good?q.why:'Твой ответ — '+s.picked+(s.kind===1?' '+q.unit:s.kind===2&&s.index===3?' п. п.':'')+'\n'+(s.kind===0?Practice.metricNotes[s.picked]+' ':'')+q.why;
     const start=middle+split+5,height=foot-start-6;
     Learn.note(x+11,start,w-22,height,tint);
     centerText(why,c,start+2,w-42,height-8,ink,1.5,.25);

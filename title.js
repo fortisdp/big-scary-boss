@@ -448,7 +448,7 @@ const TitleScreen=(()=>{
         ['Выучи 105 терминов у Мастера Ли.',paper],['На каждом собеседовании нужно',paper],
         ['расшифровать 15 сокращений.',paper],['Вводи ответ по буквам на английском.',paper],
         ['Семь боссов ждут тебя в городе.',gold]];
-      lines.forEach(([line,c],i)=>label(line,mid,y+46+i*16,c,i?1:1.5,'center',.5));
+      lines.forEach(([line,c],i)=>label(line,mid,y+(i?48:43)+i*16,c,i?1:1.5,'center',.5));
       action('day-replay','Смотреть «Первый день»',x+15,y+166,260);
     }
     action('backTitle','Назад',x+15,y+198,260,true);

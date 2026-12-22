@@ -196,19 +196,13 @@ const LiCourse=(()=>{
       target(id,s,a,6,w-1,27);
     });
   }
-  function fit(str,x,y,w,h,c=paper,max=1.5,align='left',codes){
-    for(let size=max;size>=1;size-=.5){
-      const weight=size>1?0:.5,lines=wrap(str,w,size,weight);
-      const dy=Math.min(size*10+2,Math.floor(h/lines.length));
-      if(size>1&&dy<9*size+1)continue;
+  function fit(str,x,y,w,h,c=paper,max=1.5,align='left'){
+    for(let size=max;size>=1;size-=.25){
+      const weight=size>1?.25:.5,lines=wrap(str,w,size,weight);
+      const dy=Math.min(size*10+2,Math.floor((h-4)/lines.length));
+      if(size>1&&(dy<9*size||lines.some(s=>measure(s,size,weight)>w)))continue;
       const start=y+round((h-lines.length*dy)/2+(dy-8*size)/2);
-      lines.forEach((s,i)=>{
-        const top=start+i*dy;
-        label(s,align==='left'?x:x+w/2,top,c,size,align,weight);
-        if(codes)for(const m of s.matchAll(/[A-Za-z0-9]+/g)){
-          if(codes.includes(m[0]))label(m[0],x+measure(s.slice(0,m.index),size,weight)+size,top,berry,size,'left',weight);
-        }
-      });
+      lines.forEach((s,i)=>richLabel(s,align==='left'?x:x+w/2,start+i*dy,c,size,align,weight));
       return;
     }
   }
@@ -270,7 +264,7 @@ const LiCourse=(()=>{
     const heading=word?codes[book.word]:u.title;
     const hue=review?book.passed?jade:Learn.coral:c;
     emblem(book.chapter,x+13,y+14,1.5);
-    caption(heading,x+33,y+8,w-92,word?jade:paper,1.5,'left');
+    caption(heading,x+33,y+8,w-92,word?gold:paper,1.5,'left');
     caption(kicker,x+33,y+23,w-92,hue,1,'left');
     const total=u.pages.length+1;
     caption((book.step+1)+' / '+total,x+w-1,y+8,48,muted,1,'right');
@@ -278,7 +272,7 @@ const LiCourse=(()=>{
     const bh=big?34:26,footer=y+h-bh,wh=big?32:24,wordsY=footer-wh-5;
     const start=y+34;
     if(question){
-      const lines=wrap(u.question,w-22,1.5,0).length;
+      const lines=wrap(u.question,w-22,1.5,.25).length;
       const dy=Math.max(27,Math.min(big?53:42,Math.floor((h-bh-52-lines*15)/3)));
       const first=footer-4-dy*3;
       note(x,start,w,first-start-5,c);
@@ -315,15 +309,15 @@ const LiCourse=(()=>{
     const area=b-start-11;
     if(word){
       const t=companies[book.chapter].terms[heading];
-      const band=Math.min(37,wrap(t.full,w-20,1.5,0).length*16+5);
+      const band=Math.min(37,wrap(t.full,w-20,1.5,.25).length*16+5);
       const body=t.what+' '+t.tracks+' '+t.example;
-      const usedHeight=Math.min(area-band,wrap(body,w-20,1.5,0).length*17+6);
+      const usedHeight=Math.min(area-band,wrap(body,w-20,1.5,.25).length*17+6);
       const top=start+4+Math.floor((area-band-usedHeight)/2);
       fit(t.full,x+10,top,w-20,band,berry);
       fit(body,x+10,top+band,w-20,usedHeight,ink);
     }else{
       const paragraph=review?u.answers[book.answer][1]:u.pages[book.step];
-      fit(paragraph,x+10,start+4,w-20,area,ink,1.5,'left',codes);
+      fit(paragraph,x+10,start+4,w-20,area,ink);
       if(review&&book.passed)StudyFX.sweep(x,start,w,b-start);
     }
     codes.forEach((code,i)=>{
@@ -333,8 +327,8 @@ const LiCourse=(()=>{
     });
     if(word){button('teaBack','К разбору',x,footer,w,bh,true,undefined,-1);return;}
     button('teaBack','Назад',x,footer,83,bh,false,undefined,-1);
-    const next=review?book.passed?(book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Далее';
-    const width=Math.min(w-88,Math.max(113,measure(next,1.5,.5)+26));
+    const next=review?book.passed?(book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Дальше';
+    const width=Math.min(w-88,Math.max(113,measure(next,1.5,.5)+32));
     button('teaNext',next,x+w-width,footer,width,bh,true,undefined,1);
   }
   function finish(x,y,w,h){

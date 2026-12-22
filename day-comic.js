@@ -233,7 +233,7 @@ const DayComic=(()=>{
     soundControl(W-33,header,audio.muted);
     target('day-picture','Следующий кадр',0,header+28,W,y-header-28);
     const prev=day.index>0;
-    const next=last()?replay?'В меню':'К уроку':'Далее';
+    const next=last()?replay?'В меню':'К уроку':'Дальше';
     const base=y+h-38;
     if(text){
       Learn.frame(x,y,w,h,color);

@@ -33,7 +33,7 @@ const Volume=(()=>{
   function rows(x,y){
     channels.forEach(([key,name],i)=>{
       const v=y+i*36,n=percent(key),color=audio.muted?'#9aa3c7':i?gold:mint;
-      label(name,x+15,v+1,paper,1.5,'left',.5);
+      label(name,x+15,v+2,paper,1.25,'left',.5);
       label(n+'%',x+15,v+17,color,1,'left',.5);
       action(key+'Down','-',x+86,v,26,false,name+' тише');
       const input=slider(key,name);

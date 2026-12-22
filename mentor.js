@@ -252,9 +252,10 @@ function studyArt(t){
 }
 function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
   let s=maxSize,rows=wrap(text,w,s,weight);
-  while(s>1&&rows.length*(s*8+3)>h){s-=.5;rows=wrap(text,w,s,weight);}
+  while(s>1&&(rows.length*(s*8+3)>h||rows.some(row=>measure(row,s,weight)>w))){s-=.25;rows=wrap(text,w,s,weight);}
+  rows=balanced(text,w,s,weight);
   const dy=s*8+3;
-  rows.forEach((row,i)=>label(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
+  rows.forEach((row,i)=>richLabel(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
 }
 // Reflow whole words, reserving a maximum of two rows even for EBITDA.
 function answerRows(words,w){
@@ -273,18 +274,26 @@ function slots(g,cx,y,w,miss=false){
   const {cell,dense,rows,gap}=answerRows(g.question.words,w);
   const size=dense?1:cell>=14?2:cell>=10?1.5:1;
   const correct=g.phase==='correct'||g.phase==='hired';
+  // Letters that form the abbreviation keep the term colour, so it can be read back.
+  const key=new Set();
+  if(g.question.kind==='full'){
+    const spaced=[];
+    let from=0;
+    for(const n of g.question.words){spaced.push(g.question.letters.slice(from,from+n));from+=n;}
+    const phrase=spaced.join(' ');
+    for(const at of termMarks(g.question.code,phrase))key.add(at-phrase.slice(0,at).split(' ').length+1);
+  }
   let k=0;
   rows.forEach((row,i)=>{
     let x=cx-(row.reduce((a,b)=>a+b)*cell+gap*(row.length-1))/2;
-    row.forEach((n,j)=>{
-      const slope=Math.min(2,8/Math.max(row.length-1,1));
-      const base=round(y+(i-(rows.length-1)/2)*14+(dense?0:((row.length-1)/2-j)*slope));
+    const base=round(y+(i-(rows.length-1)/2)*14);
+    row.forEach(n=>{
       for(let a=0;a<n;a++,k++,x+=cell){
         const filled=k<g.pos,now=k===g.pos,lit=filled&&k===g.pos-1&&clock<keyUntil&&!reduced.matches;
         const ch=filled?g.revealed[k]:now?(g.hint||(miss?'!':'')):'';
-        const tint=now?(miss?Learn.coral:gold):filled?Learn.jade:'#8c81a9';
+        const tint=now?(miss?Learn.coral:gold):filled?key.has(k)?gold:Learn.jade:'#9d92bb';
         const height=round(7*size)+(dense?5:8),top=base-Math.floor(height/2)-(lit?1:0);
-        box(x,top,cell-1,height,cell>9?2:1,now?tint:filled?correct?'#22534f':'#284249':'#17162b');
+        box(x,top,cell-1,height,cell>9?2:1,now?tint:filled?key.has(k)?'#5a3f3c':correct?'#22534f':'#284249':'#3b345a');
         rect(x+1,top+height-2,cell-3,1,now?'#b56546':tint);
         if(ch)label(ch,x+(cell-1)/2,top+round(height/2-3.5*size)-1,now?ink:tint,size,'center',.5);
       }
@@ -400,7 +409,7 @@ function catalogue(){
       button('day-exercise','Задача Ли',a+83,foot,inner-83,tall?34:27,true,'Задача Ли',1);
       return;
     }
-    const caption=next<0?'На собеседование':bookmark?'Далее · '+studyJob.lessons[bookmark.number][bookmark.index]:'Начать урок '+(next+1);
+    const caption=next<0?'На собеседование':bookmark?'Дальше · '+studyJob.lessons[bookmark.number][bookmark.index]:'Начать урок '+(next+1);
     button(next<0?'office':'studyStart',caption,a+83,foot,inner-83,tall?34:27,true,caption,1);
   }
 }
@@ -493,39 +502,39 @@ function studyUI(){
       const s=lines.length>1&&ph<73?1.5:2;
       const rows=wrap(t.full,inner-22,s,.5);
       const codeSize=ph>=85?3:2;
-      title(code,cx,cy-rows.length*s*5-2,w-40,Learn.berry,codeSize);
+      title(code,cx,cy-rows.length*s*5-2,w-40,markers.paper.term,codeSize);
+      const marks=termMarks(code,t.full);
       const off=cy+round(codeSize*4)-(rows.length-1)*s*5;
       rows.forEach((r,i)=>{
-        let left=cx-measure(r,s,.5)/2;
+        const left=cx-measure(r,s,.5)/2;
         const top=off+i*s*10-round(s*3.5);
-        for(const word of r.split(' ')){
-          label(word,left,top,ink,s,'left',.5);
-          label(word[0],left,top,Learn.berry,s,'left',.5);
-          left+=measure(word+' ',s,.5)+s;
-        }
+        const before=rows.slice(0,i).join(' ').length+(i?1:0);
+        richLabel(r,left,top,ink,s,'left',.5,marks.filter(n=>n>=before&&n<before+r.length)
+          .map(n=>({kind:'term',start:n-before,end:n-before+1})));
       });
     }else{
       const msg=[null,t.what,t.tracks,DayStory.exampleFor(save.firstDay,l)][l.card];
       const offset=inner>=350?78:0;
       if(offset){
-        title(code,a+40,cy-1,68,Learn.berry,2);
+        title(code,a+40,cy-1,68,markers.paper.term,2);
         rect(a+offset,pageY+11,1,ph-24,'#dfac80');
-      }else title(code,cx,pageY+12,inner-22,Learn.berry);
-      centerText(msg,cx+offset/2,pageY+(offset?4:21),inner-offset-22,ph-(offset?9:27),ink);
+      }else title(code,cx,pageY+13,inner-22,markers.paper.term,2);
+      centerText(msg,cx+offset/2,pageY+(offset?4:23),inner-offset-22,ph-(offset?9:29),ink);
     }
-    for(let i=0;i<4;i++)box(cx-23+13*i,foot+bh/2-4,8,5,2,i<=l.card?gold:'#635579');
+    for(let i=0;i<4;i++)box((a+82+x+w-122)/2-23+13*i,foot+bh/2-4,8,5,2,i<=l.card?gold:'#635579');
     button('backCard','Назад',a,foot,82,bh,false,'Назад',-1);
-    const next=l.lastCard?(l.preview?'К урокам':'К проверке'):l.card===3?'Дальше':'Далее';
+    const next=l.lastCard?(l.preview?'К урокам':'К проверке'):'Дальше';
     button('forward',next,x+w-122,foot,112,bh,true,next,1);
   }else{
     const q=l.question,correct=l.phase==='correct';
     const s=q.kind==='calc'?'Число':q.kind==='name'?'Сокращение':q.code;
     title((l.index+1)+' / '+l.queue.length,a+2,y+16,65,text,1,'left');
-    bar(a+50,y+14,Math.min(64,round(w*.17)),l.index+(correct?1:0),l.queue.length);
+    const pill=measure(s,1,.5)+14;
+    bar(a+50,y+14,Math.min(64,round(w*.17),Math.floor(cx-pill/2-a-58)),l.index+(correct?1:0),l.queue.length);
     title('Серия '+l.streak,x+w-13,y+16,85,l.streak?gold:text,1,'right');
     const v=y+28,ph=h-86;
     note(a,v,inner,ph,correct?jade:gold);
-    Learn.pill(s,cx-(measure(s,1,.5)+14)/2,y+9,correct?jade:gold);
+    Learn.pill(s,cx-pill/2,y+9,correct?jade:gold);
     centerText(q.clue,cx,v+1,inner-20,ph-5,ink);
     const sy=y+h-36;
     slots(l,cx,sy,w-27,l.misses>0);

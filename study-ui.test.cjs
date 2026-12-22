@@ -5,19 +5,20 @@ const js=name=>fs.readFileSync(require.resolve('./'+name+'.js'),'utf8');
 const companies=require('./content.js').companies;
 const {Lesson}=require('./lesson.js');
 const DayStory=require('./first-day.js'),Progress=require('./progress.js'),Practice=require('./practice.js');
-const TeaCases=require('./tea-cases.js'),Career=require('./career.js');
+const Inquiry=require('./inquiry.js'),TeaCases=require('./tea-cases.js'),Career=require('./career.js');
 const sound=new Proxy({},{get:()=>()=>{}});
 function screen(){
   let seed=548;
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
   const env=vm.createContext({companies,DayStory,Progress,TeaCases,Career,
     Lesson:class extends Lesson{constructor(job,n){super(job,n,random);}},
+    Inquiry,BureauArt:{folder(){},emblem(){}},
     Practice:{...Practice,Session:class extends Practice.Session{constructor(k,n){super(k,n,random);}}},
-    keyboardRows:['qwertyuiop','asdfghjkl','zxcvbnm'],pressedKey:'',clock:9999,keyUntil:0,mode:'school',hover:'',reduced:{matches:true},audio:sound,save:Progress.playtest(),
+    keyboardRows:['qwertyuiop','asdfghjkl','zxcvbnm'],pressedKey:'',clock:9999,keyUntil:0,mode:'school',selection:0,hover:'',reduced:{matches:true},audio:sound,save:Progress.playtest(),
     CityPaint:{},announce(){},live:{},WorkshopArt:{emblem(){}},changeMode(mode){env.mode=mode;},
     keys:{blur(){}},makeRoom(){},dirty:true});
   vm.runInContext('Math.random=(()=>{let a=548;return ()=>((a=a*16807%2147483647)/2147483647)})()',env);
-  const kit=['pixels','hands','study-kit','interface','mentor','course','workshop','harbour'].map(js).join('\n');
+  const kit=['pixels','hands','study-kit','interface','mentor','course','workshop','bureau','harbour'].map(js).join('\n');
   return vm.runInContext(kit+`
   // Only text and control geometry are relevant to these assertions.
   rect=line=poly=box=oval=path=()=>{};
@@ -86,6 +87,18 @@ function screen(){
         run(Workshop.draw);Workshop.chooseItem('lab-next');
       }
       run(Workshop.draw);
+    }
+    // Every folder, answer and result of the investigations, on the first and a later attempt.
+    const inspect=id=>{Bureau.chooseItem(id);run(Bureau.draw);};
+    for(const seen of [0,1,2]){
+      save.inquiry.fill(seen);Bureau.enter();run(Bureau.draw);run(Workshop.list);
+      for(let k=0;k<6;k++)for(let a=0;a<3;a++){
+        save.inquiry.fill(seen||1);save.inquiry[k]=seen;
+        inspect('inq-case-'+k);
+        for(let f=0;f<6;f++){inspect('inq-folder-'+(f+a)%6);inspect('inq-close');if(f===3)inspect('inq-more');}
+        inspect('inq-accuse');inspect('inq-desk');inspect('inq-accuse');
+        inspect('inq-pick-'+a);inspect('inq-next');inspect('inq-pick-'+(a+k)%3);inspect('inq-next');inspect('inq-list');
+      }
     }
     for(let i=0;i<3;i++){Harbour.start();run(Harbour.draw);Harbour.chooseItem('port-1');run(Harbour.draw);}
     return overlaps.slice();

@@ -4,6 +4,8 @@
 // stay on the UI grid. All pointer hits use the same projection as the art.
 const CityCamera=(()=>{
   const min=.75,max=2.5;
+  // Training rooms carry a sign above the roof.
+  const signed=n=>n>=8&&n<=10||n===12;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function project(world,zoom=1,left=world.padX,top=world.padY){
     zoom=clamp(zoom,min,max);
@@ -46,7 +48,7 @@ const CityCamera=(()=>{
     // Leave space for roof badges, the header and the bottom card at high zoom.
     // A classroom has a second click target above its roof. Keep the sign
     // below the profile and the entrance clear of the zoom controls.
-    const lab=n>=8&&n<=10;
+    const lab=signed(n);
     const zoom=Math.min(v.zoom,lab?l.scale*(l.dock-108)/(point.height+20):l.scale*(l.dock-92)/(point.height+30));
     const s=l.scale/zoom;
     return project(l,zoom,point.px-l.viewWidth/(2*zoom),
@@ -54,7 +56,7 @@ const CityCamera=(()=>{
   }
   function reveal(n,always=false){
     const b=blocks(W,H,world,view)[n];
-    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(n>=8&&n<=10?74:52)){
+    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(signed(n)?74:52)){
       view=framed(world,view,n,b);
       hover='';dirty=true;
     }

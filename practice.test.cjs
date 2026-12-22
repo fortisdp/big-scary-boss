@@ -91,8 +91,8 @@ test('The plotted data determine the max, minimum, steepest rise, point change a
   }
 });
 test('Every workshop has its own playable looping arrangement',()=>{
-  assert.equal(themes.length,3);
-  assert.equal(new Set(themes.map(t=>t.slots*t.step*t.bars)).size,3);
+  assert.equal(themes.length,4);
+  assert.equal(new Set(themes.map(t=>t.slots*t.step*t.bars)).size,4);
   for(const t of themes){
     function notes(n){
       const events=[];

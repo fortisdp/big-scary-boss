@@ -8,12 +8,14 @@ const citySites=[
   [2,0,0,-4],[1,-7,0,1],[5,-3,0,6],[3,-5,0,-4],
   [-4,4,0,3],[-5,-5,0,2]
 ];
+// The investigation bureau stands a block north of the central park.
+const bureauSite=[0,-4,0,-2];
 // The streets across the river are offset by the width of the quay.
 function quayLot(l,row,col){
   const u=213+112*row,v=56+112*col;
   return {px:l.bridgeX+u-v,py:round(l.bridgeY+(u+v)/2),row,col};
 }
-const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101];
+const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101,99];
 function practiceShortcut(w){
   return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
 }
@@ -35,8 +37,8 @@ function cityLayout(w,h){
 function blocks(w,h,l=cityLayout(w,h),view={}){
   const {ox,oy,pitch,dock}=l;
   const {scale=l.scale,left:x0=l.padX,top:y0=l.padY}=view;
-  const sites=citySites.map(([i,j,sx,sy])=>({i,j,px:ox+i*pitch+sx,py:oy+j*pitch/2+sy}));
-  sites.push(quayLot(l,1,1),quayLot(l,0,3));
+  const plot=([i,j,sx,sy])=>({i,j,px:ox+i*pitch+sx,py:oy+j*pitch/2+sy});
+  const sites=[...citySites.map(plot),quayLot(l,1,1),quayLot(l,0,3),plot(bureauSite)];
   return sites.map((site,n)=>{
     const {px,py}=site;
     const x=round((px-x0)/scale),y=round((py-y0)/scale);
@@ -53,9 +55,12 @@ function mapTargetVisible(b){
   return b.right-b.left>=14&&b.bottom-b.top>=14;
 }
 const PracticeRules=typeof module!=='undefined'?require('./practice.js'):Practice;
-function districtStatus(s,n){return n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
+// The rooms where Li trains the player: three workshops and the bureau.
+const trainingRoom=n=>n>=8&&n<=10||n===12;
+function districtStatus(s,n){return n===12?'training':n===11?'ferry':n>=8?PracticeRules.status(s,n-8):n?Progress.status(s,companies[n-1].id):'mentor';}
 function mapInfo(save,n){
   if(n===11)return {title:'Речной вокзал',description:'Выбери рекламу для парома',state:'ferry',action:'К заданию'};
+  if(n===12)return Bureau.info();
   if(n>=8)return PracticeRules.info(save,n-8);
   const state=districtStatus(save,n),job=companies[n-1],study=companies[Progress.ids.indexOf(save.current)];
   const title=n?job.company:'Чайная Мастера Ли';
@@ -80,6 +85,7 @@ function enterCompany(job){
 function visit(n){
   selection=n;
   if(n===11){Harbour.start();return;}
+  if(n===12){Bureau.enter();return;}
   if(n>=8){
     if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
     Workshop.enter(n-8);return;
@@ -87,7 +93,7 @@ function visit(n){
   if(n)enterCompany(companies[n-1]);
   else openSchool(companies[Progress.ids.indexOf(save.current)]);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -132,7 +138,7 @@ function mapHeader(){
 }
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
-  const text=['Метрики','Расчёт','Графики'][n-8];
+  const text={8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
   if(!text||b.x<8||b.x>w-8)return null;
   const width=76,h=s>2.68?17:18,roof=round(b.y-b.height/s);
   const x=Math.max(3,Math.min(w-width-3,round(b.x-width/2)));
@@ -199,6 +205,7 @@ function mapMarker(n,b,state,s,badge){
 }
 function vacancyCard(info,layout){
   if(info.state==='ferry'){Harbour.card(layout);return;}
+  if(info.inquiry){Bureau.card(layout);return;}
   if(info.practice!=null){Workshop.card(info,layout);return;}
   const {title,boss,skill,status,description,grade,state,action:cta}=info;
   const tall=layout.tall,mentor=state==='mentor',locked=state==='locked';
@@ -271,11 +278,11 @@ function cityUI(){
   for(const [n,b] of blocks(W,H,layout,view).entries()){
     if(!mapTargetVisible(b))continue;
     const info=mapInfo(save,n);
-    const badge=info.practice!=null?practiceBadge(n,b,view.scale,W,layout.dock):null;
+    const training=trainingRoom(n),badge=training?practiceBadge(n,b,view.scale,W,layout.dock):null;
     mapMarker(n,b,info.state,view.scale,badge);
-    const accessible=info.state==='ferry'?[info.title,info.description]:info.practice!=null?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
+    const accessible=info.state==='ferry'?[info.title,info.description]:training?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
-    if(info.practice!=null)bindPracticeBadge(controls.get('place'+n),b,badge);
+    if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
   ctx.restore();
   CitySecrets.controls(layout,view);

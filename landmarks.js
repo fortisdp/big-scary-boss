@@ -14,7 +14,9 @@ const Landmarks=(()=>{
     ['#5ec5db','#34619d','#263e75','#46ffff'],
     ['#74d598','#267f78','#1e4c59','#a0ffac'],
     ['#ed9b6b','#c9734f','#734153','#ffc664'],
-    ['#938bff','#3a68af','#343578','#73efff']
+    ['#938bff','#3a68af','#343578','#73efff'],
+    ['#e6ab88','#ac595a','#6a3e58','#ff9969'],
+    ['#6f8f8b','#8f5148','#4e2f45','#ffc46b']
   ];
   const cache=new Map();
   function roof(x,y,r,p,lights=true){
@@ -366,6 +368,35 @@ const Landmarks=(()=>{
     for(const [u,v] of [[-16,-71],[-6,-82],[3,-76],[16,-89]])box(u-2,v-2,5,5,1,cream);
     door(p,43);sign(0,-13,'ТРЕНД',p[3]);
   }
+  // Brick bureau: a slate roof, one late window with a hat in it and a magnifying glass.
+  function bureau(){
+    const p=palettes[12],random=rng(1212);
+    slab(0,0,45,6,['#8b8397','#6d5f78','#463e5c']);
+    slab(0,-6,39,43,p);
+    for(let k=0;k<9;k++)ribbon(0,-45+k*5,38,k%2?'#00000014':'#ffd0a01c');
+    for(const y of [-42,-25])windowRow(0,y,39,4,9,[p[3],'#ffe7a6','#3a3250','#54456a'],random);
+    ribbon(0,-29,40,'#e0a277',2);
+    both(s=>{for(const v of [-39,-1])rect(v,-49+(39-Math.abs(v))/2,2,42,'#00000022');});
+    // Hipped roof with a chimney and a dormer.
+    slab(0,-49,42,3,['#38586a','#dfa67d','#8d6070']);
+    poly(edge,-43,-53,0,-32,43,-53,15,-76,-15,-76);
+    poly('#3f6673',-40,-53,0,-34,-1,-74,-14,-74);poly('#2a4358',0,-34,40,-53,14,-74,0,-74);
+    for(let k=1;k<5;k++){line(-40+k*6,-53-k*4,0,-34-k*8,'#5b8790');line(0,-34-k*8,40-k*6,-53-k*4,'#3c5d72');}
+    rect(-14,-76,29,2,'#86adad');
+    box(18,-83,11,22,1,edge);rect(19,-82,5,20,'#a65f52');rect(24,-82,4,20,'#733f49');rect(17,-85,13,4,edge);rect(18,-84,11,2,'#dba27e');
+    box(-14,-66,24,22,2,edge);rect(-12,-64,20,18,'#ffd27c');rect(-12,-64,20,2,'#fff0b2');
+    poly(edge,-17,-64,-2,-75,13,-64);poly('#5f8d92',-13,-65,-2,-73,9,-65);
+    // Somebody is still working under the lamp.
+    oval(-2,-51,4,4,'#52304a');rect(-8,-55,13,2,'#52304a');box(-5,-59,7,5,1,'#52304a');rect(-7,-48,11,3,'#52304a');
+    rect(-2,-64,1,5,'#c98650');
+    door(p,42);
+    mounted(()=>{
+      line(8,-79,15,-72,edge,6);line(8,-79,15,-72,'#c9743f',3);
+      oval(0,-88,12,12,edge);oval(0,-88,11,11,p[3]);oval(0,-88,8,8,'#2c4a68');oval(0,-88,7,7,'#6fc1d6');
+      rect(-4,-92,4,2,'#eaffff');rect(-4,-90,2,3,'#eaffff');
+    });
+    sign(0,-13,'БЮРО',p[3]);
+  }
   function spriteFor(n){
     if(cache.has(n))return cache.get(n);
     const previous=ctx;
@@ -373,7 +404,7 @@ const Landmarks=(()=>{
     const image=layer(),front=layer();
     plate=front.getContext('2d');plate.translate(68,234);
     ctx=image.getContext('2d');
-    at(68,234,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome][n]);
+    at(68,234,[pagoda,media,cat,salon,data,market,bank,nexus,targetGarden,countingHouse,chartDome,null,bureau][n]);
     const shapes={image,front};
     for(const [key,color,d] of [['selected','#fff496',2],['ready','#76ffc7',1],['dim','#34375d',0]]){
       const outline=layer();ctx=outline.getContext('2d');
@@ -474,7 +505,7 @@ const Landmarks=(()=>{
         }
       }
       if(n>=8){
-        const h=[-55,-67,-80][n-8];
+        const h={8:-55,9:-67,10:-80,12:-88}[n];
         halo(0,h,48,color,.3+.13*Math.sin(time/650));
         if(n===8)spark(22,-73,cream,round(3+2*Math.sin(time/450)));
         if(n===9){
@@ -482,6 +513,15 @@ const Landmarks=(()=>{
           const x=-15+(2-r)*6+round(6+6*Math.sin(time/370));
           rect(x-2,h-8+8*r-3,5,7,edge);
           box(x-2,h-8+8*r-3,5,7,1,'#ffda73');rect(x-1,h-10+8*r,2,2,cream);
+        }
+        if(n===12){
+          // A glint crosses the glass, smoke rises from the chimney.
+          const f=(t=>t<1?t:-1)((time%5200)/700);
+          if(f>=0)spark(-6+round(12*f),-94+round(9*f),cream,round(1+3*Math.sin(Math.PI*f)));
+          for(let k=0;k<3;k++){
+            const u=((time+k*900)%2700)/2700;
+            ctx.save();ctx.globalAlpha=.4*(1-u);oval(23+round(5*Math.sin(u*4+k)),-88-round(u*24),2+round(u*3),2+round(u*2),'#c9c2dc');ctx.restore();
+          }
         }
         if(n===10){
           const q=[[-16,-71],[-6,-82],[3,-76],[16,-89]][Math.floor(time/510)%4];

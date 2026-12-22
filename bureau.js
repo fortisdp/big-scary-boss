@@ -184,7 +184,7 @@ const Bureau=(()=>{
     oval(x,y,r-1,r-1,'#cf4a4f');oval(x,y,r-3,r-3,'#a93445');
     Learn.star(x,y,gold);
   }
-  const promise='Ozon, Duolingo, Blue Apron, Spotify, Groupon и eBay. Шесть настоящих историй, и все числа взяты из открытых отчётов.';
+  const promise='Ozon, Duolingo, Blue Apron, Spotify, Groupon и eBay. Шесть настоящих историй, и все числа взяты из открытых отчётов';
   // The shelves are two folder tabs above the cases.
   function tabs(x,y,w){
     const dx=(w-17)/2;

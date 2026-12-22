@@ -101,12 +101,12 @@ const Workshop=(()=>{
   function startStep(n){
     if(!stepOpen(save,room,n)){
       audio.tone(290,220,.16,.08);
-      live.textContent='Ступень закрыта. '+condition(n);return;
+      live.textContent='Ступень закрыта. '+condition(n);return false;
     }
     // An unfinished row of tasks waits for the player on its step.
     const k=slot(room,n);
     session=drafts[k]||=new Practice.Session(room,save.practice[k].runs,Math.random,n);
-    hint=invalid=unlocked=false;changed=clock;audio.mentor(4);
+    hint=invalid=unlocked=false;changed=clock;audio.mentor(4);return true;
   }
   const condition=n=>enough+' из 5 на ступени '+n+' откроют эту';
   function showMap(list){
@@ -145,7 +145,7 @@ const Workshop=(()=>{
     if(mode!=='practice')return;
     const s=session;
     if(id==='lab-steps'||id==='lab-menu'){session=null;hint=false;changed=clock;audio.stopVoice();}
-    else if(id.startsWith('lab-step-'))startStep(Number(id.slice(9)));
+    else if(id.startsWith('lab-step-')){if(!startStep(Number(id.slice(9))))return;}
     else if(!s)return;
     else if(id==='lab-close'){hint=false;changed=clock;}
     else if(hint)return;

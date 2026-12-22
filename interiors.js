@@ -604,7 +604,9 @@ const Offices=(()=>{
       falloff.addColorStop(0,'#120e2000');falloff.addColorStop(1,'#0f1028b0');
       rect(-200,-400,900,1030,falloff);
     },
-    animate(id,t,mood){rooms[id][1](t,mood);}
+    animate(id,t,mood){rooms[id][1](t,mood);},
+    // Shared with the player's own desks in workplaces.js.
+    kit:{tint,clip,sky,towers,frame,shelf,frond,motes,candle}
   };
 })();
 

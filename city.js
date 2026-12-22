@@ -74,7 +74,7 @@ function mapInfo(save,n){
     state==='mentor'?'Уроки и репетиция без таймера':
     state==='interview'?'Можно идти на собеседование':best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
   const grade=job?.role||'',boss=cityBosses[n];
-  const action=state==='locked'?'К офису '+(n-1):state==='mentor'||state==='lessons'?'К урокам':state==='passed'?'Повторить':'В офис';
+  const action=state==='locked'?'К офису '+(n-1):state==='mentor'?'К урокам':state==='lessons'?'К наставнику':state==='passed'?'Рабочее место':'В офис';
   return {state,title,grade,status,description,action,best,skill,boss};
 }
 function enterCompany(job){
@@ -91,8 +91,13 @@ function visit(n){
     if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
     Workshop.enter(n-8);return;
   }
-  if(n)enterCompany(companies[n-1]);
-  else openSchool(companies[Progress.ids.indexOf(save.current)]);
+  if(!n){openSchool(companies[Progress.ids.indexOf(save.current)]);return;}
+  // A company answers according to the way already made: the player's own desk, the
+  // interview, or a note about what has to be learned first.
+  const job=companies[n-1],state=Progress.status(save,job.id);
+  if(state==='passed')Desk.open(job);
+  else if(state==='interview')startLevel(job);
+  else Guide.open(n);
 }
 if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
 function miniPerson(x,y,player,stride){
@@ -199,17 +204,28 @@ function mapMarker(n,b,state,s,badge){
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
   const x=round(Math.max(2,b.x-(n===7?41:34)/s-w*.78)),y=round(b.y-towerHeights[n]/s-4);
-  if(n>0&&n<8){
+  // The sign over the glowing building already carries its number.
+  if(n>0&&n<8&&n!==Guide.lit){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
   if(badge){drawPracticeBadge(b,badge,on,locked,ModeRules.news(save,n));return;}
-  if(on){
+  if(on&&n!==Guide.lit){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
     poly(gold,b.x-5,cy-6,b.x+6,cy-6,b.x,cy);
   }
+}
+// The way into the like-catching game, outside the numbered career buildings.
+function arcadeSign(place){
+  if(!place)return;
+  const {cx,sign:{x,y,w,h}}=place,on=hover==='likes-enter',c=on?gold:'#ff9fc4';
+  box(x-1,y,w+2,h+2,4,ink);poly(ink,cx-7,y+h-1,cx+7,y+h-1,cx,y+h+6);
+  box(x,y,w,h,4,c);box(x+1,y+1,w-2,h-2,3,'#3c1f44');poly(c,cx-4,y+h-1,cx+4,y+h-1,cx,y+h+3);
+  sprite(x+7,y+3,Pastimes.thumb,{w:c,g:c});
+  label('Лайки',x+43,y+6,on?gold:'#fff0f5',1,'center',.5);
+  target('likes-enter','Лента лайков · мини-игра',place.x,place.y,place.w,place.h);
 }
 function vacancyCard(info,layout){
   if(info.state==='ferry'){Harbour.card(layout);return;}
@@ -220,7 +236,8 @@ function vacancyCard(info,layout){
   const w=Math.min(W-10,476),x=round((W-w)/2),y=layout.dock+1,h=H-y-6;
   const col=locked?'#ffaf94':state==='lessons'?gold:mint;
   const picture=49,tx=x+picture+17;
-  const right=x+w-10,buttonW=tall?w-18:Math.min(100,round(w*.235));
+  const own=state==='passed';
+  const right=x+w-10,buttonW=tall?own?round(w*.58):w-18:Math.min(own?108:100,round(w*.255));
   const actionX=tall?x+9:right-buttonW,actionY=tall?y+h-32:y+27;
   cityPanel(x,y,w,h,'#8996bb');
   box(x+6,y+5,picture+4,picture+4,3,ink);
@@ -230,7 +247,7 @@ function vacancyCard(info,layout){
     at(x+8+picture/2,y+6+picture/2,()=>{ctx.scale(picture/129,picture/129);masterLi(0);});
   }else{
     const reaction=hover==='place'+selection||tapped===selection;
-    const frame=reaction?(clock-portraitTime<320&&!reduced.matches?1:2):0;
+    const frame=reaction?(clock-portraitTime<320&&!reduced.matches?1:own?3:2):0;
     ctx.drawImage(portrait(companies[selection-1].art,frame),x+8,y+7,picture,picture);
   }
   ctx.restore();
@@ -271,6 +288,20 @@ function vacancyCard(info,layout){
   if(locked&&measure(help,1,.5)> (tall?w-20:nameWidth))help='Пройди офис '+(selection-1)+' · '+companies[selection-2].company;
   if(!tall&&measure(help,1)>nameWidth)help=locked?'Сначала пройди офис '+(selection-1):mentor?'Занимайся без таймера':'Пройди три урока';
   line(help,tall?x+10:tx,y+(tall?61:47),tall?w-20:nameWidth,locked?'#ffb194':paper);
+  if(own){
+    // The desk is always open. The interview can be taken again for a better result.
+    // Two buttons, one size of letters.
+    const left=tall?w-24-buttonW:buttonW,letters=measure(cta,1.5,.5)<buttonW-10&&measure('Повторить',1.5,.5)<left-10?1.5:1.25;
+    if(tall){
+      action('visit',cta,actionX,actionY,buttonW,true,cta,25,letters);
+      action('rematch','Повторить',actionX+buttonW+6,actionY,left,false,'Повторить собеседование',25,letters);
+      if(measure(heading,size,.5)+measure(status,1,.5)+7<right-tx)label(status,right,y+10,col,1,'right',.5);
+    }else{
+      action('visit',cta,actionX,y+6,buttonW,true,cta,25,letters);
+      action('rematch','Повторить',actionX,y+h-31,left,false,'Повторить собеседование',25,letters);
+    }
+    return;
+  }
   if(!tall)label(status,actionX+buttonW/2,y+11,col,1,'center',.5);
   else if(measure(heading,size,.5)+measure(status,1,.5)+7<right-tx)label(status,right,y+10,col,1,'right',.5);
   else if(locked)label(status,right,y+34,col,1,'right',.5);
@@ -282,8 +313,10 @@ function cityUI(){
   if(Atlas.open){Atlas.draw();return;}
   if(Harbour.open){Harbour.draw();return;}
   const {world:layout,view}=CityCamera;
+  if(Guide.touring){Guide.ui(blocks(W,H,layout,view),layout,view);return;}
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,layout.dock);ctx.clip();
-  for(const [n,b] of blocks(W,H,layout,view).entries()){
+  const points=blocks(W,H,layout,view);
+  for(const [n,b] of points.entries()){
     if(!mapTargetVisible(b))continue;
     const info=mapInfo(save,n);
     const training=trainingRoom(n),badge=training?practiceBadge(n,b,view.scale,W,layout.dock):null;
@@ -292,11 +325,16 @@ function cityUI(){
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
     if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
+  if(Guide.lit&&mapTargetVisible(points[Guide.lit]))Guide.sign(Guide.lit,points[Guide.lit],view.scale,layout.dock,points);
   ctx.restore();
+  arcadeSign(Pastimes.entrance(layout,view));
   CitySecrets.controls(layout,view);
+  Guide.pointer(points,layout,view);
   CityCamera.controls();
   Atlas.shortcut(layout);
   mapHeader();
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
+  if(Guide.note||Guide.leaving)used.clear();
+  if(Guide.note)Guide.card();
 }

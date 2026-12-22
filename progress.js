@@ -47,10 +47,13 @@ const Progress=(()=>{
     return save;
   }
   // Use the same lesson and rank rules as a completed campaign, without reading a real save.
-  function playtest(){
-    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+  // `count` stops it after that many interviews.
+  function playtest(count=ids.length){
+    const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     return {...restore({interviews}),playtest:true};
   }
+  // The finished trial campaign has every step and case open to look at.
+  const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
   function migrate(v1){
     const interviews={};
     if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
@@ -93,10 +96,10 @@ const Progress=(()=>{
   // Only the first attempt counts, because the answer is known after it.
   function recordCase(save,shelf,k,solved,storage){
     const row=save[shelf];
-    if(row[k]!==0||k&&!row[k-1])return false;
+    if(row[k]!==0||k&&!row[k-1]&&!complete(save))return false;
     row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

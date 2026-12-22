@@ -29,7 +29,13 @@ const CityCamera=(()=>{
     world=next;
     return world;
   }
+  // The guide flies the camera along a planned route.
+  function look({x,y,w}){
+    const zoom=world.viewWidth/w;
+    view=project(world,zoom,x-w/2,y-world.viewBottom/(2*zoom));
+  }
   function move(factor,x=W/2,y=world.dock/2,dx=0,dy=0){
+    Guide.interrupt();
     view=around(world,view,factor,x,y,dx,dy);
     // Once the current building has left the frame, let a nearby location
     // take the card. Moving the camera never enters a building.
@@ -107,7 +113,7 @@ const CityCamera=(()=>{
       target(id,name,x+dx,y,w,25);
     }
   }
-  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
+  function enabled(){return mode==='lobby'&&!Guide.busy&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
   function point(e){
     const r=stage.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
@@ -140,6 +146,7 @@ const CityCamera=(()=>{
       if(e.target!==ui&&!e.target.classList.contains('city-target'))return;
       const p=point(e);
       if(p.y>=world.dock)return;
+      Guide.interrupt();
       pointers.set(e.pointerId,p);
       if(pointers.size===2)capture();
     },true);
@@ -166,7 +173,7 @@ const CityCamera=(()=>{
       if(blockClick&&e.detail>0){e.preventDefault();e.stopPropagation();}
     },true);
   }
-  return {arrive,framed,project,around,prepare,command,key,controls,bind,cancel,reveal,
+  return {arrive,framed,look,project,around,prepare,command,key,controls,bind,cancel,reveal,
     get world(){return world;},get view(){return view;},get moving(){return pointers.size>0;}};
 })();
 if(typeof module!=='undefined')module.exports=CityCamera;

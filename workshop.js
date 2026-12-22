@@ -493,7 +493,7 @@ const Workshop=(()=>{
       box(x+11,middle,w-22,split,4,Learn.edge);
       centerText(q.text,c,middle,w-36,split-4,Learn.text,1.25);
     }
-    const own=s.good||long?'':'Твой ответ — '+(s.way==='choice'||s.way==='point'?s.picked:s.say(s.picked))+'\n'+(Practice.metricNotes[s.picked]?Practice.metricNotes[s.picked]+' ':'');
+    const own=s.good||long?'':'Твой ответ: '+(s.way==='choice'||s.way==='point'?s.picked:s.say(s.picked))+'\n'+(Practice.metricNotes[s.picked]?Practice.metricNotes[s.picked]+' ':'');
     const start=middle+split+5,height=foot-start-6;
     Learn.note(x+11,start,w-22,height,tint);
     // A long right answer heads the explanation.

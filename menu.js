@@ -18,7 +18,9 @@ function portrait(id,frame){
     at(66,79,()=>{
       jacket(id===1);
       const react=frame>0;
-      if(id>=4)bossHead(id,react?(id===6?-2:3):0,false,false,react,frame===1,530);
+      // Frame 3 is the smile for somebody who already works here.
+      if(frame===3)bossHead(id,3,false,false,true,true,756);
+      else if(id>=4)bossHead(id,react?(id===6?-2:3):0,false,false,react,frame===1,530);
       else if(!react)bossHead(id,0,false,false,false,false,756);
       else if(id===0)bossHead(id,-2,false,true,false,frame===1);
       else if(id===1)bossHead(id,3,false,false,true,frame===1);
@@ -26,10 +28,10 @@ function portrait(id,frame){
       else monitorHead(-2,false,true,frame===1?800:640);
     });
     if(frame){
-      if(id===0){
+      if(id===0&&frame<3){
         path(ink,4,104,24,109,32,115,32);path(ink,4,112,22,112,27,119,28);
         path(red,2,105,25,110,33,116,33);path(red,2,113,23,113,28,120,29);
-      }else if(id===3){
+      }else if(id===3&&frame<3){
         path('#ffdf87',3,101,12,107,4);path('#ffdf87',3,109,18,120,15);
       }else {
         spark(113,42,paper,frame===1?6:4);

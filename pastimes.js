@@ -1,7 +1,7 @@
 'use strict';
 
 // Quiet corners between the offices. Each one has a still drawing for the cached
-// map and a short loop painted over it. Nothing here reacts to a click.
+// map and a short loop painted over it. Only the square with the feed reacts to a click.
 const Pastimes=(()=>{
   const {edge,cream,caption,diamond,slab,halo,light,streetLamp,tree,person,roofVent,
     iso,face,seam,block,pane,staged,bush,pine,bench,lot,grass,paving:slabs,stamp,mural,parasol}=CityPaint;
@@ -530,11 +530,66 @@ const Pastimes=(()=>{
     }
   };
 
+  // ---- Square with the feed: the way into the like-catching game
+  const thumb=[
+    '......ww.....','.....www.....','.....www.....','....wwww.....','gg.wwwwwwwww.','gg.wwwwwwwwww',
+    'gg.wwwwwwwww.','gg.wwwwwwwwww','gg.wwwwwwwww.','gg.wwwwwwwww.','gg..wwwwwww..'
+  ];
+  const badge=(x,y,up)=>{
+    oval(x,y,4,4,edge);oval(x,y,3,3,up?'#35bd8e':'#e14b55');
+    rect(x-1,y-(up?0:1),3,2,cream);rect(x,y-(up?2:-1),1,2,cream);
+  };
+  const arcade={
+    still(r,lamp){
+      lot('#8b7a97','#474065');slabs(r,'#534b74','#4d466d');
+      staged(add=>{
+        for(const [u,v,s,p] of [[-37,-37,9,true],[-37,-15,8],[14,-38,8,true],[37,-36,8]]){const [x,y]=iso(u,v);add(y,()=>tree(x,y,s,p));}
+        // The screen: a deep case on a plinth, its picture is painted live.
+        add(-14,()=>{
+          block(-27,-24,0,50,10,4,['#7a6f9c','#5a5180','#3f3a63']);
+          block(-25,-22,4,46,6,44,['#8d83b5','#35315a','#2a2749']);
+          seam('#a99fd6',1,[-25,-16,48],[21,-16,48],[21,-22,48]);
+          for(const u of [-20,0,16]){const [x,y]=iso(u,-19,48);rect(x,y-4,2,4,edge);rect(x-1,y-5,4,2,'#ffd98a');}
+        });
+        // Wooden stage with a step.
+        add(10,()=>{
+          block(-28,-8,0,54,26,5,['#c98a62','#8a5560','#6b3f50']);
+          for(let v=-4;v<18;v+=4)seam('#ab6f55',1,[-28,v,5],[26,v,5]);
+          seam('#ffd9a0',1,[-28,18,5],[26,18,5],[26,-8,5]);
+          block(-6,18,0,12,4,2,['#c98a62','#8a5560','#6b3f50']);
+        });
+        for(const [u,v] of [[34,-10],[-34,22]]){const [x,y]=iso(u,v);add(y,()=>streetLamp(x,y));lamp(x,y-14,cream);}
+        for(const [u,v,c] of [[-20,31,'#7fc0d8'],[-12,33,'#ffd16a'],[12,32,'#ff9b84'],[33,10,'#c9a5f0']]){const [x,y]=iso(u,v);add(y,()=>person(x,y,0,c));}
+        for(const [u,v,p] of [[36,34,true],[25,37,false],[-36,36,true]]){const [x,y]=iso(u,v);add(y,()=>bush(x,y,5,p));}
+      });
+    },
+    live(t){
+      const [gx,gy]=iso(-2,-16,26);halo(gx,gy,40,'#58e0c0',.4+.05*Math.sin(t/900));
+      const bounce=Math.max(0,Math.sin(t/420))>.6?1:0;
+      mural(-23,-16,7,42,38,'u',()=>{
+        rect(0,0,42,38,'#17324a');rect(0,0,42,7,'#214a63');rect(3,2,3,3,'#ff9fc4');rect(8,3,16,1,'#8fd0dd');
+        for(const [j,row] of thumb.entries())for(const [i,c] of [...row].entries())
+          if(c!=='.')rect(8+i*2,10-bounce+j*2,2,2,c==='w'?'#8df0c4':'#3fae8c');
+        ctx.globalAlpha=.14;for(let y=1;y<38;y+=3)rect(0,y,42,1,edge);ctx.globalAlpha=1;
+      });
+      // A trainee runs along the stage under a slow rain of likes.
+      const q=t/5200*2*Math.PI,u=-1+20*Math.sin(q),dir=Math.cos(q)>0?1:-1,[x,y]=iso(u,6,5),leg=Math.floor(t/110)%2;
+      for(let k=0;k<4;k++){
+        const p=(t/2600+k/4)%1,n=Math.floor(t/2600+k/4)*4+k,a=((n*37)%44)-23,[X,Y]=iso(a,6,5);
+        ctx.save();ctx.globalAlpha*=Math.min(1,p*5,(1-p)*6);badge(X,round(Y-46+p*42),n%3>0);ctx.restore();
+      }
+      oval(x,y,4,2,'#141a3866');
+      rect(x-2,y-3,2,3-leg,edge);rect(x+1,y-3,2,2+leg,edge);rect(x-2,y-8,5,5,'#2f7784');rect(x-2,y-11,5,4,skin);rect(x-3,y-13,7,3,'#2c2447');
+      rect(x+dir*4-2,y-8,6,4,edge);rect(x+dir*4-1,y-7,4,2,'#d98f55');
+    }
+  };
+
   // Lots by grid position. Quay lots use the row and column of the south bank.
   const list=[
     {kind:'balloon',art:balloon,i:-6,j:-4},{kind:'studio',art:studio,i:-1,j:-1},{kind:'skate',art:skate,i:0,j:-2},
     {kind:'trucks',art:trucks,i:1,j:3},{kind:'camp',art:camp,i:-3,j:7},{kind:'radio',art:radio,i:5,j:-7},
-    {kind:'pigeons',art:pigeons,i:-2,j:-8},{kind:'carousel',art:carousel,row:0,col:4},{kind:'turbine',art:turbine,row:2,col:3}
+    {kind:'pigeons',art:pigeons,i:-2,j:-8},{kind:'arcade',art:arcade,i:-3,j:5,name:'Лента лайков'},
+    {kind:'carousel',art:carousel,row:0,col:4},{kind:'turbine',art:turbine,row:2,col:3}
   ];
   const spot=(l,p)=>p.row===undefined?{px:l.ox+p.i*l.pitch,py:l.oy+p.j*l.pitch/2}:quayLot(l,p.row,p.col);
   const site=(i,j)=>list.find(p=>p.i===i&&p.j===j),quay=(row,col)=>list.find(p=>p.row===row&&p.col===col);
@@ -548,5 +603,16 @@ const Pastimes=(()=>{
       if(visible(px,py-20,130))at(px,py,()=>p.art.live(t));
     }
   }
-  return {list,site,quay,spot,draw,animate,jets,puff,garland,wire,notes};
+  // The clickable part of the square in interface pixels, or null when it is off the map.
+  // The sign hangs above the screen, clear of the header and the bottom card.
+  function entrance(l,view){
+    const {px,py}=spot(l,list.find(p=>p.kind==='arcade')),s=view.scale;
+    const x=round((px-view.left)/s),y=round((py-view.top)/s),half=round(44/s);
+    const bottom=Math.min(l.dock-2,y+round(28/s)),top=y-round(66/s),w=66,h=18;
+    // Close up the screen can reach the header. The sign then hangs over its upper edge.
+    const sign=Math.max(64,top-h-4);
+    if(x-w/2<2||x+w/2>l.viewWidth/l.scale-2||bottom-sign<44||y-round(20/s)>l.dock)return null;
+    return {x:x-Math.max(half,w/2),y:sign,w:2*Math.max(half,w/2),h:bottom-sign,cx:x,sign:{x:round(x-w/2),y:sign,w,h}};
+  }
+  return {thumb,entrance,list,site,quay,spot,draw,animate,jets,puff,garland,wire,notes};
 })();

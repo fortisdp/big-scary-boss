@@ -490,7 +490,18 @@ const Landmarks=(()=>{
       halo(x,y-26,73,active?'#ffb438':mint,active?.38:.17);
       ctx.drawImage(b[glow],x-68,y-234);
     }
+    // The company the player is heading for breathes with warm light.
+    const call=typeof Guide==='undefined'?0:Guide.beacon(n);
+    if(call>0){
+      halo(x,y-round(towerHeights[n]*.45),round(76+towerHeights[n]*.32),'#ffd76a',.62*call);
+      halo(x,y+12,88,'#ffe08a',.7*call,.46);
+      ctx.save();ctx.globalAlpha=call;ctx.drawImage(b.selected,x-68,y-234);ctx.restore();
+    }
     ctx.drawImage(b.image,x-68,y-234);
+    if(call>0){
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.42*call;
+      ctx.drawImage(b.image,x-68,y-234);ctx.restore();
+    }
     if(locked){
       ctx.save();ctx.globalAlpha=.74;ctx.drawImage(b.dim,x-68,y-234);ctx.restore();
       at(x,y-round(towerHeights[n]*.4),lock);

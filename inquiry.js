@@ -4,7 +4,7 @@
 // names the cause, then the next step. Every figure is checked in inquiry.test.cjs.
 // The archive of real companies in archive.js is a second list for the same rules.
 const Inquiry=(()=>{
-  const limit=3;
+  const {complete}=typeof module!=='undefined'?require('./progress.js'):Progress,limit=3;
   // A folder holds a table: column heads, then rows of a name and its figures.
   // 'proof' lists the folders that support the cause on their own.
   const cases=[
@@ -252,7 +252,7 @@ const Inquiry=(()=>{
     get slip(){return this.solved?'':this.cause!==0?'cause':!this.proved?'proof':this.step!==0?'step':'extra';}
   }
   // The cases of a shelf open one after another. A mistake never blocks the way.
-  const available=(save,shelf,k)=>k===0||!!save[shelf][k-1];
+  const available=(save,shelf,k)=>k===0||!!save[shelf][k-1]||complete(save);
   const count=(save,shelf,what)=>save[shelf].filter(v=>what==='solved'?v===2:v>0).length;
   return {cases,limit,Session,available,count};
 })();

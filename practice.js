@@ -3,7 +3,7 @@
 // One short, untimed shift. The game never needs a network connection.
 const Practice=(()=>{
   const node=typeof module!=='undefined';
-  const modes=node?require('./modes.js'):Modes,Calculator=node?require('./formula.js'):Formula;
+  const progress=node?require('./progress.js'):Progress,modes=node?require('./modes.js'):Modes,Calculator=node?require('./formula.js'):Formula;
   // Tasks of the second and third step. The first step is written below.
   const advanced=node?[require('./decisions.js'),require('./budgets.js'),require('./trends.js')]:[Decisions,Budgets,Trends];
   // Every room is a ladder of three steps: a name and what the player learns to do there.
@@ -27,7 +27,7 @@ const Practice=(()=>{
   const status=(save,k)=>modes.open(save,rooms[k].mode)?'training':'locked';
   // A step opens after four right answers out of five on the step before it.
   function stepOpen(save,k,step){
-    return !step||!!save.playtest&&!save.preview||save.practice[slot(k,step)].runs>0||save.practice[slot(k,step-1)].best>=enough;
+    return !step||progress.complete(save)||save.practice[slot(k,step)].runs>0||save.practice[slot(k,step-1)].best>=enough;
   }
   // The highest step within reach, the one worth training now.
   const reached=(save,k)=>[2,1,0].find(step=>stepOpen(save,k,step));

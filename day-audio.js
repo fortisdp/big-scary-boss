@@ -83,36 +83,47 @@ const DayAudio=(()=>{
     if([2,3,12].includes(n)&&repeat(n===3?207:n===12?340:623)){
       note(1730,1090,.048,.092,'triangle');note(4100,1720,.046,.08,'noise');
     }
-    if(n===4&&t<1950){
+    if(n===3&&cue(790))hit(.12);
+    if(n===3&&t>2430&&repeat(195))hit(.12);
+    if(n===4){
+      // Half a stride of the run at 0.3 pixels per millisecond.
       if(repeat(194))hit(.14);
-      if(t>550&&repeat(137))note(2230,570,.16,.14,'noise');
+      if(t>300&&t<1500&&repeat(137))note(2230,570,.16,.14,'noise');
     }
     if(n===5&&t<2590&&repeat(1010))for(const f of [392,785,1172])note(f,f*.997,1.7,.096);
     if(n===6){
       if(cue(350)||cue(640))note(226,91,.17,.19,'triangle');
-      if(cue(1520)){note(349,167,.8,.061,'sawtooth');note(647,337,.79,.038);}
+      if(cue(1450)){note(1900,700,.05,.15,'triangle');note(62,40,1.2,.2,'triangle');}
+      if(cue(1980)){note(349,167,1.1,.061,'sawtooth');note(647,337,1.1,.038);}
     }
     if(n===7&&cue(115))note(54,37,2.6,.24,'triangle');
-    if(n===8&&cue(90))hit();
+    if(n===8&&cue(235))hit();
     if(n===10&&t<2520&&t%820<331&&repeat(129))note(3430,3940,.069,.043);
     if(n===11&&cue(562)){note(2800,470,.19,.39,'noise');hit(.19);}
     if(n===13&&cue(925))hit(.53);
     if(n===14){
       if(cue(26))note(522,1850,.6,.12);
-      if(cue(1610))hit(.47);
+      if(cue(880))hit(.4);
+      if(cue(1150))hit(.5);
+      if(cue(1330))note(210,90,.12,.2,'triangle');
     }
     if(n===15)[[51,293.66],[88,440],[140,523.25],[853,659.25],[1640,587.33],[2530,440],[3020,392],[4110,329.63]].forEach(([start,f])=>{
       if(cue(start)){note(f,f,2.52,.13,'sine',true);note(f*2.003,f*2,.81,.045,'triangle',true);}
     });
-    if(n===16&&(cue(1790)||cue(2110)))note(1318,1317,1.1,.105);
-    if(n===18&&t>1460&&t<3110&&repeat(93)){
+    if(n===15&&repeat(356))note(210,80,.09,.05,'triangle');
+    if(n===16&&(cue(700)||cue(1340)))note(1318,1317,1.1,.105);
+    if(n===16&&cue(1500))audio.purr();
+    if(n===17&&cue(2140))note(1250,820,.09,.09,'triangle');
+    if(n===18&&t>1460&&t<3300&&repeat(93)){
       const pitch=400+t*.21+Math.sin(t/37)*128;
       note(pitch,pitch*1.59,.099,.067);note(1700,620,.24,.11,'noise');
     }
     if(n===20&&cue(75))for(const f of [261.63,329.63,392,493.88])note(f,f,2.9,.069,'sine',true);
-    if(n===21&&(cue(801)||cue(1170)||cue(1490)))note(790,4400,.27,.184,'noise');
-    if(n===22)[587,880,1175,1480].forEach((f,i)=>{if(cue(1830+i*179))note(f,f,1,.094);});
-    if(n===24&&t<2390&&repeat(440))hit(.113);
+    if(n===21&&(cue(960)||cue(1520)||cue(1870)))note(790,4400,.27,.184,'noise');
+    if(n===22&&cue(1290)){audio.clip('switch',.5,1.3);note(1760,1760,.25,.12);}
+    if(n===22)[587,880,1175,1480].forEach((f,i)=>{if(cue(1420+i*130))note(f,f,1,.094);});
+    if(n===24&&t<1300&&repeat(330))hit(.09);
+    if(n===24&&cue(1400))for(const f of [392,785,1172])note(f,f*.997,1.7,.08);
     previous=t;
   }
   return {update,stop};

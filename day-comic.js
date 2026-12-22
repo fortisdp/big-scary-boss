@@ -1,7 +1,7 @@
 'use strict';
 
 const DayComic=(()=>{
-  let day,replay,entered,auto,feedback='',unveil=-Infinity;
+  let day,replay,entered,auto,moved=true,feedback='',unveil=-Infinity;
   const quiz=()=>day.step==='quiz';
   const shot=()=>DayStory.shots[day.index];
   const task=()=>DayStory.quiz[day.index];
@@ -18,6 +18,7 @@ const DayComic=(()=>{
     return DayStory.acts[shot().act]+'. Кадр '+stepLabel()+'. '+shot().speaker+' '+shot().text;
   }
   function enter(step,index){
+    moved=!day||quiz()||step==='quiz'||DayFilm.place(day.index+1)!==DayFilm.place(index+1);
     day={step,index};entered=clock;feedback='';
     DayAudio.stop(quiz()?0:index+1);
     if(!replay)Progress.recordDay(save,day);
@@ -132,13 +133,13 @@ const DayComic=(()=>{
     const rand=rng(77);
     for(let i=0;i<84;i++)rect(rand()*W,rand()*H,1,1,'#ffe7c453');
   }
-  const stills={2:960,3:935,6:741,10:1690,13:710,17:2180};
+  const stills={2:1900,3:935,5:1300,6:2100,10:1690,12:1500,13:1500,16:2700,17:2400,18:5400,20:3000,21:2000,22:2000,23:2600};
   function art(){
     const {top,y,tall}=layout();
     const still=reduced.matches,exercise=quiz();
     const age=exercise?clock:still?stills[day.index]??shot().action*.71:Math.min(elapsed(),shot().duration);
     const index=exercise?19:day.index;
-    const t=exercise?(still?1110:1100+age%2000):!auto&&index===21?Math.min(age,1900):age;
+    const t=exercise?(still?1110:1100+age%2000):!auto&&index===21?Math.min(age,DayStory.shots[21].duration-1150):age;
     const source=DayFilm.render(index,t);
     const space=y-top+(tall?-6:3);
     const scale=exercise?Math.min(space/183,W/250):Math.min(Math.max(W/480,space/270),space/228,W/246);
@@ -153,7 +154,7 @@ const DayComic=(()=>{
       rect(0,top,W,space,'#131129aa');
     }
     ctx.drawImage(source,left,sy,w,h);
-    if(!still&&!exercise&&age<145){
+    if(!still&&!exercise&&moved&&age<145){
       ctx.globalAlpha=1-between(age,0,145);rect(0,top,W,space,ink);
     }
     ctx.restore();

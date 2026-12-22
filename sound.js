@@ -92,11 +92,10 @@ class OfficeAudio {
     });
   }
   purr(){
-    if(!this.ctx||this.muted||!this.effectVolume)return;
+    if(!this.ctx||this.muted||!this.effectVolume||!this.bank.purr)return;
     this.stopPurr();
     const a=this.ctx,source=a.createBufferSource(),gain=a.createGain();
-    this.purrBuffer??=catPurr(a);
-    source.buffer=this.purrBuffer;source.connect(gain);gain.connect(this.effects);
+    source.buffer=this.bank.purr;source.connect(gain);gain.connect(this.effects);
     this.cat={source,gain};
     source.onended=()=>{if(this.cat?.source===source)this.cat=null;};
     source.start();

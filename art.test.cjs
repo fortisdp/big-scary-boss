@@ -81,20 +81,15 @@ test('The purr uses the effects channel without taking over the mentor voice',()
   let stopped=0;
   sound.ctx={
     currentTime:1,
-    createBuffer(n,len,rate){
-      assert.equal(n,1);assert.equal(len/rate,3.8);
-      const data=new Float32Array(len);
-      return {getChannelData:()=>data};
-    },
     createBufferSource:()=>({start(){},connect(){},stop(){stopped++;}}),
     createGain:()=>({gain:{setTargetAtTime(){}},connect(destination){assert.equal(destination,effects);}})
   };
+  sound.purr();assert.ok(!sound.cat);
+  const recording=sound.bank.purr={};
   sound.muted=true;sound.purr();assert.ok(!sound.cat);
   sound.muted=false;sound.effectVolume=0;sound.purr();assert.ok(!sound.cat);
   sound.effectVolume=8;sound.purr();
-  const data=sound.cat.source.buffer.getChannelData(0);
-  assert.ok(data.every(x=>Math.abs(x)<1)&&data.some(x=>Math.abs(x)>.1));
-  assert.ok(data[0]===0&&Math.abs(data.at(-1))<.001);
+  assert.equal(sound.cat.source.buffer,recording);
   sound.purr();assert.equal(stopped,1);
   sound.stopPurr();assert.equal(stopped,2);assert.equal(sound.voice,voice);
 });

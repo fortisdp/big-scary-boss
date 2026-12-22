@@ -7,46 +7,40 @@ const Morning=(()=>{
   function surface(w,h){
     return Object.assign(document.createElement('canvas'),{width:w,height:h});
   }
-  const city=surface(600,170),coach=surface(132,54);
+  const city=surface(600,170),plain=surface(600,170),coach=surface(132,54);
   function into(c,paint){
     const previous=ctx;
     ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
     try{ctx.clearRect(0,0,c.width,c.height);paint();}finally{ctx=previous;}
   }
-  function district(){
+  // A tracking shot passes the offices up close, so its horizon keeps only NEXUS.
+  function district(offices){
     const r=rng(3619);
+    // Every tower faces the viewer, like the street below it.
     function block(x,w,y,bright){
-      const left=x+round(w*.43),s=round(w*.18);
       const [wall,shade,roof,glass]=bright?
-        ['#555583','#343760','#ada2bc','#8f90c4']:['#73537d','#493962','#d38891','#d48187'];
-      poly(roof,x,y,left,y-s,x+w,y,left,y+s);
-      poly(wall,x,y,left,y+s,left,170,x,170);
-      poly(shade,left,y+s,x+w,y,x+w,170,left,170);
-      for(let i=2;i<w-1;i+=4){
-        const h=round(i<left-x?i*.42:(w-i)*.32);
-        rect(x+i,y+h,1,160-y,glass+'4c');
-        for(let j=y+3+h;j<=162;j+=6){
-          const c=r();
-          rect(x+i,j,2,bright?3:2,c<.1?'#ffe7ae':c<.24?sun:c<.55?glass:'#30264780');
-        }
-      }
-      rect(left,y+s,1,168-y,roof);
-      if(w>25){
-        box(left-5,y-5,10,6,1,shade);rect(left-4,y-5,9,2,roof);
-        rect(left,y-14,1,10,shade);rect(left,y-14,2,2,paper);
+        ['#4d4a78','#3b3866','#8f86ad','#8180b4']:['#7d5682','#6b4a77','#c98495','#c97b84'];
+      rect(x,y,w,170-y,wall);rect(x+w-round(w*.22),y,round(w*.22),170-y,shade);
+      rect(x,y,w,1,roof);rect(x,y,1,170-y,roof);
+      const kind=r();
+      if(kind<.3){rect(x+4,y-5,w-9,5,wall);rect(x+4,y-5,w-9,1,roof);}
+      else if(kind<.5){rect(x+round(w/2),y-13,1,13,shade);rect(x+round(w/2),y-13,1,2,paper);}
+      else if(kind<.62){rect(x+3,y-7,8,5,shade);rect(x+4,y-2,1,2,shade);rect(x+9,y-2,1,2,shade);}
+      for(let v=y+4;v<164;v+=6)for(let u=x+3;u<x+w-3;u+=4){
+        const c=r();
+        if(c<.62)rect(u,v,2,3,c<.08?'#ffe7ae':c<.2?sun:c<.4?glass:'#30264766');
       }
     }
-    for(const [x,w,y] of [[-9,39,64],[44,33,96],[133,29,85],[172,36,60],[208,26,87],[247,22,114],[299,36,82],[322,29,64],[393,39,82],[450,39,74],[493,27,99],[541,41,62]])block(x,w,y,false);
-    for(const [n,x,y,k] of [[6,114,181,.84],[4,219,178,.75],[7,344,184,.71],[5,473,178,.85]]){
-      ctx.drawImage(Landmarks.image(n),round(x-68*k),round(y-234*k),round(136*k),round(272*k));
-    }
+    for(let x=-9;x<600;){const w=round(24+r()*20);block(x,w,round(58+r()*50),false);x+=w+round(r()*3);}
+    // The offices from the city map, seen from the front.
+    for(const [n,x,y] of offices)Facades.draw(n,x,y);
     for(let x=-10;x<600;){
       const w=round(15+24*r());
-      block(x,w,round(106+r()*42),true);x+=w+round(r()*6);
+      block(x,w,round(128+r()*26),true);x+=w+round(r()*4);
     }
     ctx.globalCompositeOperation='source-atop';
     const haze=ctx.createLinearGradient(0,40,0,166);
-    haze.addColorStop(0,'#ed76902a');haze.addColorStop(.6,'#cc688754');haze.addColorStop(1,'#ff947d99');
+    haze.addColorStop(0,'#d86f8f55');haze.addColorStop(.6,'#cc688775');haze.addColorStop(1,'#ff947da5');
     rect(0,0,600,166,haze);
     ctx.globalCompositeOperation='source-over';
     for(let x=0;x<600;x+=6){
@@ -57,9 +51,12 @@ const Morning=(()=>{
     rect(0,165,600,3,'#564061');rect(0,168,600,1,'#ffab86');
   }
   let ready=false;
-  function vista(scroll){
-    if(!ready){into(city,district);ready=true;}
-    ctx.drawImage(city,-round(scroll),0);
+  function vista(scroll,offices=true){
+    if(!ready){
+      into(city,()=>district([[5,96,172],[3,186,170],[6,300,172],[4,396,170],[2,482,164],[1,563,164]]));
+      into(plain,()=>district([[6,330,176]]));ready=true;
+    }
+    ctx.drawImage(offices?city:plain,-round(scroll),0);
     glow(269,115,101,'#ff9554',.33);
   }
   function wheel(x,angle){
@@ -183,16 +180,5 @@ const Morning=(()=>{
     ctx.drawImage(coach,x-64,137);
     glow(x+55,174,22,'#ffac44',.84);glow(x-55,174,10,'#ff293e',.56);
   }
-  function stop(t){
-    vista(32+t*.003);
-    rect(0,172,480,27,'#48334b');rect(0,196,480,74,'#ad6367');
-    for(let x=0;x<500;x+=54)line(x,196,x-28,233,'#824859');
-    rect(0,196,480,3,'#ffc383');rect(0,200,480,2,'#804052');
-    const slide=round(8*between(t,0,510));
-    bus(t,0,slide);
-    oval(152,197,227,5,'#25162c99');
-    ctx.drawImage(coach,-103,-5,528,216);
-    glow(323,141,63,'#ffba59',.57);
-  }
-  return {bridge,stop,vista};
+  return {bridge,vista};
 })();

@@ -125,7 +125,7 @@ const DayCast=(()=>{
     return {x:amount*reach*(2*s-1),y:-amount*lift*Math.sin(Math.PI*u),heel:amount*(1-s)*6,toe:amount*Math.max(0,u-.6)*8};
   }
   // Side view, facing right. (x,y) is the point on the ground under the hips.
-  function side(x,y,t,{gait='walk',distance=0,amount=1,mood='worry',look=3,carry=true,lookUp=0,wet=false,wave=0}={}){
+  function side(x,y,t,{gait='walk',distance=0,amount=1,mood='worry',look=3,carry=true,lookUp=0,wet=false,wave=0,hold=null}={}){
     const g=gaits[gait],phase=distance/cycle(gait);
     const near=step(gait,phase,amount),far=step(gait,phase+.5,amount);
     const bounce=round(amount*g.bob*Math.cos(phase*4*Math.PI));
@@ -145,7 +145,9 @@ const DayCast=(()=>{
       };
       const swing=amount*g.swing*Math.cos(phase*2*Math.PI);
       // The far arm mirrors the far leg.
-      if(wave)arm(neckX+5,neckX+21,neckY-8+round(3*Math.sin(t/90)),tealDark,true);
+      // Something carried in front of the body in both hands, painted by its owner.
+      if(hold)arm(neckX+5,hold.x+12,hold.y,tealDark,true);
+      else if(wave)arm(neckX+5,neckX+21,neckY-8+round(3*Math.sin(t/90)),tealDark,true);
       else arm(neckX+5,neckX+5+swing,neckY+(gait==='run'?23-Math.abs(swing)*.55:29),tealDark,true);
       leg(far,clothFar,2,true);leg(near,cloth,-2,false);
       poly(edge,neckX-12,neckY+1,neckX+10,neckY,neckX+14,neckY+8,14,hipY+3,-13,hipY+3,neckX-15,neckY+9);
@@ -161,7 +163,8 @@ const DayCast=(()=>{
       const blink=t%2700>2590;
       box(neckX-3,neckY-7,13,11,2,edge);rect(neckX-1,neckY-6,9,9,skinDark);
       ctx.drawImage(head(mood,look,blink),round(neckX+4-33),round(neckY-19+nod-36));
-      arm(neckX-5,hx,hy,teal,false);
+      if(hold){hold.paint();arm(neckX-5,hold.x,hold.y+2,teal,false);}
+      else arm(neckX-5,hx,hy,teal,false);
       if(wet)for(let i=0;i<3;i++){const u=((t+i*370)%1100)/1100;rect(neckX-16+i*15,neckY-6+round(u*u*48),1,3,'#a9e4ff');}
       if(mood==='panic'){const u=(t%760)/760;oval(neckX-24-round(7*u),neckY-30+round(9*u*u),2,3,'#7fe3ff');}
     });

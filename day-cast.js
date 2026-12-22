@@ -267,5 +267,5 @@ const DayCast=(()=>{
       both(d=>{box(-11,-13,13,7,3,edge);box(-9,-11,10,4,2,d<0?lit:'#f5a877');});
     });
   }
-  return {side,back,backHead,tumble,folder,arm,clasp,wrap,sleeve,bust,dress,suit:n=>wardrobe[n]?[wardrobe[n][2],wardrobe[n][0],wardrobe[n][1]]:undefined};
+  return {side,back,backHead,tumble,folder,arm,clasp,wrap,sleeve,bust,reduce,dress,suit:n=>wardrobe[n]?[wardrobe[n][2],wardrobe[n][0],wardrobe[n][1]]:undefined};
 })();

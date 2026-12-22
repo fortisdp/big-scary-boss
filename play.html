@@ -12510,7 +12510,7 @@ const LiCourse=(()=>{
   }
   function chooseItem(id){
     if(id==='teaTerms'){leave();return;}
-    if(id==='teaMap'){changeMode('lobby');audio.stopVoice();return;}
+    if(id==='teaMap'){choose('menu');return;}
     if(id==='teaIndex'||id==='teaCourse'){book.screen='index';book.word=book.answer=-1;}
     else if(id==='teaChapter'){book.screen='chapter';book.word=book.answer=-1;}
     else if(id==='teaPractice'){openSchool(companies[book.chapter]);return;}

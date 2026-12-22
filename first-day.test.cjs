@@ -9,14 +9,11 @@ function memory(){
   const map=new Map();
   return {getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
 }
-test('The story runs for 90 to 120 seconds and keeps the return separate',()=>{
-  const intro=Story.shots.slice(0,22);
-  assert.deepEqual(Story.acts.map((_,i)=>Story.shots.filter(s=>s.act===i).length),[5,9,2,6,3]);
-  const ms=intro.reduce((n,s)=>n+s.duration,0);
+test('The story runs for 90 to 120 seconds and ends with the question that opens the lesson',()=>{
+  assert.deepEqual(Story.acts.map((_,i)=>Story.shots.filter(s=>s.act===i).length),[5,9,2,6]);
+  const ms=Story.shots.reduce((n,s)=>n+s.duration,0);
   assert.ok(ms>=90000&&ms<=120000);
-  assert.equal(intro.reduce((n,s)=>n+s.action,0),64000);
-  assert.match(intro.at(-1).text,/Что такое клик/);
-  assert.match(Story.shots.at(-1).text,/удивите меня/);
+  assert.match(Story.shots.at(-1).text,/Что такое клик/);
 });
 test('All story and exercise text has glyphs in the game font',()=>{
   const font=require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./pixels.js'),'utf8')+'\nfont');
@@ -24,16 +21,25 @@ test('All story and exercise text has glyphs in the game font',()=>{
     ...Story.quiz.flatMap(q=>[q.question,q.success,q.hint,...q.choices])];
   for(const ch of lines.join(''))assert.ok(font[ch],ch);
 });
-test('A saved scene resumes inside its own act, including the three return shots',()=>{
+test('A saved scene resumes where the player stopped',()=>{
   const db=memory(),save=Progress.read(db);
-  for(let i=0;i<Story.shots.length;i++){
-    if(i===22)Progress.recordLesson(save,'ads',0,db);
-    const mark={step:i<22?'film':'return',index:i};
-    Progress.recordDay(save,mark,db);
+  for(let index=0;index<Story.shots.length;index++){
+    Progress.recordDay(save,{step:'film',index},db);
     const read=Progress.read(db);
-    assert.deepEqual(read.firstDay,mark);
+    assert.deepEqual(read.firstDay,{step:'film',index});
     assert.ok(Story.pending(read.firstDay));
-    assert.equal(Progress.status(read,'ads'),i<22?'lessons':'interview');
+    assert.equal(Progress.status(read,'ads'),'lessons');
+  }
+});
+test('A save from the retired return scenes leads straight to the interview',()=>{
+  for(const index of [22,23,24]){
+    const db=memory(),save=Progress.read(db);
+    Progress.recordLesson(save,'ads',0,db);
+    Progress.recordDay(save,{step:'return',index},db);
+    const read=Progress.read(db);
+    assert.deepEqual(read.firstDay,{step:'invited'});
+    assert.ok(!Story.pending(read.firstDay));
+    assert.equal(Progress.status(read,'ads'),'interview');
   }
 });
 test('The click question uses the numbers from the failed interview',()=>{

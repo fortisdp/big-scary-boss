@@ -3,10 +3,15 @@
 // Local origin is the bridge of the glasses. The same model is used by the
 // camera and by all eight portraits, including the tiny avatar on the map.
 const Applicant=(()=>{
+  const shape=poly,stroke=path;
   const outline='#191731',hair='#292344',violet='#453661',peach='#ffc18a',rose='#e78060';
   const coats=['#307875','#357e77','#316b76','#385780','#305282','#2d6668','#453f71','#282c50'];
 
-  function clothes(rank,breath){
+  // `build` narrows everything outside the collar: 1 is the full coat, .5 a slight
+  // young man, .25 the bare torso for close-ups with separately drawn arms.
+  function clothes(rank,breath,build=1){
+    const trim=p=>p.map((v,i)=>i%2||v>-36?v:round(-36+(v+36)*build));
+    const poly=(c,...p)=>shape(c,...trim(p)),path=(c,w,...p)=>stroke(c,w,...trim(p));
     const knit=rank<3,coat=coats[rank],shade=knit?'#1b4355':'#202942';
     const edge=knit?'#6fc1a1':rank===7?'#a77b64':'#6089ab';
     both(side=>{
@@ -124,7 +129,7 @@ const Applicant=(()=>{
       }else{
         path(outline,3,-34,-18,-26,-21,-16,-20);
         poly('#f5b17d',-35,1,-33,-5,-25,-10,-17,-9,-9,-3,-10,0);
-        path(outline,2,-34,1,-28,-2,-19,-3,-11,0);
+        if(blink<=.52)path(outline,2,-34,1,-28,-2,-19,-3,-11,0);
       }
     });
   }
@@ -173,41 +178,45 @@ const Applicant=(()=>{
       });
     }
   }
-  function grip(rank,squeeze){
+  function grip(rank,squeeze,build=1){
+    const s=round(26*(1-build));
     // A plain manila folder. Fingers on its front edge, thumb behind.
     both(()=>{
-      box(-82,16,36,69,12,outline);box(-79,18,32,63,11,'#c1644e');
-      box(-90,53,38,56,9,outline);box(-87,56,32,53,7,coats[rank]);
-      for(let k=0;k<4;k++)line(-84+k*6,59,-84+k*6,68,'#163951',2);
+      at(s,0,()=>{
+        box(-82,16,36,69,12,outline);box(-79,18,32,63,11,'#c1644e');
+        box(-90,53,38,56,9,outline);box(-87,56,32,53,7,coats[rank]);
+        for(let k=0;k<4;k++)line(-84+k*6,59,-84+k*6,68,'#163951',2);
+      });
     });
-    box(-64,3,129,117,4,outline);
-    rect(-60,6,121,107,'#df8341');
-    rect(-54,0,108,24,outline);rect(-51,3,102,20,'#fff4d4');rect(-51,7,101,2,'#ceb096');
-    poly(outline,-66,166,-66,13,-62,9,8,9,15,-4,46,-4,54,7,63,7,67,12,67,166);
-    poly('#e39845',-63,165,-63,15,-60,12,10,12,17,-1,44,-1,52,10,62,10,64,13,64,165);
-    poly('#ffca66',-62,85,-62,16,-59,13,11,13,17,0,44,0,52,11,61,11,63,14,63,74);
-    path('#ffed98',2,-61,16,-59,13,10,13,17,0,43,0,50,10,60,10);
+    box(-64+s,3,129-2*s,117,4,outline);
+    rect(-60+s,6,121-2*s,107,'#df8341');
+    rect(-54+s,0,108-2*s,24,outline);rect(-51+s,3,102-2*s,20,'#fff4d4');rect(-51+s,7,101-2*s,2,'#ceb096');
+    const l=s,q=-s;
+    poly(outline,-66+l,166,-66+l,13,-62+l,9,8+q,9,15+q,-4,46+q,-4,54+q,7,63+q,7,67+q,12,67+q,166);
+    poly('#e39845',-63+l,165,-63+l,15,-60+l,12,10+q,12,17+q,-1,44+q,-1,52+q,10,62+q,10,64+q,13,64+q,165);
+    poly('#ffca66',-62+l,85,-62+l,16,-59+l,13,11+q,13,17+q,0,44+q,0,52+q,11,61+q,11,63+q,14,63+q,74);
+    path('#ffed98',2,-61+l,16,-59+l,13,10+q,13,17+q,0,43+q,0,50+q,10,60+q,10);
     both(side=>{
       for(let i=3;i>=0;i--){
-        const x=-82+(i===1?0:3)+(side<0?0:1),y=16+i*(11-squeeze)+(side===1?2:0),w=26-(i===3?5:0);
+        const x=-82+s+(i===1?0:3)+(side<0?0:1),y=16+i*(11-squeeze)+(side===1?2:0),w=26-(i===3?5:0);
         box(x,y,w,16,6,outline);box(x+3,y+2,w-5,12,5,'#d66a53');
         box(x+4,y+2,w-7,9,4,peach);rect(x+w-11,y+4,6,4,'#ffdfa9');
       }
     });
   }
-  function draw(rank,t,{inside=false,talk=false,gaze,flinch=0,smile=false}={}){
+  function draw(rank,t,{inside=false,talk=false,gaze,flinch=0,smile=false,build=1}={}){
     const beat=pulse(t,180,620,750,1060)+pulse(t,1350,1770,1910,2220);
     const breath=round(3*beat),tremble=round(Math.sin(t*.043)*beat);
     const look=gaze??(inside?3-4*between(t,580,705)+2*between(t,1860,1955):
       -3+7*between(t,425,542)-5*between(t,1170,1280)-2*between(t,1960,2040));
     const blink=pulse(t,740,796,838,910)+pulse(t,956,999,1021,1100)+pulse(t,2110,2170,2210,2290);
     const gulp=round(2*pulse(t,1110,1200,1250,1480));
-    at(0,-breath,()=>clothes(rank,breath));
+    at(0,-breath,()=>clothes(rank,breath,build));
     at(look*.6,1+gulp-breath*.6-5*flinch,()=>face(rank,{
       look,blink,worry:!smile,lift:breath+round(3*flinch),talk,gulp,drop:inside?0:round(5+17*between(t,315,2050)),
       shine:round(3*Math.sin(t/613))
     }));
-    at(tremble,70-breath-6*beat+tremble-9*flinch,()=>grip(rank,round(beat)));
+    at(tremble,70-breath-6*beat+tremble-9*flinch,()=>grip(rank,round(beat),build));
   }
   function portrait(n){
     clothes(n,0);

@@ -497,7 +497,7 @@ function draw() {
     else if(mode==='prologue')DayComic.ui();
     else if(mode==='practice')Workshop.draw();
     else if(mode==='course')LiCourse.draw();
-    else if(study){studyUI();DayComic.reveal();}
+    else if(study)DayComic.reveal(studyUI);
     else if(intro){
       storyCaption(W,H,slide,age);
       if(storyboard[slide][0]!=='dark')soundControl(10,9,audio.muted);

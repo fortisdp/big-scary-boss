@@ -130,7 +130,7 @@ const Ride=(()=>{
     }
     if(kind==='metro')oval(286,23,4,4,t%580<359?mint:mid);
   }
-  function draw(kind,job,t){
+  function draw(kind,job,t,build=1){
     const bus=kind==='bus',cab=isCab(kind);
     if(bus)busMotion(t);else passing(kind,t);
     const bump=pulse(t,1510,1620,1640,1820);
@@ -138,7 +138,7 @@ const Ride=(()=>{
     const sway=round(k*(3*Math.sin(t/247)+bump*2));
     const x=cab?217:kind==='rail'?208:240;
     const gaze=bus?undefined:(job.index%2?1:-1)*(3-6*between(t,510+job.index*90,705+job.index*90));
-    at(x+sway,97+2*Math.cos(t/185)-5*bump*k,()=>Applicant.draw(job.index,t,{gaze}));
+    at(x+sway,97+2*Math.cos(t/185)-5*bump*k,()=>Applicant.draw(job.index,t,{gaze,build}));
     if(cab){
       path(ink,15,116,64,141,115,209,208);path('#393151',10,119,67,144,118,212,211);
       path('#846789',1,120,70,145,121,208,205);

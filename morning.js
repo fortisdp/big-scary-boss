@@ -13,7 +13,8 @@ const Morning=(()=>{
     ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
     try{ctx.clearRect(0,0,c.width,c.height);paint();}finally{ctx=previous;}
   }
-  // A tracking shot passes the offices up close, so its horizon keeps only NEXUS.
+  // Only NEXUS stands clear. The other offices are scattered through the haze
+  // and look out from behind the blocks in front of them.
   function district(offices){
     const r=rng(3619);
     // Every tower faces the viewer, like the street below it.
@@ -33,7 +34,17 @@ const Morning=(()=>{
     }
     for(let x=-9;x<600;){const w=round(24+r()*20);block(x,w,round(58+r()*50),false);x+=w+round(r()*3);}
     // The offices from the city map, seen from the front.
-    for(const [n,x,y] of offices)Facades.draw(n,x,y);
+    ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    for(const [n,x,y,k] of offices){
+      const c=Facades.image(n),w=round(c.width*k),h=round(c.height*k);
+      ctx.drawImage(c,round(x-w/2),y-h,w,h);
+    }
+    ctx.restore();
+    if(offices.length){
+      ctx.globalCompositeOperation='source-atop';rect(0,0,600,170,'#a9608a8c');ctx.globalCompositeOperation='source-over';
+      for(let x=-14;x<600;){const w=round(17+r()*22);block(x,w,round(92+r()*34),false);x+=w+round(r()*9);}
+    }
+    Facades.draw(6,offices.length?300:330,offices.length?172:176);
     for(let x=-10;x<600;){
       const w=round(15+24*r());
       block(x,w,round(128+r()*26),true);x+=w+round(r()*4);
@@ -53,8 +64,8 @@ const Morning=(()=>{
   let ready=false;
   function vista(scroll,offices=true){
     if(!ready){
-      into(city,()=>district([[5,96,172],[3,186,170],[6,300,172],[4,396,170],[2,482,164],[1,563,164]]));
-      into(plain,()=>district([[6,330,176]]));ready=true;
+      into(city,()=>district([[5,58,150,.62],[3,151,139,.5],[1,222,131,.5],[4,417,146,.58],[2,520,140,.6]]));
+      into(plain,()=>district([]));ready=true;
     }
     ctx.drawImage(offices?city:plain,-round(scroll),0);
     glow(269,115,101,'#ff9554',.33);

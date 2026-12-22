@@ -43,20 +43,69 @@ const DaySets=(()=>{
     if(lit)glow(x,y-h-8,54,'#ffb35e',.7);
   }
 
-  // Shop street with the offices standing across the road.
+  // Ordinary neighbours: flats above, a small shop at street level.
+  const plaster=[['#a85f63','#80455a','#dd9684'],['#6f6f99','#535080','#a7a2c4'],['#c98d68','#9c6458','#f3c391'],
+    ['#5f8389','#466473','#93b9b1'],['#94688c','#6d4a73','#c99ab0'],['#b9a08c','#8a7074','#e8d3b0']];
+  function shopSign(kind,x,y){
+    oval(x,y,9,9,edge);oval(x,y,7,7,'#fff1cb');const c='#8a3548';
+    if(kind===0){box(x-4,y-2,7,6,1,c);rect(x+3,y-1,2,3,c);rect(x-3,y-5,1,2,c);rect(x,y-5,1,2,c);}
+    else if(kind===1){rect(x-5,y-3,4,7,c);rect(x+1,y-3,4,7,c);rect(x-1,y-2,2,7,c);}
+    else if(kind===2){oval(x,y-2,3,3,'#e2513f');rect(x,y+1,1,5,'#3f8465');rect(x+1,y+3,3,1,'#3f8465');rect(x,y-2,1,1,gold);}
+    else if(kind===3){oval(x,y,5,3,'#d58a4a');for(let i=-3;i<4;i+=3)rect(x+i,y-2,1,3,c);}
+    else{oval(x,y,5,5,c);oval(x,y,3,3,'#fff1cb');rect(x,y-3,1,3,c);rect(x,y,3,1,c);}
+  }
+  function house(x,w,h,tone,kind,r,lit){
+    const [wall,shade,rim]=plaster[tone],y=176-h,shop=38,cols=Math.floor((w-8)/17),gap=(w-cols*11)/(cols+1);
+    rect(x,y,w,h,edge);rect(x+2,y+2,w-4,h-2,wall);rect(x+w-9,y+2,7,h-2,shade);
+    // Loose bricks break up the plaster.
+    for(let i=0;i<w*h/190;i++)rect(x+4+r()*(w-18),y+8+r()*(h-shop-14),4,1,i%2?shade:rim+'80');
+    if(kind%3===0){ // Tiled roof with a chimney.
+      rect(x+round(w*.68),y-25,11,20,edge);rect(x+round(w*.68)+2,y-23,7,18,shade);rect(x+round(w*.68)-1,y-26,13,4,edge);
+      poly(edge,x-4,y+4,x+10,y-17,x+w-10,y-17,x+w+4,y+4);poly('#7d3d50',x,y+1,x+12,y-14,x+w-12,y-14,x+w,y+1);
+      for(let i=0;i<4;i++){const u=round(i*3.4);rect(x+12-u,y-13+i*4,w-24+2*u,1,'#b8605c');}
+      box(x+round(w/2)-9,y-13,18,16,3,edge);rect(x+round(w/2)-6,y-10,12,12,lit?'#ffd68a':'#8b7aa3');rect(x+round(w/2),y-10,1,12,edge);
+    }else if(kind%3===1){ // Flat roof with a water tank.
+      rect(x-3,y-4,w+6,8,edge);rect(x-1,y-2,w+2,3,rim);const a=x+round(w*.24);
+      for(const d of [-7,6])rect(a+d,y-10,2,8,edge);box(a-10,y-28,21,20,3,edge);box(a-8,y-24,17,14,2,'#a56a55');for(let i=-5;i<8;i+=4)rect(a+i,y-24,1,14,'#7a4549');poly(edge,a-12,y-26,a,y-36,a+13,y-26);
+      rect(x+w-17,y-19,2,16,edge);rect(x+w-22,y-17,12,1,edge);rect(x+w-20,y-13,8,1,edge);
+    }else{ // Stepped gable.
+      for(let i=0;i<4;i++){const q=round(w*(.12*(i+1)));rect(x+q-2,y-7*(i+1),w-2*q+4,8,edge);rect(x+q,y-7*(i+1)+2,w-2*q,7,wall);rect(x+q,y-7*(i+1)+2,w-2*q,1,rim);}
+      oval(x+w/2,y-10,5,5,edge);oval(x+w/2,y-10,3,3,lit?'#ffd68a':'#8b7aa3');rect(x-2,y,w+4,4,edge);rect(x,y+1,w,2,rim);
+    }
+    // Flats: frame, sill, curtains and the odd flower box.
+    for(let v=y+10;v<176-shop-17;v+=22)for(let i=0;i<cols;i++){
+      const u=round(x+gap+(11+gap)*i),on=r()<(lit?.5:.35),glass=on?'#ffd68a':lit?'#44507e':'#75628c';
+      rect(u-1,v-1,13,16,edge);rect(u+1,v+1,9,12,glass);rect(u+1,v+1,9,3,on?'#fff0b8':lit?'#5a6795':'#a47e98');
+      rect(u+5,v+1,1,12,edge);rect(u+1,v+7,9,1,edge);if(r()<.4){rect(u+1,v+1,2,9,'#d9707a');rect(u+8,v+1,2,9,'#d9707a');}
+      rect(u-2,v+14,15,2,rim);
+      if(r()<.3){rect(u-1,v+11,13,4,'#8a4549');for(let k=0;k<5;k++)rect(u+k*3-1,v+9+k%2,2,3,k%2?'#4f8c78':'#f08aa0');}
+    }
+    // Shop front under a striped awning.
+    const top=176-shop,awn=[['#d9574f','#fff1cb'],['#3f8f86','#fff1cb'],['#e09a45','#7d3d50'],['#7a5aa0','#ffd9c0']][kind%4];
+    rect(x+2,top,w-4,shop,shade);rect(x+2,top,w-4,2,rim);
+    const door=kind%2?x+w-24:x+8,wx=kind%2?x+7:x+27,ww=w-37;
+    rect(door,top+13,16,25,edge);rect(door+2,top+15,12,23,'#7a3f4c');rect(door+4,top+17,8,11,lit?'#ffd68a':'#d8a08c');rect(door+11,top+30,2,2,gold);
+    rect(wx,top+13,ww,19,edge);rect(wx+2,top+15,ww-4,15,lit?'#ffcf82':'#e6b08e');rect(wx+2,top+15,ww-4,3,lit?'#fff0b8':'#ffd7a8');
+    for(let i=wx+5;i<wx+ww-6;i+=7){const q=3+Math.floor(r()*6);rect(i,top+30-q,5,q,['#a84a58','#3f7f78','#7a5aa0','#c97f45'][Math.floor(r()*4)]);}
+    rect(wx-1,top+32,ww+2,3,edge);
+    for(let i=0;i<w-8;i+=6){const c=awn[(i/6)%2];rect(x+4+i,top+4,Math.min(6,w-8-i),8,c);rect(x+5+i,top+12,Math.min(4,w-9-i),2,c);}
+    rect(x+3,top+3,w-6,1,edge);rect(x+4,top+14,w-8,1,'#17142c70');
+    shopSign(kind%5,x+round(w/2),top-1);
+  }
+
+  // Everyday street. No interview offices here, only the city living its life.
   const streetW=1160;
   const avenue=wet=>once('avenue'+wet,streetW,270,()=>{
     const r=rng(618),foliage=wet?leaf.night:leaf.dawn;
-    [[1,82],[2,232],[3,382],[4,532],[5,682]].forEach(([n,x])=>Facades.draw(n,x,174));
-    // Low houses and garden walls close the gaps between the offices.
-    ctx.globalCompositeOperation='destination-over';
-    for(let x=0;x<790;x+=30){
-      const h=round(34+r()*42);
-      for(let v=0;v<Math.floor(h/10)-1;v++)for(let u=0;u<3;u++)if(r()>.35)rect(x+5+u*8,180-h+v*10,4,5,r()>.55?'#ffc98c':'#8c6f98');
-      rect(x,174-h,30,1,'#c98f9a');rect(x+24,174-h,6,h,'#4d3b66');rect(x,174-h,30,h,'#614a78');
+    for(let x=0,i=0;x<790;i++){
+      const w=[74,88,66,96,70,82][i%6],h=[104,82,126,92,114,76][i%6];
+      house(x,w,h,[0,3,2,1,4,5][i%6],i,r,wet);x+=w+[2,16,1,14,3,18][i%6];
     }
+    // Lower roofs fill the gaps between the houses.
+    ctx.globalCompositeOperation='destination-over';
+    for(let x=0;x<800;x+=26){const h=round(44+r()*30);rect(x,174-h,26,1,'#c98f9a');rect(x+21,174-h,5,h,'#4d3b66');rect(x,174-h,26,h,'#614a78');}
     ctx.globalCompositeOperation='source-over';
-    for(const [x,s] of [[8,17],[157,18],[307,17],[457,19],[607,17],[757,19],[800,24],[850,20],[900,26]])tree(x,177,s,foliage);
+    for(const [x,s] of [[172,17],[350,18],[526,16],[704,18],[812,24],[858,20],[904,26]])tree(x,177,s,foliage);
     // Park fence and the red gate at the end of the street.
     for(let x=770;x<streetW;x+=9){rect(x,150,3,26,edge);rect(x+1,148,1,26,'#8f5a5c');}
     rect(770,153,390,3,edge);rect(770,168,390,3,edge);
@@ -66,11 +115,10 @@ const DaySets=(()=>{
     if(wet){rect(0,0,streetW,270,'#1c2c5cb0');}
     else{const g=ctx.createLinearGradient(0,20,0,174);g.addColorStop(0,'#ff9a7a14');g.addColorStop(1,'#ff8f7a3a');rect(0,0,streetW,174,g);}
     ctx.globalCompositeOperation='source-over';
-    if(wet)for(const [x,y] of [[82,-14],[232,-14],[382,-14],[532,-14],[682,-14]])glow(x,174+y,34,'#ffb25e',.45);
+    if(wet)for(let x=40;x<790;x+=92)glow(x,158,38,'#ffb25e',.45);
     // Red gate.
     rect(938,96,9,80,edge);rect(940,96,5,79,wet?'#a8434f':'#cf4f49');rect(1000,96,9,80,edge);rect(1002,96,5,79,wet?'#a8434f':'#cf4f49');
     box(922,84,103,11,3,edge);rect(925,86,97,6,wet?'#b8504f':'#e0614e');rect(925,86,97,1,'#ffc383');rect(934,104,79,7,edge);rect(936,105,75,4,wet?'#a8434f':'#cf4f49');
-    box(961,95,25,19,2,edge);box(963,97,21,15,2,'#ffcf82');label('ЧАЙ',974,101,'#7d2538',1,'center');
     for(const x of [931,1016]){box(x-6,112,13,18,4,edge);box(x-4,114,9,14,3,'#ff7a45');rect(x-1,115,3,11,'#ffe09a');if(wet)glow(x,121,42,'#ff9145',.9);}
   });
   function ground(scroll,wet){
@@ -246,8 +294,8 @@ const DaySets=(()=>{
     }
   }
   // Tea room without loose props. The low table is a separate front layer.
-  const room=()=>once('room',480,270,()=>{at(240,111,TeaRoom.backdrop);rect(0,151,480,119,'#2a1c30');
-    for(let y=214;y<270;y+=14){rect(0,y,480,13,'#3a2839');rect(0,y,480,1,'#553443');for(let x=y*7%51;x<480;x+=51)rect(x,y,1,13,'#251d30');}});
+  const room=()=>once('room',640,270,()=>{at(320,111,TeaRoom.backdrop);rect(0,151,640,119,'#2a1c30');
+    for(let y=214;y<270;y+=14){rect(0,y,640,13,'#3a2839');rect(0,y,640,1,'#553443');for(let x=y*7%51;x<640;x+=51)rect(x,y,1,13,'#251d30');}});
   const table=()=>once('table',480,270,()=>{
     const r=rng(1206);
     for(const x of [58,404]){rect(x,212,20,34,edge);rect(x+3,212,14,31,'#4a2c39');}

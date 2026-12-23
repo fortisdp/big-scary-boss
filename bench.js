@@ -37,7 +37,9 @@ const Bench=(()=>{
     for(const [r,row] of cells.entries())while(row.length<width)row.push({text:'',bold:!r});
     for(let r=from[0];r<=to[0];r++)cells[r][from[1]].order=r-from[0];
     const own=q.formats?.[String.fromCharCode(65+from[1])]==='%',right=Line.run(q,Line.right(q.line)).cells;
-    return {letters:true,cells,heads:cells[0],own,answers:right,column:from[1],
+    // A wrong line may leave a word or an error in the column, and that has to fit there too.
+    const slips=[...new Set(Line.every(q).flatMap(picks=>Line.run(q,picks).cells).filter(v=>v&&typeof v!=='number').map(v=>shown(v)))];
+    return {letters:true,cells,heads:cells[0],own,answers:right,slips,column:from[1],
       right:cells[0].map((_,i)=>cells.slice(1).some(r=>r[i].number)||i===from[1]&&!cells.some((r,k)=>k&&r[i].text)&&right.some(v=>typeof v==='number'))};
   }
   const memo=new WeakMap();
@@ -62,7 +64,7 @@ const Bench=(()=>{
     const pad=tight?6:s>1?12:9,dy=height(s,tight),n=v.heads.length,texts=v.foot?[...v.cells,v.foot]:v.cells;
     const widths=v.heads.map((head,i)=>{
       const own=Math.max(v.letters?0:measure(head,s,.5),v.notes?measure(v.notes[i],1,0):0,...texts.map(r=>measure(r[i].text,s,r[i].bold?.5:.25)),
-        i===v.column?Math.max(...v.answers.map(a=>measure(shown(a,v.own),s,.25)),18*s):0);
+        i===v.column?Math.max(...v.answers.map(a=>measure(shown(a,v.own),s,.25)),...v.slips.map(t=>measure(t,1,0)),18*s):0);
       return own>0?own+pad:9;
     });
     const gutter=v.letters?17:0,rows=texts.length+(v.letters?0:1);
@@ -76,7 +78,7 @@ const Bench=(()=>{
     const left=v.letters?x+round((w-W)/2):x,top=y,start=left+1+m.gutter,at=i=>round(start+sum(wide.slice(0,i)));
     if(v.letters)box(left-1,top,W+2,T+2,3,Learn.edge);
     box(left,top,W,T,2,Learn.page);
-    const base=top+1+m.top,mid=k=>base+k*dy+round((dy-7*s)/2);
+    const base=top+1+m.top;
     if(v.letters){
       rect(left+1,top+1,W-2,m.top,'#ecd3a4');rect(left+1,top+1,m.gutter,T-3,'#ecd3a4');
       v.heads.forEach((_,i)=>label(String.fromCharCode(65+i),(at(i)+at(i+1))/2,top+1+round((m.top-7)/2),brown,1,'center',.5));
@@ -100,12 +102,15 @@ const Bench=(()=>{
       if(c.order!==undefined){
         const got=run?.cells?.[c.order],good=run&&Line.same({cells:[got]},{cells:[v.answers[c.order]]});
         rect(a,b,u,dy-1,!run?'#ffe08a':good?'#c6efd2':'#ffd0c0');
-        // A long number loses its last digits in a narrow cell, as in any spreadsheet.
-        if(run){text=[2,1,0].map(n=>shown(got,v.own,n)).find((t,n)=>n===2||measure(t,s,0)<=u-3);color=good?'#1f6156':'#a3303c';right=typeof got==='number';}
+        // A long number loses its last digits in a narrow cell, an absurd share keeps only its scale.
+        if(run){
+          const tries=[2,1,0].map(n=>shown(got,v.own,n)),room=k=>tries.find(t=>measure(t,k,0)<=u-3);
+          text=room(s)||room(1)||(v.own&&got>10?'>999%':tries[2]);color=good?'#1f6156':'#a3303c';right=typeof got==='number';
+        }
       }
       if(!text)return;
-      const own=c.order!==undefined?.5:c.bold?.5:.25;
-      label(text,right?a+u-3:a+4,mid(k+first),color,s,right?'right':'left',measure(text,s,own)<=u-4?own:0);
+      const own=c.order!==undefined?.5:c.bold?.5:.25,size=measure(text,s,0)<=u-3?s:1;
+      label(text,right?a+u-3:a+4,b+round((dy-7*size)/2),color,size,right?'right':'left',measure(text,size,own)<=u-4?own:0);
     }));
     // Outlines of the ranges stand one inside another when they share a corner.
     lines.forEach(({from:[r,c],to:[R,C],color},i)=>{
@@ -304,7 +309,11 @@ const Bench=(()=>{
     }
     return out;
   }
-  const longest=q=>Line.gaps(q.line).map(list=>list.reduce((a,b)=>b.length>a.length?b:a));
+  // The widest filling of every gap. An empty one is wider than a short word.
+  function longest(q){
+    const wide=word=>measure(word||'  ?  ',1,.5);
+    return Line.gaps(q.line).map(list=>['',...list].reduce((a,b)=>wide(b)>wide(a)?b:a));
+  }
   const inset=q=>q.target?26:0;
   // Slightly smaller letters are better than a second row with a word or two.
   function letters(q,w,s){
@@ -379,7 +388,10 @@ const Bench=(()=>{
       label(String(i+1),x+i*14+6,y+middle-3,on?gold:light(i),1,'center',.5);target(own,'Пропуск '+(i+1)+'. '+q.asks[i],x+i*14,y+middle-6,13,12);
     }
     if(!host.invalid&&!pips)box(x+1,y+middle-3,6,7,1,c);
-    Learn.title(ask,x+start,y+middle,room-start-1,host.invalid?Learn.coral:c,measure(ask,1.5,.5)<=room-start-1&&foot?1.5:1,'left');
+    // Beside the button a long caption takes two rows.
+    const span=room-start-1,shade=host.invalid?Learn.coral:c,caption=foot||measure(ask,1,.5)<=span?[ask]:wrap(ask,span,1,.25);
+    if(caption.length>1)caption.forEach((r,i)=>label(r,x+start,y+2+9*i,shade,1,'left',.25));
+    else Learn.title(ask,x+start,y+middle,span,shade,measure(ask,1.5,.5)<=span&&foot?1.5:1,'left');
     const space=h-bar-(foot?foot+5:0),top=y+bar,flat=inline(list,w);
     let common=1.5;
     const place=(i,a,b,u,z)=>{

@@ -41,11 +41,9 @@ const Line=(()=>{
   const good=(q,picks)=>same(run(q,picks),run(q,right(q.line)));
   // The first gap whose change alone would not hurt is fine. The rest is what went wrong.
   const wrong=(q,picks)=>right(q.line).findIndex((v,i)=>v!==picks[i]);
-  // Every way to fill the gaps that gives the right answer.
-  function ways(q){
-    const all=gaps(q.line).reduce((rows,list)=>rows.flatMap(r=>list.map(v=>[...r,v])),[[]]);
-    return all.filter(picks=>good(q,picks));
-  }
-  return {split,gaps,right,write,fields,run,same,good,wrong,ways};
+  // Every way to fill the gaps, and those of them that give the right answer.
+  const every=q=>gaps(q.line).reduce((rows,list)=>rows.flatMap(r=>list.map(v=>[...r,v])),[[]]);
+  const ways=q=>every(q).filter(picks=>good(q,picks));
+  return {split,gaps,right,write,fields,run,same,good,wrong,every,ways};
 })();
 if(typeof module!=='undefined')module.exports=Line;

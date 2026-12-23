@@ -65,9 +65,9 @@ const Board=host=>{
     target(id,value,x,y,w,h);
   }
   // An option the boss has already rejected.
-  function rejected(words,x,y,w,h){
+  function rejected(words,x,y,w,h,size){
     box(x,y,w,h-1,4,'#2b2541');
-    centerText(words,x+31+(w-49)/2,y+1,w-55,h-4,'#857d9f',1.5);
+    centerText(words,x+31+(w-49)/2,y+1,w-55,h-4,'#857d9f',size);
     line(x+13,y+round(h/2)-4,x+20,y+round(h/2)+3,Learn.coral,2);line(x+20,y+round(h/2)-4,x+13,y+round(h/2)+3,Learn.coral,2);
   }
   // Shows the next step to a player who follows the solution for the first time.
@@ -262,11 +262,14 @@ const Board=host=>{
       note(a,b,u,v,color);
       centerText(q.text,a+u/2,b+2,u-18,v-7,ink,roomy(v),.25);
     }
-    const options=(a,b,u,dy)=>q.items.forEach((v,i)=>{
-      const place=[a,round(b+i*dy),u,Math.floor(dy)-4];
-      if(host.out?.includes(v))rejected(v,...place);
-      else Learn.choice(host.id+'pick-'+i,i,v,...place,color);
-    });
+    const options=(a,b,u,dy)=>{
+      const size=Learn.even(q.items,u,Math.floor(dy)-4);
+      q.items.forEach((v,i)=>{
+        const place=[a,round(b+i*dy),u,Math.floor(dy)-4];
+        if(host.out?.includes(v))rejected(v,...place,size);
+        else Learn.choice(host.id+'pick-'+i,i,v,...place,color,size);
+      });
+    };
     if(s.way==='number'){
       const area=Math.min(196,round(h*.555));
       ask(x,top,width,bottom-area-top-6);

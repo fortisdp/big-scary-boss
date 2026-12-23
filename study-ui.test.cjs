@@ -37,14 +37,16 @@ function screen(){
     paint(text,cx,y,w,h,...rest);
   };
   // Only text and control geometry are relevant to these assertions.
-  rect=line=poly=box=oval=path=()=>{};
+  let leaf;
+  rect=line=poly=oval=path=()=>{};
   const spot={x:0,y:0,k:1},spots=[];
   ctx={save(){spots.push({...spot});},restore(){Object.assign(spot,spots.pop());},translate(x,y){spot.x+=spot.k*x;spot.y+=spot.k*y;},
     scale(a){spot.k*=Math.abs(a);},rotate(){},clip(){},beginPath(){},rect(){},drawImage(){}};
   const fields=[],overlaps=[],buttons=[];
+  box=(x,y,w,h,r,c)=>{if(c===Learn.page)leaf={l:spot.x+spot.k*x,t:spot.y+spot.k*y,r:spot.x+spot.k*(x+w),b:spot.y+spot.k*(y+h)};};
   function target(id,str,x,y,w,h){buttons.push({id,x,y,w,h});}
   function run(draw){
-    buttons.length=fields.length=0;draw();
+    buttons.length=fields.length=0;leaf=undefined;draw();
     for(const b of buttons){
       if(!Number.isFinite(b.x+b.y+b.w+b.h)||b.x<0||b.y<0||b.x+b.w>W+1||b.y+b.h>H+1||b.w<10||b.h<10)
         throw Error('Invalid target '+JSON.stringify(b)+' at '+W+'x'+H);
@@ -61,6 +63,8 @@ function screen(){
     if(!Number.isFinite(l+y)||l<-.6||l+w>W+1||y<0||y+7*size>H+1)
       throw Error('Offscreen '+msg+' '+l+' '+y+' '+w+' at '+W+'x'+H);
     const r=l+w,b=y+7*size;
+    // What starts or ends on a sheet of paper stays on it.
+    if(msg&&leaf&&y>leaf.t&&b<leaf.b&&(l>leaf.l&&l<leaf.r-1&&r>leaf.r+1||r<leaf.r&&r>leaf.l+1&&l<leaf.l-1))throw Error('Text leaves its paper: '+msg+' at '+W+'x'+H);
     if(msg&&w>=1)for(const o of fields){
       if(Math.min(o.r,r)-Math.max(l,o.l)>.5&&Math.min(o.b,b)-Math.max(y,o.y)>.5){
         if(o.y===y&&(o.msg.includes(msg)||msg.includes(o.msg)))continue;

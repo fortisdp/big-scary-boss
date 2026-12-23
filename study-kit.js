@@ -190,17 +190,19 @@ const Learn=(()=>{
     return top+10+dy*rows.length;
   }
   // One of several answers: its number, the words and a tap area over the whole row.
-  function choice(id,index,words,x,y,w,h,c){
+  // Letters of one size for all the answers: a long one in small print would give itself away.
+  const even=(list,w,h)=>Math.min(...list.map(words=>fitting(words,w<150?w-31:w-55,h-4)));
+  function choice(id,index,words,x,y,w,h,c,size=1.5){
     const on=hover===id,cy=y+round(h/2)-1,r=Math.min(9,Math.floor((h-5)/2)),slim=w<150,a=x+(slim?14:17);
     row(id,x,y,w,h,c);
     box(a-r,cy-r,2*r,2*r,3,on?gold:edge);
     title(String(index+1),a,cy,15,on?base:c,1);
-    if(slim)centerText(words,x+26+(w-30)/2,y+1,w-31,h-4,on?gold:paper,1.5);
-    else centerText(words,x+31+(w-49)/2,y+1,w-55,h-4,on?gold:paper,1.5);
+    if(slim)centerText(words,x+26+(w-30)/2,y+1,w-31,h-4,on?gold:paper,size);
+    else centerText(words,x+31+(w-49)/2,y+1,w-55,h-4,on?gold:paper,size);
     target(id,words,x,y,w,h);
   }
   return {base,edge,plum,slate,text,jade,coral,sky,page,berry,frame,note,book,cup,star,tick,leaf,
-    button,arrow,bar,row,title,pill,hills,count,mail,laptop,keyCap,sheet,choice};
+    button,arrow,bar,row,title,pill,hills,count,mail,laptop,keyCap,sheet,choice,even};
 })();
 
 if(typeof module!=='undefined')module.exports=Learn;

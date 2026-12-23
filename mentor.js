@@ -255,10 +255,14 @@ function studyArt(t){
     ctx.drawImage(masterSprite,round(-83*scale),round(-66*scale),round(166*scale),round(136*scale));
   });
 }
-function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
+// The largest letters that keep a paragraph inside its box.
+function fitting(text,w,h,maxSize=1.5,weight=.5){
   let s=maxSize,rows=wrap(text,w,s,weight);
   while(s>1&&(rows.length*(s*8+3)>h||rows.some(row=>measure(row,s,weight)>w))){s-=.25;rows=wrap(text,w,s,weight);}
-  rows=balanced(text,w,s,weight);
+  return s;
+}
+function centerText(text,cx,y,w,h,color=paper,maxSize=1.5,weight=.5){
+  const s=fitting(text,w,h,maxSize,weight),rows=balanced(text,w,s,weight);
   const dy=s*8+3;
   rows.forEach((row,i)=>richLabel(row,cx,y+(h-rows.length*dy)/2+1+i*dy,color,s,'center',weight));
 }

@@ -10,6 +10,8 @@ const query=new URLSearchParams(window.location.search);
 const preview=/^[1-7]$/.test(query.get('hired'))?Number(query.get('hired')):0;
 const save=query.get('intro')==='1'?{...Progress.migrate(),playtest:true,preview:true}:
   preview?Progress.playtest(preview):query.get('test')==='1'?Progress.playtest():Progress.read();
+if(save.playtest)Review.sample(save,companies,Review.today());
+else if(Review.adopt(save,companies,Review.today()))Progress.write(save);
 if(save.playtest)document.title=(save.preview?'Первый день · ':preview?'После собеседования '+preview+' · ':'Тест 100% · ')+document.title;
 const controls=new Map();
 const used=new Set();
@@ -19,13 +21,13 @@ TitleScreen.restore();
 let mode='title', slide=0, slideTime=0, selection=0, portraitTime=0;
 const bestScores=Array(7).fill(0);
 if(!save.playtest)try{
-  const stored=JSON.parse(localStorage.getItem('boss-scores-v2'))?.bestScores;
+  const stored=JSON.parse(localStorage.getItem('boss-scores-v3'))?.bestScores;
   bestScores.forEach((_,i)=>{if(Number.isSafeInteger(stored?.[i]))bestScores[i]=stored[i];});
 }catch{}
 function saveScore(){
   bestScores[game.id]=Math.max(bestScores[game.id],game.score);
   if(save.playtest)return;
-  try{localStorage.setItem('boss-scores-v2',JSON.stringify({bestScores}));}catch{}
+  try{localStorage.setItem('boss-scores-v3',JSON.stringify({bestScores}));}catch{}
 }
 let game=new Interview(), paused=false, hover='', clock=1000, eventTime=0;
 let cheerUntil=0, keyUntil=0, pressedKey='', touchKeys=false;
@@ -79,7 +81,8 @@ function target(id,caption,x,y,w,h) {
 }
 
 function storyTop(){return round((H-270)*.53);}
-function inTeaRoom(){return mode==='school'||mode==='lesson'||mode==='course';}
+const teaPages={course:LiCourse,path:Path,task:Homework};
+function inTeaRoom(){return mode==='school'||mode==='lesson'||mode in teaPages;}
 function makeRoom(){
   // The city uses a denser pixel grid than the close-up interview scenes.
   const city=mode==='lobby';
@@ -107,15 +110,17 @@ function makeRoom(){
   else if(mode==='inquiry')Bureau.backdrop();
   else if(mode==='hired')Hiring.backdrop();
   else if(mode==='desk')Desk.backdrop();
+  else if(mode==='work')Work.backdrop();
   else if(mode==='likes')LikeStage.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
     at(sx,cy,TeaRoom.backdrop);
   }
-  else at(W/2-240,mode==='intro'?storyTop():topY,()=>{
-    if(mode==='intro')storyBackdrop(storyboard[slide][0],game.job);
-    else floorArt(game.id);
-  });
+  else if(mode==='intro')at(W/2-240,storyTop(),()=>storyBackdrop(storyboard[slide][0],game.job));
+  else{
+    const {x,y}=ExamRoom.view();
+    at(x,y,()=>floorArt(game.id));
+  }
 }
 // One pixel of the scene is one pixel of the world at any zoom. The browser scales the
 // finished picture once, so thin outlines stay whole when the map is zoomed out.
@@ -155,13 +160,15 @@ function announce(){
   else if(mode==='inquiry')live.textContent=Bureau.description();
   else if(mode==='hired')live.textContent=Hiring.description();
   else if(mode==='desk')live.textContent=Desk.description();
+  else if(mode==='work')live.textContent=Work.description();
   else if(mode==='likes')live.textContent=LikeStage.description();
-  else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():studyAnnouncement();
+  else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():teaPages[mode]?teaPages[mode].description():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
   else if(mode==='intro')live.textContent=storyboard[slide][2];
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
+  else if(ExamRoom.open())live.textContent=ExamRoom.description();
   else if(game.phase==='fired'||game.phase==='hired')
-    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+game.solution:game.promoted?'Вы приняты! Новая должность — '+Career.role(save)+'.':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+(game.solution||Skills.all[game.skill].title):game.promoted?'Вы приняты! Новая должность — '+Career.role(save)+'.':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
   else {
     const {code,clue,words}=game.question;
     live.textContent=game.phase==='correct'?reply+' Плюс '+game.award.points+' очков.':code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски. Время '+game.seconds+' секунд.';
@@ -189,9 +196,11 @@ function showSlide(i){
 }
 function startLevel(job,retry=false,fromFilm=false) {
   storyboard=arrivalStory(job);
-  if(retry){
-    game.phase='typing';game.mood=game.streak=0;game.beginQuestion();
-  }else game=companyInterview(job,matchMedia('(pointer: coarse)').matches);
+  if(retry)game.retry();
+  else game=new Exam(companies,job.index,{touch:matchMedia('(pointer: coarse)').matches,seen:save.cases,past:Skills.unproven(save,job.index),
+    // The invitation of the first day comes after a single lesson.
+    early:job.id==='ads'&&DayStory.invited(save.firstDay)&&save.lessons.ads.includes(false)});
+  ExamRoom.reset();
   selection=job.index+1;pointer=0;eventName=gesture='';eventTime=0;cheerUntil=keyUntil=0;
   reply='';replyUntil=0;
   showSlide(fromFilm?storyboard.length:0);
@@ -209,7 +218,9 @@ function choose(id) {
   if(id==='petCat'&&used.has(id))TeaCat.pet();
   else if(mode==='hired')Hiring.chooseItem(id);
   else if(mode==='desk')Desk.chooseItem(id);
+  else if(mode==='work')Work.chooseItem(id);
   else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
+  else if(mode==='lobby'&&SkillMap.open)SkillMap.chooseItem(id);
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
   else if(mode==='lobby'&&id==='locate')CityCamera.reveal(selection,true);
   else if(mode==='lobby'&&(Harbour.open||id.startsWith('port-')))Harbour.chooseItem(id);
@@ -225,15 +236,12 @@ function choose(id) {
     careerOpen=id==='career';audio.tone(390,careerOpen?600:290,.14,.12);
     live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';
   }
-  else if(mode==='lobby'&&careerOpen&&id==='careerLessons'){
-    careerOpen=false;
-    visit(0);
-  }
+  else if(mode==='lobby'&&careerOpen&&(id==='skillMap'||id==='resume'))SkillMap.show(id==='resume'?id:'map');
   else if(id==='menu'){
     const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
     if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
     audio.stopVoice();
-    if(hired&&game.promoted)Hiring.start(companies[game.job.index]);
+    if(hired&&Hiring.due(game))Hiring.start(companies[game.job.index],{old:!game.promoted});
     else{
       changeMode('lobby');
       if(hired)CityCamera.reveal(selection);
@@ -241,14 +249,14 @@ function choose(id) {
       if(lessons&&Guide.goal())Guide.show(Guide.goal());
     }
   }
-  else if(mode==='course')LiCourse.chooseItem(id);
-  else if(id==='teaCourse'&&inTeaRoom())LiCourse.open(mode==='lesson');
-  else if(id==='day-exercise'&&inTeaRoom())DayComic.exercise();
+  else if(id==='teaReview'&&inTeaRoom())Homework.openReview();
+  else if(id==='teaCourse'&&inTeaRoom()&&mode!=='course')LiCourse.open();
+  else if(teaPages[mode])teaPages[mode].chooseItem(id);
   else if(mode==='school'){
     if(id==='chooseTopic'){topicPicker=!topicPicker;hover='';announce();}
     if(id.startsWith('topic'))openSchool(companies[Number(id.at(-1))]);
-    if(id==='studyStart')LessonMark.resume(studyJob);
-    else if(id.startsWith('study'))startLesson(Number(id.at(-1)));
+    if(id==='studyStart')Path.go(Skills.at(studyJob.index,Math.max(0,lessonNow())));
+    else if(id.startsWith('study'))Path.open(Skills.at(studyJob.index,Number(id.at(-1))));
     if(id.startsWith('term-')){
       const [,number,index]=id.split('-');
       startLesson(Number(number),Number(index));
@@ -259,7 +267,7 @@ function choose(id) {
       openSchool(jobs[(jobs.indexOf(studyJob)+(id==='previousJob'?-1:1)+jobs.length)%jobs.length]);
     }
   }else if(mode==='lesson'){
-    if(id==='catalogue')openSchool(studyJob);
+    if(id==='catalogue'){if(lesson.review)openSchool(studyJob);else Path.open(lessonSkill());}
     if(id==='backCard')studyBack();
     if(id==='forward')studyNext();
     if(id.startsWith('key-'))studyKey(id.slice(4));
@@ -281,10 +289,16 @@ function choose(id) {
   }else if(mode==='playing'){
     if(id.startsWith('key-'))type(id.slice(4));
     if(id==='pause'||id==='resume')pause();
+    if(id.startsWith('exam-')&&ExamRoom.open()&&!paused)ExamRoom.chooseItem(id);
     if(id==='retry')startLevel(game.job);
     if(id==='review'){
-      studyJob=companies[game.job.index];audio.stopVoice();
-      startLesson(game.reviewLesson,studyJob.lessons[game.reviewLesson].indexOf(game.question.code));
+      // Back to the very word, to a sum of the same kind, to the case with Li or to the computer.
+      const {part,skill}=game,code=part?'':game.question.code,n=part?skill:Skills.home(companies,code),{level,lesson:k,tool}=Skills.all[n];
+      studyJob=companies[level];audio.stopVoice();
+      if(tool)Work.open(studyJob);
+      else if(!part)startLesson(k,studyJob.lessons[k].indexOf(code));
+      else if(part===1&&save.skills[n].words)Homework.open(n);
+      else Path.open(n);
     }
     if(id==='again'&&game.phase==='fired')startLevel(game.job,true);
     if(id==='type')keys.focus({preventScroll:true});
@@ -294,7 +308,9 @@ function choose(id) {
   dirty=true;
 }
 function nextQuestion(){
-  game.advance();audio.play('next',game.id);eventName=gesture=reply='';replyUntil=0;
+  game.advance();
+  if(game.phase==='brief'){keys.blur();ExamRoom.welcome();}
+  audio.play('next',game.id);eventName=gesture=reply='';replyUntil=0;
   timerStart=performance.now();announce();dirty=true;
 }
 function updateTimer(now){
@@ -317,6 +333,8 @@ function type(key) {
   react(result);
 }
 function react(result){
+  // A solved sheet sounds and looks like a finished word.
+  if(result==='solved')result='correct';
   audio.start();audio.play(result,game.id,game.clean&&!!game.award);
   const timeout=result==='timeout';
   if(timeout)result='miss';
@@ -326,20 +344,25 @@ function react(result){
     replyKind=result==='miss'&&game.mood===1-limit?'warning':result;
     if(timeout)reply='Время вышло! Ещё 5 секунд.';
     else reply=['miss','warning','correct','bonus'].includes(replyKind)?dialogue[game.id].next(replyKind):'';
-    replyUntil=clock+(result==='bonus'?1050:1500);
+    replyUntil=game.part?0:clock+(result==='bonus'?1050:1500);
   }
   if(result==='bonus')cheerUntil=clock+490;
   if(result==='miss'||result==='fired'){cheerUntil=0;saveScore();}
+  // A word recalled for a boss without a slip is a repetition too.
+  if(result==='correct'&&!game.part&&game.clean){Review.answer(save,game.question.code,true,Review.today());Progress.write(save);}
   if(result==='correct'||result==='hired'){
     if(result==='hired'){
       const before=save.current;
       game.promoted=!save.interviews[game.job.id].passed;
       Progress.recordWin(save,game.job.id,game.accuracy);
+      Progress.recordProof(save,game.proof,game.studyNumber,game.right[2]===3);
+      Review.prove(save,game.proof,Review.today());Progress.write(save);
       if(save.current!==before)selection=Progress.ids.indexOf(save.current)+1;
     }
     saveScore();
   }
   if(result==='hired'||result==='fired')keys.blur();
+  if(game.part)return;
   if(game.phase!=='typing')announce();
   else live.textContent=(result==='miss'||result==='bonus'?reply+' ':'')+game.revealed+'. Букв '+game.pos+' из '+game.length;
 }
@@ -353,8 +376,8 @@ document.addEventListener('keydown',e=>{
   if(e.target.type==='range'&&key!=='Escape')return;
   if(e.target instanceof HTMLButtonElement && (key===' '||key==='Enter')&&
      !(mode==='lobby'&&e.target.dataset.action.startsWith('place')))return;
-  if(mode==='lobby'&&(Atlas.open||Harbour.open)){
-    if((Atlas.open?Atlas:Harbour).keypress(key))e.preventDefault();
+  if(mode==='lobby'&&(SkillMap.open||Atlas.open||Harbour.open)){
+    if((SkillMap.open?SkillMap:Atlas.open?Atlas:Harbour).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='lobby'&&Guide.keypress(key)){e.preventDefault();return;}
@@ -376,16 +399,16 @@ document.addEventListener('keydown',e=>{
     if(Bureau.keypress(key))e.preventDefault();
     return;
   }
-  if(mode==='hired'||mode==='desk'){
-    if((mode==='desk'?Desk:Hiring).keypress(key))e.preventDefault();
+  if(['hired','desk','work'].includes(mode)){
+    if((mode==='desk'?Desk:mode==='work'?Work:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='likes'){
     if(LikeStage.keypress(key))e.preventDefault();
     return;
   }
-  if(mode==='course'){
-    if(LiCourse.keypress(key))e.preventDefault();
+  if(teaPages[mode]){
+    if(teaPages[mode].keypress(key))e.preventDefault();
     return;
   }
   if(mode==='school'||mode==='lesson'){
@@ -403,8 +426,7 @@ document.addEventListener('keydown',e=>{
     else if(mode==='school'){
       if(key===' '||key==='Enter'){
         e.preventDefault();
-        const first=save.lessons[studyJob.id].indexOf(false);
-        choose(DayStory.ready(save,studyJob)?'day-exercise':first<0?'office':'studyStart');
+        choose(lessonNow()<0?'office':'studyStart');
       }
       if(/^[1-3]$/.test(key))choose('study'+(Number(key)-1));
       if(key==='ArrowLeft'||key==='ArrowRight')choose(key==='ArrowLeft'?'previousJob':'nextJob');
@@ -445,6 +467,10 @@ document.addEventListener('keydown',e=>{
   }
   if(key==='Escape'){
     e.preventDefault();choose(!paused&&['fired','hired'].includes(game.phase)?'menu':'pause');return;
+  }
+  if(ExamRoom.open()&&!paused){
+    if(ExamRoom.keypress(key))e.preventDefault();
+    return;
   }
   if(key==='Enter'){
     if(paused)choose('resume');
@@ -501,7 +527,7 @@ function draw() {
   if(mode==='likes'){LikeStage.draw();return;}
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(['title','hired','desk'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk','work'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
     if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
@@ -515,6 +541,7 @@ function draw() {
     if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
     if(mode==='hired')Hiring.art();
     if(mode==='desk')Desk.art(reduced.matches?1300:clock);
+    if(mode==='work')Work.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -534,7 +561,8 @@ function draw() {
     else if(mode==='inquiry')Bureau.draw();
     else if(mode==='hired')Hiring.ui();
     else if(mode==='desk')Desk.ui();
-    else if(mode==='course')LiCourse.draw();
+    else if(mode==='work')Work.draw();
+    else if(teaPages[mode])teaPages[mode].draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
       storyCaption(W,H,slide,age);
@@ -547,34 +575,38 @@ function draw() {
   const miss=eventName==='miss'&&age<385, bonus=clock<cheerUntil&&game.phase==='typing';
   const gestureAge=clock-gestureTime;
   const artTime=reduced.matches?620:clock;
-  const active=(miss||bonus||correct||gesture&&gestureAge<1150||end&&age<2350)&&!reduced.matches;
+  const desk=ExamRoom.open(),travel=ExamRoom.moving();
+  const active=(miss||bonus||correct||travel||gesture&&gestureAge<1150||end&&age<2350)&&!reduced.matches;
   const shake=!reduced.matches&&((fired&&age<580)||(gesture==='miss'&&gestureAge<290))?round(2*Math.sin(gestureAge*.08)):0;
   if(dirty||(!paused&&clock-prevArt>=(active?32:80))) {
     prevArt=clock;
+    if(travel)makeRoom();
+    const {x:left,y:top}=ExamRoom.view(),aside=left-round(W/2)+240;
     ctx=scene.getContext('2d');
     ctx.drawImage(room,0,0);
     const fx=gesture==='miss'||fired?'bad':(correct||hired)&&game.clean?'perfect':bonus?'bonus':'';
-    if(fx)reactionArt(W,H,topY,fx,gestureAge,game.chain,false,reduced.matches);
+    if(fx)at(aside,0,()=>reactionArt(W,H,top,fx,gestureAge,game.chain,false,reduced.matches));
     // Flying paperwork passes behind the boss so the pointing hand stays visible.
     if(fired)ending(age-175,false);
-    at(round(W/2)-240,topY,()=>{
+    at(left,top,()=>{
       floorDetail(game.id,artTime,miss||fired?-3:game.mood);
       at(shake,0,()=>character(artTime,{id:game.id,mood:game.mood,fired,hired,miss,bonus,correct,age,gesture,gestureAge,still:reduced.matches,talking:!paused&&audio.speaking()}));
     });
-    if(fx)reactionArt(W,H,topY,fx,gestureAge,game.chain,true,reduced.matches);
+    if(fx)at(aside,0,()=>reactionArt(W,H,top,fx,gestureAge,game.chain,true,reduced.matches));
     if(hired)ending(age,true);
     if(fired)exitSign(W,topY,reduced.matches?1000:age);
   }
   const showResult=fired||hired&&age>=1350;
   const aside=clock<replyUntil&&game.phase==='typing'?reply:'';
-  const uiKey=[aside,game.phase,showResult,miss,bonus,round(10*pointer),paused,audio.muted,clock<keyUntil,game.seconds,game.speed,Math.floor(game.fraction*380)].join();
+  const uiKey=[aside,desk&&travel?clock:'',game.phase,showResult,miss,bonus,round(10*pointer),paused,audio.muted,clock<keyUntil,game.seconds,game.speed,Math.floor(game.fraction*380)].join();
   if(!dirty&&uiKey===prevUI&&(!active||paused))return;
   prevUI=uiKey;
   used.clear();
   ctx=sharpen(ui,W,H);
-  speech(W,topY,game,miss,reduced.matches?2000:age,touchKeys,reply);
+  if(desk)ExamRoom.draw();
+  else speech(W,topY,game,miss,reduced.matches?2000:age,touchKeys,reply);
   if(showResult) resultCard(W,Math.min(H-81,answerY-6),game);
-  else {
+  else if(!game.part){
     typingPanel(W,answerY,game,miss,bonus,reduced.matches?0:age,aside,replyKind);
     if(!hired){
       if(touchKeys)keypad(W,H,answerY,game,clock<keyUntil?pressedKey:'',miss);
@@ -621,9 +653,9 @@ function frame(now) {
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   LikeStage.music(!document.hidden&&mode==='likes');
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||mode==='hired'||mode==='desk'||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work'].includes(mode)||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
-  audio.sequence(!paused&&!document.hidden&&mode==='playing'&&['typing','correct'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
+  audio.sequence(!paused&&!document.hidden&&mode==='playing'&&!['fired','hired'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();
   requestAnimationFrame(frame);
 }

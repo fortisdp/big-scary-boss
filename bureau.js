@@ -283,9 +283,8 @@ const Bureau=(()=>{
       centerText(cause?s.file.brief:s.file.truth,c,top+1,w-42,spare-13,ink,1.5,.25);top+=spare;
     }else top+=Math.floor(spare/2);
     Learn.title(cause?'В чём причина?':'Что делать дальше?',c,top+7,w-30,accent,1.5);
-    s.options().forEach((text,k)=>{
-      Learn.choice('inq-pick-'+k,k,text,x+11,top+18+k*dy,w-22,dy-4,accent);
-    });
+    const options=s.options(),size=Learn.even(options,w-22,dy-4);
+    options.forEach((text,k)=>Learn.choice('inq-pick-'+k,k,text,x+11,top+18+k*dy,w-22,dy-4,accent,size));
     if(cause)Learn.button('inq-desk','Перечитать папки',x+11,bottom-bh+2,w-22,bh,false,undefined,-1);
   }
   function response(x,y,w,h){

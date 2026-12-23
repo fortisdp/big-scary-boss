@@ -57,6 +57,8 @@ const DayComic=(()=>{
   function invite(){
     DayAudio.stop();
     if(replay){TitleScreen.enter();return;}
+    // The two questions about the ads stand for the own task of the first lesson.
+    if(Progress.recordOwn(save,0))Review.start(save,0,Review.today());
     Progress.recordDay(save,{step:'invited'});
     startLevel(companies[0],false,true);
   }

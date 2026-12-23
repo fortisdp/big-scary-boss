@@ -70,7 +70,8 @@ const TeaJournal=(()=>{
 if(typeof module!=='undefined')module.exports=TeaJournal;
 
 const LiCourse=(()=>{
-  let book,linked=false;
+  // 'linked' is the lesson this case was opened from, or -1.
+  let book,linked=-1;
   const section=['Принцип','Задача','Разбор','Пример','Вывод','Практика'];
   const colors=['#ffbd70','#f89caa','#c5a5ff','#77ddff','#74e4ca','#ffd463','#a7e58c'];
   const entries=()=>companies[book.chapter].lessons[book.unit%3];
@@ -97,25 +98,33 @@ const LiCourse=(()=>{
     else audio.tone(490,620,.12,.09,0,'triangle');
     audio.mentor(book.screen==='read'?4:3,book.passed);
   }
-  function open(fromLesson){
+  function journal(){
     if(!book){
       book=new TeaJournal(save.playtest);
-      // Both demos are temporary. Only the all-access demo starts with every case complete.
-      if(save.preview)book.done.clear();
+      // The demos are temporary: they have read the cases of the lessons they have passed.
+      if(save.playtest)book.done=new Set(Skills.list.flatMap(({n})=>save.skills[n].words?[n]:[]));
     }
-    linked=fromLesson;
-    if(linked){
-      const unit=studyJob.index*3+lesson.number;
-      book.read(unit,unit===book.resume?book.page:0);
-    }
+    return book;
+  }
+  const seen=unit=>journal().done.has(unit);
+  function open(unit=-1){
+    journal();linked=unit;
+    if(unit>=0)book.read(unit,unit===book.resume?book.page:0);
     else{book.screen='index';book.word=book.answer=-1;}
     display();
   }
   function leave(){
-    if(linked){audio.stopVoice();cardTime=clock;changeMode('lesson');}
+    if(linked>=0)Path.open(linked);
     else openSchool(studyJob);
   }
+  // The case of a lesson leads to the player's own task.
+  const solved=()=>linked>=0&&book.screen==='read'&&book.passed&&book.word<0;
+  const taskNext=()=>save.skills[linked].words&&Path.next(linked)==='task'&&Progress.status(save,companies[Math.floor(linked/3)].id)!=='locked';
   function chooseItem(id){
+    if(id==='teaNext'&&solved()){
+      if(taskNext())Path.go(linked,'task');else Path.open(linked,'case');
+      return;
+    }
     if(id==='teaTerms'){leave();return;}
     if(id==='teaMap'){choose('menu');return;}
     if(id==='teaIndex'||id==='teaCourse'){book.screen='index';book.word=book.answer=-1;}
@@ -135,7 +144,7 @@ const LiCourse=(()=>{
   function keypress(key){
     if(key==='Escape'){
       if(book.word>=0)choose('teaBack');
-      else if(book.screen==='index'||linked)choose('teaTerms');
+      else if(book.screen==='index'||linked>=0)choose('teaTerms');
       else choose(book.screen==='read'?'teaChapter':'teaIndex');
     }else if(key==='ArrowLeft'||key==='Backspace')choose(book.screen==='index'?'teaTerms':'teaBack');
     else if(['Enter',' ','ArrowRight'].includes(key)){
@@ -181,20 +190,29 @@ const LiCourse=(()=>{
     });
   }
   const {button,title:caption,bar,tick,note,jade,text:muted,berry}=typeof module!=='undefined'?require('./study-kit.js'):Learn;
-  function tabs(course){
-    const w=Math.min(112,Math.floor((W-136)/2)),x=round(W/2)-w;
-    const labels=[course&&linked?'К уроку':'Термины','Курс Ли'];
-    labels.forEach((s,i)=>{
-      const a=x+i*w,id=i?'teaCourse':course?'teaTerms':'catalogue',active=course===!!i;
-      const c=active?gold:hover===id?paper:muted;
+  // Three rooms of the tea house: the lessons, the cases on their own and the repetition.
+  function tabs(active){
+    const w=Math.min(104,Math.floor((W-134)/3)),x=round(W/2-w*1.5)+(W<407?14:0);
+    const names=['Уроки','Разборы','Повтор'],icon=w>=100,size=[1.5,1.25].find(n=>names.every(s=>measure(s,n,.5)<=w-(icon?26:6)))||1;
+    names.forEach((s,i)=>{
+      const a=x+i*w,id=i===active?['catalogue','teaCourse','teaReview'][i]:['teaTerms','teaCourse','teaReview'][i],now=active===i;
+      const c=now?gold:hover===id?paper:muted;
       box(a,6,w-1,27,4,Learn.edge);
-      box(a+1,7,w-3,24,3,active?'#5a3745':hover===id?'#4d4365':Learn.plum);
-      rect(a+4,active?28:7,w-9,active?3:1,active?c:'#827190');
-      const icon=w>=103;
-      if(icon)at(a+15,18,()=>{ctx.scale(.5,.5);if(i)Learn.book(0,0);else Learn.leaf(0,0);});
-      caption(s,a+(w+(icon?15:0))/2,18,w-(icon?26:6),c,1.5);
-      target(id,s,a,6,w-1,27);
+      box(a+1,7,w-3,24,3,now?'#5a3745':hover===id?'#4d4365':Learn.plum);
+      rect(a+4,now?28:7,w-9,now?3:1,now?c:'#827190');
+      if(icon)at(a+15,18,()=>{ctx.scale(.5,.5);if(i===2)Learn.cup(0,2);else if(i)Learn.book(0,0);else Learn.leaf(0,0);});
+      caption(s,a+(w+(icon?15:0))/2,18,w-(icon?26:6),c,size);
+      // How much is waiting to be repeated today.
+      const count=i===2&&!now?Homework.waiting():0;
+      if(count)Learn.count(a+w-6,9,count);
+      target(id,s+(count?' · '+count:''),a,6,w-1,27);
     });
+  }
+  // The name of the page over the scene, when it is a part of a lesson.
+  function heading(str){
+    const room=W-142,w=Math.min(room,measure(str,1.5,.5)+24),mid=W/2;
+    Learn.frame(mid-round(w/2),5,w,28);
+    caption(str,mid,18,w-10,gold);
   }
   function fit(str,x,y,w,h,c=paper,max=1.5,align='left'){
     for(let size=max;size>=1;size-=.25){
@@ -327,7 +345,7 @@ const LiCourse=(()=>{
     });
     if(word){button('teaBack','К разбору',x,footer,w,bh,true,undefined,-1);return;}
     button('teaBack','Назад',x,footer,83,bh,false,undefined,-1);
-    const next=review?book.passed?(book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Дальше';
+    const next=review?book.passed?(linked>=0?taskNext()?'Своя задача':'К уроку':book.ending?'Итоги':'Следующий кейс'):'Ещё раз':book.step===u.pages.length-1?'К заданию':'Дальше';
     const width=Math.min(w-88,Math.max(113,measure(next,1.5,.5)+32));
     button('teaNext',next,x+w-width,footer,width,bh,true,undefined,1);
   }
@@ -342,12 +360,18 @@ const LiCourse=(()=>{
   function draw(){
     const {top,side,width,height}=studyLayout(),left=side?W-width-7:round((W-width)/2);
     const menu=book.screen==='index',reading=book.screen==='read';
-    button(menu?'teaMap':reading?'teaChapter':'teaIndex',menu?'Карта':reading?'Глава':'Курс',6,6,60);
-    tabs(true);soundControl(W-34,6,audio.muted);
+    if(linked>=0){
+      button('teaTerms','Урок',7,7,58);
+      heading('Урок '+(linked%3+1)+' · Разбор');
+    }else{
+      button(menu?'teaMap':reading?'teaChapter':'teaIndex',menu?'Карта':reading?'Глава':'Курс',7,7,58);
+      tabs(1);
+    }
+    soundControl(W-34,6,audio.muted);
     Learn.frame(left,top,width,height,menu?gold:colors[book.chapter]);
     const view={index:indexView,chapter:chapterView,read:reader,finish}[book.screen];
     view(left+11,top+10,width-22,height-20);
   }
   function canSwipe(){return book.screen==='read'&&book.word<0&&!book.quiz;}
-  return {draw,open,chooseItem,keypress,title,tabs,pose,emblem,colors,canSwipe};
+  return {draw,open,seen,chooseItem,keypress,title,tabs,heading,pose,emblem,colors,canSwipe};
 })();

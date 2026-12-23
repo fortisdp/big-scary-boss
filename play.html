@@ -11210,7 +11210,7 @@ const Commute=(()=>{
       else if(shine)spark(18,37,paper,round(5*shine));
     });
   }
-  return {facade,doors};
+  return {facade,doors,streetscape};
 })();
 
 </script>
@@ -13377,11 +13377,11 @@ function resultCard(W,y,game) {
   const hired=game.phase==='hired';
   Learn.frame(x,y,w,76,hired?mint:Learn.coral);
   if(hired){
-    const {score,accuracy,right,early,job:{questions}}=game,sums=early?1:3;
+    const {score,accuracy,right,sums,job:{questions}}=game;
     label(score+' очков · '+accuracy+'% точно',mid,y+5,mint,1.5,'center',.5);
-    Learn.title('Слова '+right[0]+'/'+questions.length+' · Расчёт '+right[1]+'/'+sums+' · Кейс '+right[2]+'/3',mid,y+24,w-14,paper,1);
+    Learn.title('Слова '+right[0]+'/'+questions.length+' · Расчёт '+right[1]+'/'+sums.length+' · Кейс '+right[2]+'/3',mid,y+24,w-14,paper,1);
     Learn.title(game.promoted?'Повышение · '+Career.role(save):'Рекорд '+bestScores[game.id],mid,y+36,w-14,game.promoted?gold:ice,1);
-    Learn.button('menu',game.promoted?'Дальше':'На карту',mid-80,y+43,160,25,true);
+    Learn.button('menu',Hiring.due(game)?'Дальше':'На карту',mid-80,y+43,160,25,true);
   }else{
     const {part,skill,score}=game;
     label((part?Exam.parts[part]:game.question.code)+' · '+score+' очков',mid,y+6,gold,1,'center',.5);
@@ -21248,6 +21248,8 @@ const Workplaces=(()=>{
   const night='#17142c',cream='#fff3cb',brass='#c98a55',margin=80,wide=480+2*margin;
   const seat=[240,113],size=.6,edgeY=170;
   const sheets=new Map();
+  // The same rooms serve as a stage without the hero's own chair and the things behind it.
+  let stage=false;
   function sheet(key,draw){
     if(!sheets.has(key)){
       const c=Object.assign(document.createElement('canvas'),{width:wide,height:270}),previous=ctx;
@@ -21284,6 +21286,7 @@ const Workplaces=(()=>{
     clip(x,y,w,h,draw);
   }
   function chair(color,shine,high=0){
+    if(stage)return;
     const [x]=seat;
     box(x-34,96-high,68,84+high,14,night);box(x-32,98-high,64,80+high,12,color);
     box(x-28,101-high,56,20,8,shine);box(x-28,103-high,56,30,8,color);rect(x-24,101-high,48,1,'#ffffff38');
@@ -21403,13 +21406,15 @@ const Workplaces=(()=>{
       for(let x=20;x<170;x+=9){const h=10+r()*30;path(r()>.5?'#2f8f7c':'#3f6f9a',3,x,118,x+4,118-h*.5,x-1,118-h);}
       rect(20,112,146,6,'#e0b27c');for(let i=0;i<60;i++)rect(20+r()*146,112+r()*6,2,1,'#a87358');
     },1,1);
+    if(!stage){
     // Shelves for the staff who prefer to work higher up.
     for(const [x,y,w] of [[306,62,60],[376,92,66],[322,122,54]]){rect(x+2,y+7,w,4,'#120c2444');box(x,y,w,8,2,night);rect(x+2,y+1,w-4,4,'#e8a06c');rect(x+2,y+1,w-4,1,'#ffd0a0');rect(x+6,y+8,3,6,night);rect(x+w-9,y+8,3,6,night);}
     at(334,62,()=>{oval(0,-7,10,8,night);oval(0,-7,8,6,'#3a3550');poly(night,-10,-20,-5,-17,3,-17,8,-20,8,-10,3,-6,-6,-6,-10,-10);poly('#4b4566',-8,-17,-4,-15,2,-15,6,-17,6,-10,2,-8,-5,-8,-8,-11);rect(-5,-13,2,2,gold);rect(1,-13,2,2,gold);path(night,4,9,-3,14,2,13,12);path('#4b4566',2,9,-3,14,2,13,11);});
     cactus(412,92,'#e76d8d');at(346,122,()=>{oval(0,-6,9,7,night);oval(0,-6,7,5,'#d0647a');path('#ff9fae',1,-6,-6,0,-10,6,-5);path('#8f3056',1,-5,-2,1,-6,6,-2);});
+    }
     // A neon like above the desk.
-    halo(240,38,54,'#ff5a8f',.55);
-    at(0,-8,()=>{
+    if(!stage)halo(240,38,54,'#ff5a8f',.55);
+    if(!stage)at(0,-8,()=>{
     box(212,30,56,34,8,night);box(214,32,52,30,7,'#ff6d95');poly(night,232,62,248,62,240,71);poly('#ff6d95',234,60,246,60,240,68);
     for(const s of [-1,1])oval(224+s*4,43,4,4,cream);poly(cream,216,45,232,45,224,54);label('99',237,41,cream,1.5,'left',.5);});
     // Tall scratching post.
@@ -21458,11 +21463,13 @@ const Workplaces=(()=>{
     halo(108,62,36,'#ffd9a0',.7);oval(108,62,15,15,'#ffe9b8');oval(114,58,13,13,'#4a2f74');
     towers(52,['#5a2f62','#32204a'],['#ffcf85','#d97a92'],96);ctx.restore();
     rect(94,32,4,84,night);rect(54,72,84,4,night);
+    if(!stage){
     // The funnel as a tapestry: many come in, one buys.
     rect(308,20,112,5,night);rect(310,21,108,2,brass);for(const x of [306,418]){oval(x+2,22,4,4,night);oval(x+2,22,2,2,gold);}
     poly(night,314,25,414,25,414,122,364,136,314,122);poly('#3a2058',317,25,411,25,411,120,364,132,317,120);
     [['#ff9a6c',42,20],['#ff6f91',30,44],['#b57bff',18,68]].forEach(([c,w,y])=>{poly(night,364-w-2,y+13,364+w+2,y+13,364+w-9,y+34,364-w+9,y+34);poly(c,364-w,y+15,364+w,y+15,364+w-10,y+32,364-w+10,y+32);rect(364-w+2,y+15,2*w-4,2,'#ffffff66');});
     spark(364,113,gold,5);for(let x=318;x<412;x+=6)line(x,122+(x<364?(x-314)/50*12:(414-x)/50*12),x,130+(x<364?(x-314)/50*12:(414-x)/50*12),'#ffcf85');
+    }
     // Drapes on both sides.
     both2(s=>{for(let i=0;i<6;i++){const x=240+s*(222+i*17);poly(night,x-12,0,x+12,0,x+12+s*3,200,x-12+s*3,200);poly(i%2?'#7a2352':'#9b2f60',x-10,0,x+9,0,x+9+s*3,198,x-9+s*3,198);rect(x-6,0,2,196,'#d0587e55');}rect(240+s*222-12,118,40,0,brass);});
     for(const [x,y] of [[196,34],[212,52],[268,50],[284,32]]){line(x,0,x,y,'#c9879a');poly(night,x,y-7,x+5,y+1,x,y+9,x-5,y+1);poly(gold,x,y-5,x+3,y+1,x,y+7,x-3,y+1);}
@@ -21501,7 +21508,7 @@ const Workplaces=(()=>{
       towers(145,['#5a4a80','#343a68','#20264c'],['#8fd0ff','#ffd08a','#c98ac0'],90);
     },4,1);
     // One large dashboard.
-    screen(300,24,150,92,'#596ea8',()=>{
+    if(!stage)screen(300,24,150,92,'#596ea8',()=>{
       for(let y=36;y<116;y+=12)rect(300,y,150,1,'#24406066');
       label('CTR',306,29,'#8fd0ff');label('ROI',356,29,gold);
       bars(306,78,9,[9,14,12,19,24],['#3fc0c8','#58e0c0']);path(gold,2,356,74,368,66,378,70,392,54,404,58,420,42,442,36);for(const [x,y] of [[368,66],[392,54],[420,42],[442,36]])oval(x,y,2,2,cream);
@@ -21509,8 +21516,10 @@ const Workplaces=(()=>{
       oval(378,99,13,13,'#27466a');for(let a=-1.57;a<2.3;a+=.04)line(378+7*Math.cos(a),99+7*Math.sin(a),378+13*Math.cos(a),99+13*Math.sin(a),'#58e0c0');oval(378,99,6,6,'#12233a');label('64%',400,96,mint,1.5,'left',.5);
     });
     // A clock that only shows round numbers, and rules of the house.
+    if(!stage){
     oval(240,44,19,19,night);oval(240,44,17,17,'#c9d8f4');oval(240,44,15,15,'#22305c');for(let i=0;i<12;i++)rect(239+12*Math.sin(i*.5236),43-12*Math.cos(i*.5236),2,2,cream);line(240,44,240,35,cream,2);line(240,44,247,48,'#ff8ea8',2);
     halo(240,44,34,'#7fb8ff',.35);
+    }
     rect(-margin,150,wide,4,'#566ba4');rect(-margin,150,wide,1,'#9cc0f4');
     // Servers.
     box(466,16,78,176,3,night);rect(469,19,72,170,'#2a3358');
@@ -21531,7 +21540,7 @@ const Workplaces=(()=>{
   }
   function dataLive(t){
     for(let i=0;i<12;i++)for(let j=0;j<3;j++)if(Math.sin(t/(170+i*37)+j*2+i)>0)rect(516+j*6,28+i*14,3,2,j?'#58e0c0':'#ffb07a');
-    const x=300+(t*.03)%150;rect(x,24,1,92,'#ffffff30');
+    const x=300+(t*.03)%150;if(!stage)rect(x,24,1,92,'#ffffff30');
     const u=(t*.05)%260-60;clip(-74,20,190,110,()=>{for(let i=0;i<4;i++){rect(-60+u+i*17,112,15,5,night);for(let j=0;j<3;j++)rect(-58+u+i*17+j*4,113,3,2,'#ffe39a');}});
   }
 
@@ -21549,9 +21558,11 @@ const Workplaces=(()=>{
     chart(318,38,96,56,71);chart(422,38,120,56,83);
     // World clocks.
     ['NYC','LDN','DXB'].forEach((n,i)=>{const x=378+i*31;oval(x,120,12,12,night);oval(x,120,10,10,'#d9a24e');oval(x,120,8,8,cream);line(x,120,x+[4,-4,0][i],120+[-3,-2,5][i],night,1);line(x,120,x+[0,3,-5][i],120+[-6,-5,-2][i],night,1);label(n,x,136,'#ffd98c',1,'center');});
+    if(!stage){
     // The golden bull over the desk.
     halo(240,46,48,'#ffb84a',.4);
     at(240,48,()=>{both(()=>{path(night,6,-9,-12,-20,-14,-24,-25);path('#fff0c0',3,-10,-12,-19,-14,-23,-23);oval(-16,-5,7,4,night);oval(-16,-5,5,2,'#d98b32');});box(-13,-16,27,33,8,night);box(-11,-14,23,29,7,'#f0a93f');box(-9,-14,12,20,5,'#ffd06a');box(-10,5,21,12,5,'#ffe0a0');rect(-7,9,3,3,night);rect(5,9,3,3,night);rect(-8,-4,4,3,night);rect(5,-4,4,3,night);oval(0,17,4,4,gold);oval(0,16,2,2,'#f0a93f');});
+    }
     shelf(462,92,150,['#2f6f68','#d9a24e','#8a4a48','#416a86']);
     boards(188,'#2c4a4a','#14262e','#1c343a','#7fae98');rug(240,252,150,15,'#d9a24e','#1f5a50');
     greenery(416,234,'#d9a24e','#ffdc8a','#8a5a2c');
@@ -21605,10 +21616,10 @@ const Workplaces=(()=>{
     rect(424,58,14,14,night);rect(425,60,10,10,brass);rect(424,94,14,14,night);rect(425,96,10,10,brass);
     shelf(462,92,70,['#6a2f40','#3a4a5a','#8a6a40','#4a2f50']);shelf(462,92,130,['#3a4a5a','#8a6a40','#6a2f40','#5a3a5a']);shelf(462,92,186,['#8a6a40','#6a2f40','#3a4a5a','#4a2f50']);
     // Portrait of the Count.
-    framed(214,10,52,58,'#d9a24e','#4a2238',()=>ctx.drawImage(miniature(6,.4),214,8));
+    if(!stage)framed(214,10,52,58,'#d9a24e','#4a2238',()=>ctx.drawImage(miniature(6,.4),214,8));
     boards(188,'#4a2c3e','#20142c','#321e34','#a06a6a');
     poly(night,150,190,330,190,408,270,72,270);poly('#7a1f3a',156,190,324,190,398,270,82,270);path('#ffcf85',2,162,190,94,270);path('#ffcf85',2,318,190,386,270);
-    chair('#5a1f34','#93324c',18);oval(240,79,5,5,night);oval(240,79,3,3,gold);
+    chair('#5a1f34','#93324c',18);if(!stage){oval(240,79,5,5,night);oval(240,79,3,3,gold);}
   }
   function bankDesk(late){
     box(126,184,228,78,3,night);rect(129,186,222,73,'#4a2430');
@@ -21646,7 +21657,7 @@ const Workplaces=(()=>{
     boards(188,'#2c3a6a','#12162f','#1c2650','#8ff0ff');rug(240,252,150,15,'#4fd0ff','#1f2c5c');
     // Navigator columns on both sides.
     for(const x of [92,388]){box(x-14,164,28,48,4,night);box(x-12,166,24,44,3,'#4a5e9c');rect(x-12,166,24,2,'#b8c8ff');rect(x-8,176,16,2,'#4fd0ff');rect(x-8,182,10,2,'#ff7fb0');oval(x,164,16,4,night);oval(x,163,14,3,'#8ff0ff');}
-    chair('#e4ecff','#ffffff',8);rect(218,100,44,2,'#4fd0ff');
+    chair('#e4ecff','#ffffff',8);if(!stage)rect(218,100,44,2,'#4fd0ff');
   }
   function orbitDesk(late){
     // The desk floats on two blue engines.
@@ -21689,7 +21700,12 @@ const Workplaces=(()=>{
     ctx.drawImage(sheet('desk'+art+evening,()=>desk(evening)),-margin,0);front(t);
     if(evening){const g=ctx.createRadialGradient(x,150,90,x,150,330);g.addColorStop(0,'#0d0b2e00');g.addColorStop(1,'#0d0b2ed0');rect(-margin,0,wide,270,g);}
   }
-  return {draw,margin};
+  // The empty room, for the sketches where something else happens in it.
+  function room(art,t=1300){
+    stage=true;
+    try{ctx.drawImage(sheet('stage'+art,rooms[art][0]),-margin,0);rooms[art][2](t);}finally{stage=false;}
+  }
+  return {draw,room,margin,bars,screen};
 })();
 
 </script>
@@ -21701,7 +21717,8 @@ const Workplaces=(()=>{
 const HiringStory=(()=>{
   const skills=typeof module!=='undefined'?require('./skills.js'):Skills;
   const bosses=['УСАЧ','КОТ','МАДАМ ВОРОНКА','АНАЛИТИК','БРОКЕР БЫК','ГРАФ ДЕНЬГУЛОВ','РОБОТ'];
-  // The boss, the desk, the agency, what the hero has learned there.
+  // The boss, the desk, the agency, what the hero has learned there. The first task stands
+  // apart: its name and the lesson in it, with sums that the terms of this company explain.
   const texts={
     ads:['Вы приняты! Усы одобряют.','Твой первый стол. Ещё вчера на нём играли в пинг-понг.',
       'Отсюда твоя реклама расходится по всему городу.','CTR и CPC уже считаю в уме.'],
@@ -21718,16 +21735,26 @@ const HiringStory=(()=>{
     strategy:['Бип! Кандидат принят. Добро пожаловать на самый верх!','Кабинет с видом на Землю. Отсюда видно весь рынок.',
       'Эту башню ты видел ещё из автобуса. Теперь ты здесь работаешь.','Семь компаний позади. А ведь всё началось с одного клика.']
   };
+  const tasks={
+    ads:['плакат','Твой первый плакат. Кликов у OOH нет, зато его видит вся улица.'],
+    social:['пост','Пост увидели 200 человек, отозвались 24. ER 12%, тунец заслужен.'],
+    funnel:['течь в воронке','Вот где терялись клиенты: у самой кассы, на BOFU. Лишний шаг убран, течи больше нет.'],
+    analytics:['отчёт','Клиент стоит 3000, а приносит 9000. LTV втрое больше CAC.'],
+    traffic:['аукцион','В RTB хватило ставки на рубль выше, и показ твой.'],
+    finance:['баланс','Маржа 900, маркетинг 300. ROMI 200%, граф растроган.'],
+    strategy:['запуск','GTM расписан по минутам, MVP летит к первым клиентам.']
+  };
   const ready='Думаю, теперь я готов переходить на следующий уровень.';
-  const kinds=['hands','desk','house','later'];
+  const kinds=['hands','desk','house','work','later'];
   function shots(job,next){
-    const [hello,desk,house,learned]=texts[job.id];
+    const [hello,desk,house,learned]=texts[job.id],[task,result]=tasks[job.id];
     return [
       [bosses[job.index],hello],
       [job.role+' · твоё рабочее место',desk],
       [job.company,house],
+      ['Первая задача · '+task,result],
       ['Прошло время…',next?learned+' '+ready:learned]
-    ].map(([title,text],i)=>({kind:kinds[i],title,text,duration:3300+text.length*42}));
+    ].map(([title,text],i)=>({kind:kinds[i],title,text,duration:Math.max(2700+text.length*42,900+text.length*67)}));
   }
   // Where the road leads now. An imported save can hold gaps behind the current company.
   function goal(save,companies){
@@ -21754,9 +21781,244 @@ if(typeof module!=='undefined')module.exports=HiringStory;
 <script>
 'use strict';
 
-// The four pictures behind the sketches: the handshake, the desk, the agency and the
-// evening some time later. Each one is 480 × 270 with a margin of 80 on both sides,
-// and everything that matters stays between x 117 and 363.
+// The first real task in each company, one sketch of its own per level: a poster, a post,
+// a leak in the funnel, a report, an auction, the scales and a launch. Every scene is
+// 480 × 270 with a margin of 80, and its story stays between x 117 and 363.
+const HiringWork=(()=>{
+  const {halo}=CityPaint;
+  const night='#17142c',cream='#fff3cb',brass='#c98a55';
+  const actors=new Map();
+  // Head and shoulders of a boss, reduced once like the hero's portrait. (0,0) is the
+  // bridge of the nose. `more` adds an arm in the coordinates of the big portrait.
+  function boss(id,k,x,y,more){
+    const key=[id,k].join();
+    if(!actors.has(key)){
+      const big=Object.assign(document.createElement('canvas'),{width:320,height:240}),previous=ctx;
+      ctx=big.getContext('2d');
+      at(160,90,()=>{
+        if(id===6)cape(false,1300);
+        torso(id,40,3,1300,false);if(id>=4)costume(id,1300,3);
+        bossHead(id,3,false,false,true,true,756,{});more?.();
+      });
+      ctx=previous;actors.set(key,DayCast.reduce(big,round(320*k),round(240*k)));
+    }
+    ctx.drawImage(actors.get(key),round(x-160*k),round(y-90*k));
+  }
+  function heart(x,y,s,c){
+    oval(x-s,y,s+2,s+2,night);oval(x+s,y,s+2,s+2,night);poly(night,x-2*s-3,y+1,x+2*s+4,y+1,x+1,y+2*s+5);
+    oval(x-s,y,s,s,c);oval(x+s,y,s,s,c);poly(c,x-2*s,y+1,x+2*s+1,y+1,x,y+2*s+2);rect(x-s-1,y-s+1,2,2,'#ffffffaa');
+  }
+  function plate(x,y,w,h,c,shine){
+    box(x-2,y-2,w+4,h+4,4,night);box(x,y,w,h,3,c);rect(x+2,y,w-4,1,shine);
+  }
+  function coins(x,y,n,rx=7){
+    for(let i=0;i<n;i++){oval(x+(i*5%3)-1,y-i*4,rx+1,3,night);oval(x+(i*5%3)-1,y-i*4-1,rx,2,i%2?'#ffb84a':gold);}
+  }
+
+  // 1. The last corner of a poster, on a ladder in the evening street.
+  function poster(job){
+    Commute.streetscape(job.art);
+    for(const x of [170,330]){rect(x-5,130,12,78,night);rect(x-3,130,8,76,'#5a4a70');rect(x-3,130,2,76,'#9a86b0');}
+    const x=144,y=42,w=212,h=104;
+    halo(x+w/2,y+h/2,150,'#ffd28a',.4);
+    box(x-7,y-7,w+14,h+14,4,night);rect(x-5,y-5,w+10,h+10,'#8a5a68');rect(x-5,y-5,w+10,1,'#e8a08a');
+    rect(x,y,w,h,cream);rect(x+3,y+3,w-6,h-6,'#1f7a74');
+    ctx.save();ctx.beginPath();ctx.rect(x+3,y+3,w-6,h-6);ctx.clip();
+    for(let i=0;i<10;i++)poly('#2c948a',x,y+20+i*16,x,y+12+i*16,x+w,y-28+i*16,x+w,y-20+i*16);
+    ctx.restore();
+    // The paddle and the ball, as large as the poster allows.
+    line(x+61,y+65,x+76,y+82,night,14);line(x+63,y+67,x+76,y+82,'#ffcf85',9);
+    oval(x+41,y+44,33,33,night);oval(x+41,y+44,30,30,'#e4524b');oval(x+35,y+37,18,16,'#ff7d66');
+    oval(x+95,y+28,9,9,night);oval(x+95,y+28,7,7,cream);for(let i=0;i<3;i++)line(x+110+i*4,y+18+i*8,x+122+i*4,y+13+i*8,cream,2);
+    label('ТВОЯ',x+91,y+53,cream,1.5,'left',.5);label('ПОДАЧА!',x+91,y+67,cream,1.5,'left',.5);
+    for(const u of [178,240,302]){rect(u-1,22,3,15,night);box(u-9,30,20,8,3,night);rect(u-7,32,16,3,'#ffe9a8');poly('#ffe9a82a',u-7,37,u+9,37,u+26,96,u-24,96);}
+    // The corner that is still loose.
+    poly(night,x+w-42,y+h+1,x+w+1,y+h+1,x+w+1,y+h-38,x+w-34,y+h-27);
+    poly('#efd9b0',x+w-38,y+h-1,x+w-33,y+h-25,x+w-2,y+h-34,x+w-18,y+h-12);
+    // Ladder.
+    const lx=328,top=112;
+    for(const s of [-1,1]){line(lx+s*15,top,lx+s*23,236,night,6);line(lx+s*15+1,top,lx+s*23+1,235,'#e8a24f',3);}
+    for(let i=0;i<7;i++){const v=top+9+i*17,r=16+i;rect(lx-r,v,2*r+4,5,night);rect(lx-r,v+1,2*r+4,2,'#ffc878');}
+    ctx.save();ctx.beginPath();ctx.rect(-80,0,640,200);ctx.clip();
+    DayCast.dress(1);DayCast.back(lx+1,200,1200,{amount:0,carry:false,knock:1});DayCast.dress(0);ctx.restore();
+    // A pot of glue and the first person who stopped to look.
+    box(266,218,22,20,4,night);box(268,221,18,15,3,'#e4524b');rect(268,221,18,3,'#ff9b7c');rect(266,216,22,4,night);rect(268,217,18,2,cream);
+    line(279,216,286,202,night,4);line(280,216,286,203,'#ffcf85',2);
+    at(186,228,()=>TeaRoom.kitten(0,0,1300));
+  }
+  // 2. The cat poses, the phone is on, the hearts are already flying.
+  function post(){
+    Workplaces.room(1);
+    halo(310,120,110,'#fff0c0',.45);
+    // Ring light behind the star of the post.
+    oval(310,112,66,66,night);oval(310,112,63,63,'#fff6df');oval(310,112,55,55,night);oval(310,112,53,53,'#8d4168');
+    boss(1,.62,310,122);
+    box(250,178,122,70,8,night);box(252,180,118,66,7,'#c64e74');box(252,180,118,14,6,'#ff94a8');rect(258,181,106,2,'#ffd0dc');
+    for(let i=0;i<5;i++)rect(260+i*23,200,3,40,'#a03a60');
+    for(const [x,y] of [[276,181],[344,181]]){box(x-13,y-9,26,16,6,night);box(x-11,y-7,22,12,5,'#ffa239');for(const d of [-5,0,5])rect(x+d,y,1,4,'#bb4a26');}
+    DayCast.dress(2);
+    DayCast.side(160,240,1200,{amount:0,mood:'calm',carry:false,look:3,hold:{x:25,y:-56,paint:()=>{
+      box(27,-80,17,31,3,night);box(29,-78,13,27,2,'#3a3550');rect(41,-76,2,23,'#8ff0e4');rect(30,-76,3,3,'#8fb4ff');
+    }}});
+    DayCast.dress(0);
+    for(const [x,y,s,c] of [[222,136,5,'#ff6d95'],[206,102,7,'#ff5a6f'],[236,74,4,'#ffb0c0'],[190,68,5,'#ff94a8'],[214,46,3,'#ff5a6f']])heart(x,y,s,c);
+  }
+  // 3. A glass funnel full of visitors, with a hole just before the exit.
+  function leak(){
+    Workplaces.room(4);
+    const guest=(x,y,c)=>{oval(x,y-7,4,4,night);oval(x,y-7,2,2,'#ffd2a0');box(x-5,y-4,11,10,3,night);box(x-3,y-2,7,7,2,c);};
+    const colors=['#ff9a6c','#8fe0d0','#ffce58','#ff6f91','#b57bff'];
+    halo(226,110,110,'#b57bff',.4);
+    const rim=[[66,46],[49,92],[31,136],[17,176],[11,206]],x=226;
+    rect(x-3,206,7,40,night);
+    for(const s of [-1,1]){line(x+s*8,206,x+s*34,246,night,6);line(x+s*8,206,x+s*34,245,brass,3);}
+    poly(night,x-70,44,x+71,44,x+16,208,x-15,208);poly('#6b4a9c',x-66,46,x+67,46,x+12,206,x-11,206);
+    poly('#8f69c4',x-66,46,x-40,46,x-4,206,x-11,206);
+    let n=0;
+    for(const [y,list] of [[68,[-44,-26,-8,11,30,48]],[84,[-34,-15,5,24,40]],[112,[-28,-9,10,28]],[130,[-19,0,19]],[152,[0,14]],[169,[1]]])
+      for(const d of list)guest(x+d,y,colors[n++%5]);
+    for(const [w,y] of rim){rect(x-w-5,y-3,2*w+11,7,night);rect(x-w-3,y-2,2*w+7,3,'#ffcf85');rect(x-w-3,y-2,2*w+7,1,'#fff0b0');}
+    // The hole on the left, and those who have fallen through it.
+    poly('#ffe79a',x-34,140,x-24,143,x-17,139,x-17,148,x-12,154,x-17,159,x-17,169,x-24,164,x-28,167);poly(night,x-31,143,x-24,146,x-20,144,x-20,150,x-16,154,x-20,158,x-20,164,x-24,161,x-27,163);
+    guest(191,181,'#8fe0d0');guest(180,203,'#ff6f91');guest(196,226,'#ffce58');guest(178,238,'#b57bff');
+    guest(226,232,'#ff9a6c');coins(247,236,3,6);
+    // Madame keeps watch with her crystal ball.
+    boss(4,.58,324,138);
+    box(272,190,110,58,5,night);box(274,192,106,54,4,'#7a2a66');rect(276,192,102,2,'#d87991');for(let i=0;i<8;i++)rect(279+i*13,198,3,44,'#5f1f52');
+    for(let i=0;i<14;i++)rect(276+i*7.5,243,3,5,i%2?gold:'#e89a5c');
+    box(311,184,27,9,3,night);rect(313,186,23,4,brass);oval(324,174,14,14,night);oval(324,174,12,12,'#6f4bb0');oval(321,170,7,7,'#a98bff');rect(318,166,3,3,paper);
+    DayCast.dress(3);
+    DayCast.side(134,240,1200,{amount:0,mood:'calm',carry:false,look:3,hold:{x:18,y:-54,paint:()=>{
+      line(25,-57,33,-68,night,6);line(26,-57,33,-67,'#c9503f',3);
+      oval(40,-80,15,15,night);oval(40,-80,13,13,brass);oval(40,-80,10,10,'#bff4ec');line(34,-82,39,-88,paper,2);
+    }}});
+    DayCast.dress(0);
+  }
+  // 4. The first report, in front of the director.
+  function report(){
+    Workplaces.room(2);
+    halo(252,88,130,'#7fb8ff',.35);
+    Workplaces.screen(176,28,176,112,'#8fa2d0',()=>{
+      for(let y=46;y<134;y+=16)rect(176,y,176,1,'#2a4a6a');
+      const bar=(x,h,c,shine,name,sum)=>{
+        rect(x,126-h,34,h,c);rect(x,126-h,34,2,shine);rect(x,126-h,3,h,'#ffffff44');
+        label(name,x+17,129,cream,1,'center',.5);label(sum,x+17,126-h-12,shine,1.5,'center',.5);
+      };
+      bar(198,72,'#3fc0c8','#8ff0e4','LTV','9000');bar(258,24,'#e4685a','#ffb09a','CAC','3000');
+      path(gold,2,306,102,306,54);poly(gold,300,58,307,46,314,58);label('×3',326,70,gold,2,'center',.5);
+    });
+    boss(2,.58,318,172);
+    box(262,214,240,60,4,night);rect(264,216,236,56,'#dfe8fa');rect(264,216,236,2,'#ffffff');rect(264,226,236,2,'#93a4cc');
+    // Printed copies and her cup of tea.
+    poly(night,274,217,282,208,308,208,303,217);poly(cream,278,216,284,210,304,210,300,216);
+    box(340,205,14,13,3,night);box(342,207,10,10,2,'#2f7784');rect(342,207,2,8,'#7fd6bf');
+    DayCast.dress(4);
+    DayCast.side(146,240,1200,{amount:0,mood:'calm',carry:false,look:3,hold:{x:18,y:-56,paint:()=>{
+      line(20,-52,44,-92,night,4);line(21,-52,44,-91,'#ffcf85',2);oval(45,-93,3,3,night);oval(45,-93,2,2,'#ff6d5e');
+    }}});
+    DayCast.dress(0);
+  }
+  // 5. An auction for a single impression. One rouble decides it.
+  function auction(){
+    Workplaces.room(5);
+    halo(278,96,120,'#ffb84a',.45);
+    boss(5,.62,278,104,()=>at(0,0,()=>{
+      shoulder(5,-47,32,-80,48);sleeve(5,-80,48,-92,12);
+      at(-94,0,()=>{
+        line(-14,20,8,-34,ink,12);line(-12,20,9,-33,'#c98a55',7);
+        box(-16,-58,50,25,5,ink);box(-13,-55,44,19,4,'#8a4a34');rect(-13,-55,44,5,'#d98b5a');rect(-6,-55,5,19,gold);rect(20,-55,5,19,gold);
+        box(-13,-6,27,24,8,ink);box(-11,-4,23,20,7,'#773d38');box(-11,-4,22,15,6,'#b8603f');for(const x of [-4,3])rect(x,-3,1,13,'#773d38');
+      });
+    },true));
+    // The rostrum with the lot on it.
+    poly(night,226,162,330,162,322,250,234,250);poly('#5b3324',229,165,327,165,319,250,237,250);poly('#7a4630',236,176,320,176,314,250,242,250);
+    rect(222,158,112,9,night);rect(224,160,108,4,'#1f7a5c');rect(224,160,108,1,'#a8f0c8');
+    plate(243,180,70,26,'#0c1a20','#5e8a86');label('ПОКАЗ',278,183,'#ffd98c',1,'center',.5);label('12 ₽',278,193,mint,1.5,'center',.5);
+    // The hall from behind: rivals with their bids lowered, the hero with his bid up.
+    const paddle=(x,y,text,c,shine)=>{rect(x-3,y+12,7,26,night);rect(x-1,y+12,3,25,'#ffcf85');oval(x,y,17,17,night);oval(x,y,15,15,c);oval(x-2,y-3,10,9,shine);label(text,x,y-6,cream,1.5,'center',.5);};
+    const rival=(x,y,hair,shine,coat)=>{
+      box(x-30,y+16,60,60,14,night);box(x-28,y+18,56,58,13,coat);
+      oval(x,y,19,20,night);oval(x,y,17,18,hair);path(shine,2,x-11,y-7,x-8,y-11,x-2,y-14,x+6,y-13);rect(x-6,y+16,13,5,'#ffb876');
+    };
+    paddle(352,190,'10','#5e6f8c','#7f93b0');rival(336,232,'#7a3d2c','#c0714a','#3a3c62');
+    paddle(133,176,'11','#5e6f8c','#7f93b0');rival(114,224,'#c9b7c9','#fff3e4','#6b2f4c');
+    const [,coat,light]=DayCast.suit(5),x=180,y=212;
+    const arm=(r,c)=>{for(let i=0;i<=30;i++)oval(x+22+i*.45,y+38-i*2.4,r,r,c);};
+    halo(x+36,130,44,'#ffe08a',.6);arm(10,night);
+    box(x-34,y+22,68,60,15,night);box(x-32,y+24,64,58,14,coat);path(light,2,x-29,y+36,x-24,y+28,x-14,y+25);
+    arm(8,coat);line(x+20,y+20,x+29,170,light,2);
+    paddle(x+36,132,'12','#d9423a','#ff7d66');
+    box(x+28,155,17,15,5,night);box(x+30,157,13,11,4,'#ffb876');rect(x+30,161,12,1,'#df7d58');
+    rect(x-9,y+20,19,8,night);rect(x-7,y+21,15,6,cream);
+    at(x,y,()=>DayCast.backHead(1.25));
+  }
+  // 6. Margin against marketing on the bank's own scales.
+  function scales(){
+    Workplaces.room(6);
+    const x=248,left=[196,134],right=[300,86];
+    halo(x,110,130,'#ffb84a',.4);
+    box(x-28,226,57,14,4,night);box(x-26,228,53,9,3,brass);rect(x-24,228,49,1,'#ffe0a5');
+    rect(x-5,54,11,174,night);rect(x-3,56,7,172,'#e8a24f');rect(x-3,56,2,172,'#ffe48a');box(x-10,140,21,10,3,night);rect(x-8,142,17,5,gold);
+    line(left[0],70,right[0],42,night,8);line(left[0],72,right[0],44,gold,4);
+    oval(x,60,10,10,night);oval(x,60,8,8,gold);oval(x,60,4,4,'#c9503f');
+    for(const [[a,b],top] of [[left,74],[right,46]]){
+      for(const s of [-1,1]){line(a,top,a+s*32,b,night,3);line(a,top,a+s*32,b,'#ffe48a');}
+      oval(a,top,4,4,night);oval(a,top,2,2,cream);
+    }
+    // 900 on the left, 300 on the right.
+    for(const d of [-19,0,19])coins(left[0]+d,left[1]-3,d?6:9,8);
+    coins(right[0],right[1]-3,3,8);
+    for(const [a,b] of [left,right]){poly(night,a-38,b-2,a+39,b-2,a+24,b+13,a-23,b+13);poly('#d98b32',a-34,b,a+35,b,a+22,b+11,a-21,b+11);rect(a-34,b,69,2,'#ffe48a');}
+    plate(left[0]-16,157,40,16,'#4a2430','#d08a6c');label('900',left[0]+4,160,mint,1.5,'center',.5);
+    plate(right[0]-20,109,40,16,'#4a2430','#d08a6c');label('300',right[0],112,'#ffb09a',1.5,'center',.5);
+    boss(6,.58,336,176);
+    box(284,222,240,60,4,night);rect(286,224,236,56,'#7f3f42');rect(286,224,236,2,'#d08a6c');rect(286,234,236,2,gold);
+    DayCast.dress(6);
+    DayCast.side(143,251,1200,{amount:0,mood:'calm',carry:false,look:3,hold:{x:12,y:-46,paint:()=>{
+      oval(26,-58,8,8,night);oval(26,-58,6,6,gold);oval(26,-58,4,4,'#ffb84a');rect(24,-61,2,3,'#fff0a0');
+    }}});
+    DayCast.dress(0);
+  }
+  // 7. The launch, seen from the deck: the rocket, the robot and the hero.
+  function launch(){
+    Workplaces.room(3);
+    const x=290;
+    ctx.save();ctx.beginPath();ctx.rect(241,16,100,118);ctx.clip();
+    halo(x,112,86,'#ffb060',.9);
+    for(const [dx,y,r] of [[-30,136,17],[29,138,18],[-13,130,14],[14,131,14],[0,136,18]]){oval(x+dx,y,r+2,r+2,'#4b4a78');oval(x+dx,y,r,r,'#e8dff0');oval(x+dx-3,y-4,r-6,r-7,'#fffdf0');}
+    poly('#ff6d5e',x-11,96,x+12,96,x+6,122,x,134,x-5,122);poly(gold,x-7,96,x+8,96,x+3,115,x,125,x-2,115);poly('#fffdf0',x-3,96,x+4,96,x,110);
+    for(const s of [-1,1]){poly(night,x+s*10,72,x+s*24,92,x+s*24,102,x+s*8,95);poly('#e4524b',x+s*12,76,x+s*21,92,x+s*21,98,x+s*10,92);}
+    box(x-13,42,27,56,8,night);poly(night,x-13,48,x+14,48,x+7,30,x,22,x-6,30);
+    rect(x-11,46,23,48,'#dfe8ff');rect(x-11,46,6,48,'#ffffff');rect(x+7,46,5,48,'#93a4cc');poly('#e4524b',x-11,47,x+12,47,x+6,32,x,25,x-5,32);
+    oval(x,60,8,8,night);oval(x,60,6,6,'#4fd0ff');oval(x-2,58,2,2,paper);label('N',x+.5,74,'#31427a',1.5,'center',.5);box(x-8,92,17,7,2,night);
+    ctx.restore();
+    // The robot from behind: an aerial, a case with a fan and a suit.
+    const r=170,v=128;
+    oval(r,249,32,5,'#120f2a88');
+    for(const s of [-1,1]){rect(r+s*12-8,206,17,42,night);rect(r+s*12-6,206,13,38,'#233152');box(r+s*13-11,241,22,10,3,night);}
+    box(r-34,156,68,60,11,night);box(r-32,158,64,56,10,'#384a68');rect(r-29,170,2,38,'#7188ab');line(r,162,r,212,'#233152',2);
+    for(const s of [-1,1]){box(r+s*36-9,164,18,48,7,night);box(r+s*36-7,166,14,40,6,s<0?'#384a68':'#2c3c58');box(r+s*36-8,205,16,14,5,night);box(r+s*36-6,207,12,10,4,'#81b0c9');}
+    rect(r-8,150,17,10,night);rect(r-6,150,13,8,'#8495af');
+    line(r+14,v-26,r+20,v-44,night,4);line(r+15,v-26,r+20,v-43,'#b9e2df',2);oval(r+21,v-46,5,5,night);oval(r+21,v-46,3,3,red);
+    box(r-37,v-28,74,52,9,night);box(r-35,v-26,70,48,8,'#d98b32');box(r-35,v-26,68,42,7,'#f7ab48');rect(r-28,v-25,52,2,'#fff0af');
+    box(r-22,v-16,44,26,4,night);rect(r-20,v-14,40,22,'#866152');for(let i=0;i<5;i++)rect(r-17,v-12+i*4,34,2,night);
+    for(const s of [-1,1])oval(r+s*29,v+15,2,2,night);
+    DayCast.dress(7);DayCast.back(246,248,1200,{amount:0,carry:false,lookUp:2});DayCast.dress(0);
+    halo(262,150,60,'#ffb060',.3);
+  }
+  const scenes={ads:poster,social:post,funnel:leak,analytics:report,traffic:auction,finance:scales,strategy:launch};
+  // The upper edge of the picture on a page 196 high. Every story has its own middle.
+  const tops={ads:26,social:28,funnel:30,analytics:26,traffic:52,finance:25,strategy:8};
+  return {draw:job=>scenes[job.id](job),top:job=>tops[job.id]};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The pictures behind the sketches: the handshake, the desk, the agency, the first task
+// (hiring-work.js) and the evening some time later. Each one is 480 × 270 with a margin of
+// 80 on both sides, and everything that matters stays between x 117 and 363.
 const HiringArt=(()=>{
   const {halo}=CityPaint,{margin}=Workplaces;
   const night='#17142c',wide=480+2*margin;
@@ -21890,6 +22152,7 @@ const HiringArt=(()=>{
     if(kind==='hands')handshake(job);
     else if(kind==='desk')Workplaces.draw(job.art,1300,{rank:job.index+1});
     else if(kind==='house')house(job);
+    else if(kind==='work')HiringWork.draw(job);
     else later(job,next);
   }
 
@@ -21962,11 +22225,11 @@ const HiringArt=(()=>{
 <script>
 'use strict';
 
-// The boss said yes. Four pages of a sketchbook follow: the handshake, the desk, the
-// agency and an evening some time later. Then the camera shows the way on (guide.js).
+// The boss said yes. Five pages of a sketchbook follow: the handshake, the desk, the agency,
+// the first task and an evening some time later. Then the camera shows the way on (guide.js).
 const Hiring=(()=>{
   const slate='#46406b',wood=['#4a2b3a','#33213a','#231a33'];
-  let job,next,index=0,entered=0,replay=false,back=null,shots=[];
+  let job,next,index=0,entered=0,replay=false,late=false,back=null,shots=[],seen=null;
   const pages=new Map(),snapshot=document.createElement('canvas');
   const elapsed=()=>clock-entered,last=()=>index===shots.length-1;
   const shot=()=>shots[index];
@@ -21977,6 +22240,23 @@ const Hiring=(()=>{
     const t=elapsed();
     return t<brush[0]?Math.min(1,t/pencil):t<pencil?t/pencil:1+between(t,...brush);
   }
+  // The pages open by themselves once per company. Those who were hired before the pages
+  // existed see them after their next successful interview there.
+  const store='boss-album-v1';
+  function albums(){
+    if(!seen){
+      let data=null;
+      if(!save.playtest)try{data=JSON.parse(localStorage.getItem(store));}catch{}
+      seen=new Set(Array.isArray(data)?data:[]);
+    }
+    return seen;
+  }
+  function remember(id){
+    if(albums().has(id))return;
+    seen.add(id);
+    if(!save.playtest)try{localStorage.setItem(store,JSON.stringify([...seen]));}catch{}
+  }
+  const due=({promoted,job:{id}})=>promoted||!albums().has(id);
   function description(){
     return 'Тебя взяли на работу. Рисунок '+(index+1)+' из '+shots.length+'. '+shot().title+'. '+shot().text;
   }
@@ -21987,8 +22267,9 @@ const Hiring=(()=>{
     if(i===0)audio.mumble(job.art,5,1,.5);
   }
   // `onEnd` runs instead of the map when the pages are opened again from the desk.
-  function start(company,{again=false,onEnd=null}={}){
-    job=company;replay=again;back=onEnd;pages.clear();
+  // `old` marks a company that was won some time ago: its victory opens nothing new.
+  function start(company,{again=false,onEnd=null,old=false}={}){
+    job=company;replay=again;back=onEnd;late=old;pages.clear();remember(job.id);
     const goal=HiringStory.goal(save,companies);
     next=again?companies[job.index+1]:goal;
     shots=HiringStory.shots(job,next);
@@ -22002,7 +22283,7 @@ const Hiring=(()=>{
     snapshot.width=text.width;snapshot.height=text.height;
     const c=snapshot.getContext('2d');c.imageSmoothingEnabled=false;
     c.drawImage(page,0,0,snapshot.width,snapshot.height);c.drawImage(text,0,0);
-    Guide.tour(job.index+1,next?next.index+1:0,snapshot);
+    Guide.tour(job.index+1,next?next.index+1:0,snapshot,{late});
   }
   function forward(){if(last())finish();else open(index+1);}
   function chooseItem(id){
@@ -22050,7 +22331,7 @@ const Hiring=(()=>{
     const id=key(i);
     if(!pages.has(id)){
       const {pw,ph}=layout(),kind=shots[i].kind;
-      const top=round((kind==='later'?18:26)-(ph-196)*.36);
+      const base=kind==='work'?HiringWork.top(job):kind==='later'?18:26,top=Math.max(0,Math.min(270-ph,round(base-(ph-196)*.36)));
       pages.set(id,HiringArt.sketch(kind,job,next&&next.index+1,240-round(pw/2),top,pw,ph));
     }
     return pages.get(id);
@@ -22123,7 +22404,7 @@ const Hiring=(()=>{
     Learn.button('hired-skip','Пропустить',W-121,7,83,25,false,'Пропустить рисунки');
     soundControl(W-33,7,audio.muted);
   }
-  return {start,description,backdrop,art,ui,update,chooseItem,keypress,get job(){return job;}};
+  return {start,due,description,backdrop,art,ui,update,chooseItem,keypress,get job(){return job;}};
 })();
 
 </script>
@@ -22131,7 +22412,7 @@ const Hiring=(()=>{
 'use strict';
 
 // The desk stays the player's own after the sketches: one per company, reached from the
-// map or from the desk next door. The interview and the four pages can be opened again.
+// map or from the desk next door. The interview and the sketches can be opened again.
 const Desk=(()=>{
   let job;
   const view=document.createElement('canvas');view.width=640;view.height=270;
@@ -22299,11 +22580,12 @@ const Guide=(()=>{
     }
     return scenes;
   }
-  function tour(from,to,page){
+  // `late` is for a company that was won some time ago, so there is no new place to announce.
+  function tour(from,to,page,{late=false}={}){
     note=0;lit=0;selection=from;
     changeMode('lobby');
     cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
-    const fresh=Modes.unlockedBy(from);
+    const fresh=late?undefined:Modes.unlockedBy(from);
     const last=companies[from-1],next=companies[to-1];
     const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи, когда захочешь.'}];
     if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:fresh.news,text:fresh.title+'. '+fresh.hint});
@@ -22939,7 +23221,7 @@ function choose(id) {
     const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
     if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
     audio.stopVoice();
-    if(hired&&game.promoted)Hiring.start(companies[game.job.index]);
+    if(hired&&Hiring.due(game))Hiring.start(companies[game.job.index],{old:!game.promoted});
     else{
       changeMode('lobby');
       if(hired)CityCamera.reveal(selection);

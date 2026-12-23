@@ -319,11 +319,11 @@ function resultCard(W,y,game) {
   const hired=game.phase==='hired';
   Learn.frame(x,y,w,76,hired?mint:Learn.coral);
   if(hired){
-    const {score,accuracy,right,early,job:{questions}}=game,sums=early?1:3;
+    const {score,accuracy,right,sums,job:{questions}}=game;
     label(score+' очков · '+accuracy+'% точно',mid,y+5,mint,1.5,'center',.5);
-    Learn.title('Слова '+right[0]+'/'+questions.length+' · Расчёт '+right[1]+'/'+sums+' · Кейс '+right[2]+'/3',mid,y+24,w-14,paper,1);
+    Learn.title('Слова '+right[0]+'/'+questions.length+' · Расчёт '+right[1]+'/'+sums.length+' · Кейс '+right[2]+'/3',mid,y+24,w-14,paper,1);
     Learn.title(game.promoted?'Повышение · '+Career.role(save):'Рекорд '+bestScores[game.id],mid,y+36,w-14,game.promoted?gold:ice,1);
-    Learn.button('menu',game.promoted?'Дальше':'На карту',mid-80,y+43,160,25,true);
+    Learn.button('menu',Hiring.due(game)?'Дальше':'На карту',mid-80,y+43,160,25,true);
   }else{
     const {part,skill,score}=game;
     label((part?Exam.parts[part]:game.question.code)+' · '+score+' очков',mid,y+6,gold,1,'center',.5);

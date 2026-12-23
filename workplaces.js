@@ -8,6 +8,8 @@ const Workplaces=(()=>{
   const night='#17142c',cream='#fff3cb',brass='#c98a55',margin=80,wide=480+2*margin;
   const seat=[240,113],size=.6,edgeY=170;
   const sheets=new Map();
+  // The same rooms serve as a stage without the hero's own chair and the things behind it.
+  let stage=false;
   function sheet(key,draw){
     if(!sheets.has(key)){
       const c=Object.assign(document.createElement('canvas'),{width:wide,height:270}),previous=ctx;
@@ -44,6 +46,7 @@ const Workplaces=(()=>{
     clip(x,y,w,h,draw);
   }
   function chair(color,shine,high=0){
+    if(stage)return;
     const [x]=seat;
     box(x-34,96-high,68,84+high,14,night);box(x-32,98-high,64,80+high,12,color);
     box(x-28,101-high,56,20,8,shine);box(x-28,103-high,56,30,8,color);rect(x-24,101-high,48,1,'#ffffff38');
@@ -163,13 +166,15 @@ const Workplaces=(()=>{
       for(let x=20;x<170;x+=9){const h=10+r()*30;path(r()>.5?'#2f8f7c':'#3f6f9a',3,x,118,x+4,118-h*.5,x-1,118-h);}
       rect(20,112,146,6,'#e0b27c');for(let i=0;i<60;i++)rect(20+r()*146,112+r()*6,2,1,'#a87358');
     },1,1);
+    if(!stage){
     // Shelves for the staff who prefer to work higher up.
     for(const [x,y,w] of [[306,62,60],[376,92,66],[322,122,54]]){rect(x+2,y+7,w,4,'#120c2444');box(x,y,w,8,2,night);rect(x+2,y+1,w-4,4,'#e8a06c');rect(x+2,y+1,w-4,1,'#ffd0a0');rect(x+6,y+8,3,6,night);rect(x+w-9,y+8,3,6,night);}
     at(334,62,()=>{oval(0,-7,10,8,night);oval(0,-7,8,6,'#3a3550');poly(night,-10,-20,-5,-17,3,-17,8,-20,8,-10,3,-6,-6,-6,-10,-10);poly('#4b4566',-8,-17,-4,-15,2,-15,6,-17,6,-10,2,-8,-5,-8,-8,-11);rect(-5,-13,2,2,gold);rect(1,-13,2,2,gold);path(night,4,9,-3,14,2,13,12);path('#4b4566',2,9,-3,14,2,13,11);});
     cactus(412,92,'#e76d8d');at(346,122,()=>{oval(0,-6,9,7,night);oval(0,-6,7,5,'#d0647a');path('#ff9fae',1,-6,-6,0,-10,6,-5);path('#8f3056',1,-5,-2,1,-6,6,-2);});
+    }
     // A neon like above the desk.
-    halo(240,38,54,'#ff5a8f',.55);
-    at(0,-8,()=>{
+    if(!stage)halo(240,38,54,'#ff5a8f',.55);
+    if(!stage)at(0,-8,()=>{
     box(212,30,56,34,8,night);box(214,32,52,30,7,'#ff6d95');poly(night,232,62,248,62,240,71);poly('#ff6d95',234,60,246,60,240,68);
     for(const s of [-1,1])oval(224+s*4,43,4,4,cream);poly(cream,216,45,232,45,224,54);label('99',237,41,cream,1.5,'left',.5);});
     // Tall scratching post.
@@ -218,11 +223,13 @@ const Workplaces=(()=>{
     halo(108,62,36,'#ffd9a0',.7);oval(108,62,15,15,'#ffe9b8');oval(114,58,13,13,'#4a2f74');
     towers(52,['#5a2f62','#32204a'],['#ffcf85','#d97a92'],96);ctx.restore();
     rect(94,32,4,84,night);rect(54,72,84,4,night);
+    if(!stage){
     // The funnel as a tapestry: many come in, one buys.
     rect(308,20,112,5,night);rect(310,21,108,2,brass);for(const x of [306,418]){oval(x+2,22,4,4,night);oval(x+2,22,2,2,gold);}
     poly(night,314,25,414,25,414,122,364,136,314,122);poly('#3a2058',317,25,411,25,411,120,364,132,317,120);
     [['#ff9a6c',42,20],['#ff6f91',30,44],['#b57bff',18,68]].forEach(([c,w,y])=>{poly(night,364-w-2,y+13,364+w+2,y+13,364+w-9,y+34,364-w+9,y+34);poly(c,364-w,y+15,364+w,y+15,364+w-10,y+32,364-w+10,y+32);rect(364-w+2,y+15,2*w-4,2,'#ffffff66');});
     spark(364,113,gold,5);for(let x=318;x<412;x+=6)line(x,122+(x<364?(x-314)/50*12:(414-x)/50*12),x,130+(x<364?(x-314)/50*12:(414-x)/50*12),'#ffcf85');
+    }
     // Drapes on both sides.
     both2(s=>{for(let i=0;i<6;i++){const x=240+s*(222+i*17);poly(night,x-12,0,x+12,0,x+12+s*3,200,x-12+s*3,200);poly(i%2?'#7a2352':'#9b2f60',x-10,0,x+9,0,x+9+s*3,198,x-9+s*3,198);rect(x-6,0,2,196,'#d0587e55');}rect(240+s*222-12,118,40,0,brass);});
     for(const [x,y] of [[196,34],[212,52],[268,50],[284,32]]){line(x,0,x,y,'#c9879a');poly(night,x,y-7,x+5,y+1,x,y+9,x-5,y+1);poly(gold,x,y-5,x+3,y+1,x,y+7,x-3,y+1);}
@@ -261,7 +268,7 @@ const Workplaces=(()=>{
       towers(145,['#5a4a80','#343a68','#20264c'],['#8fd0ff','#ffd08a','#c98ac0'],90);
     },4,1);
     // One large dashboard.
-    screen(300,24,150,92,'#596ea8',()=>{
+    if(!stage)screen(300,24,150,92,'#596ea8',()=>{
       for(let y=36;y<116;y+=12)rect(300,y,150,1,'#24406066');
       label('CTR',306,29,'#8fd0ff');label('ROI',356,29,gold);
       bars(306,78,9,[9,14,12,19,24],['#3fc0c8','#58e0c0']);path(gold,2,356,74,368,66,378,70,392,54,404,58,420,42,442,36);for(const [x,y] of [[368,66],[392,54],[420,42],[442,36]])oval(x,y,2,2,cream);
@@ -269,8 +276,10 @@ const Workplaces=(()=>{
       oval(378,99,13,13,'#27466a');for(let a=-1.57;a<2.3;a+=.04)line(378+7*Math.cos(a),99+7*Math.sin(a),378+13*Math.cos(a),99+13*Math.sin(a),'#58e0c0');oval(378,99,6,6,'#12233a');label('64%',400,96,mint,1.5,'left',.5);
     });
     // A clock that only shows round numbers, and rules of the house.
+    if(!stage){
     oval(240,44,19,19,night);oval(240,44,17,17,'#c9d8f4');oval(240,44,15,15,'#22305c');for(let i=0;i<12;i++)rect(239+12*Math.sin(i*.5236),43-12*Math.cos(i*.5236),2,2,cream);line(240,44,240,35,cream,2);line(240,44,247,48,'#ff8ea8',2);
     halo(240,44,34,'#7fb8ff',.35);
+    }
     rect(-margin,150,wide,4,'#566ba4');rect(-margin,150,wide,1,'#9cc0f4');
     // Servers.
     box(466,16,78,176,3,night);rect(469,19,72,170,'#2a3358');
@@ -291,7 +300,7 @@ const Workplaces=(()=>{
   }
   function dataLive(t){
     for(let i=0;i<12;i++)for(let j=0;j<3;j++)if(Math.sin(t/(170+i*37)+j*2+i)>0)rect(516+j*6,28+i*14,3,2,j?'#58e0c0':'#ffb07a');
-    const x=300+(t*.03)%150;rect(x,24,1,92,'#ffffff30');
+    const x=300+(t*.03)%150;if(!stage)rect(x,24,1,92,'#ffffff30');
     const u=(t*.05)%260-60;clip(-74,20,190,110,()=>{for(let i=0;i<4;i++){rect(-60+u+i*17,112,15,5,night);for(let j=0;j<3;j++)rect(-58+u+i*17+j*4,113,3,2,'#ffe39a');}});
   }
 
@@ -309,9 +318,11 @@ const Workplaces=(()=>{
     chart(318,38,96,56,71);chart(422,38,120,56,83);
     // World clocks.
     ['NYC','LDN','DXB'].forEach((n,i)=>{const x=378+i*31;oval(x,120,12,12,night);oval(x,120,10,10,'#d9a24e');oval(x,120,8,8,cream);line(x,120,x+[4,-4,0][i],120+[-3,-2,5][i],night,1);line(x,120,x+[0,3,-5][i],120+[-6,-5,-2][i],night,1);label(n,x,136,'#ffd98c',1,'center');});
+    if(!stage){
     // The golden bull over the desk.
     halo(240,46,48,'#ffb84a',.4);
     at(240,48,()=>{both(()=>{path(night,6,-9,-12,-20,-14,-24,-25);path('#fff0c0',3,-10,-12,-19,-14,-23,-23);oval(-16,-5,7,4,night);oval(-16,-5,5,2,'#d98b32');});box(-13,-16,27,33,8,night);box(-11,-14,23,29,7,'#f0a93f');box(-9,-14,12,20,5,'#ffd06a');box(-10,5,21,12,5,'#ffe0a0');rect(-7,9,3,3,night);rect(5,9,3,3,night);rect(-8,-4,4,3,night);rect(5,-4,4,3,night);oval(0,17,4,4,gold);oval(0,16,2,2,'#f0a93f');});
+    }
     shelf(462,92,150,['#2f6f68','#d9a24e','#8a4a48','#416a86']);
     boards(188,'#2c4a4a','#14262e','#1c343a','#7fae98');rug(240,252,150,15,'#d9a24e','#1f5a50');
     greenery(416,234,'#d9a24e','#ffdc8a','#8a5a2c');
@@ -365,10 +376,10 @@ const Workplaces=(()=>{
     rect(424,58,14,14,night);rect(425,60,10,10,brass);rect(424,94,14,14,night);rect(425,96,10,10,brass);
     shelf(462,92,70,['#6a2f40','#3a4a5a','#8a6a40','#4a2f50']);shelf(462,92,130,['#3a4a5a','#8a6a40','#6a2f40','#5a3a5a']);shelf(462,92,186,['#8a6a40','#6a2f40','#3a4a5a','#4a2f50']);
     // Portrait of the Count.
-    framed(214,10,52,58,'#d9a24e','#4a2238',()=>ctx.drawImage(miniature(6,.4),214,8));
+    if(!stage)framed(214,10,52,58,'#d9a24e','#4a2238',()=>ctx.drawImage(miniature(6,.4),214,8));
     boards(188,'#4a2c3e','#20142c','#321e34','#a06a6a');
     poly(night,150,190,330,190,408,270,72,270);poly('#7a1f3a',156,190,324,190,398,270,82,270);path('#ffcf85',2,162,190,94,270);path('#ffcf85',2,318,190,386,270);
-    chair('#5a1f34','#93324c',18);oval(240,79,5,5,night);oval(240,79,3,3,gold);
+    chair('#5a1f34','#93324c',18);if(!stage){oval(240,79,5,5,night);oval(240,79,3,3,gold);}
   }
   function bankDesk(late){
     box(126,184,228,78,3,night);rect(129,186,222,73,'#4a2430');
@@ -406,7 +417,7 @@ const Workplaces=(()=>{
     boards(188,'#2c3a6a','#12162f','#1c2650','#8ff0ff');rug(240,252,150,15,'#4fd0ff','#1f2c5c');
     // Navigator columns on both sides.
     for(const x of [92,388]){box(x-14,164,28,48,4,night);box(x-12,166,24,44,3,'#4a5e9c');rect(x-12,166,24,2,'#b8c8ff');rect(x-8,176,16,2,'#4fd0ff');rect(x-8,182,10,2,'#ff7fb0');oval(x,164,16,4,night);oval(x,163,14,3,'#8ff0ff');}
-    chair('#e4ecff','#ffffff',8);rect(218,100,44,2,'#4fd0ff');
+    chair('#e4ecff','#ffffff',8);if(!stage)rect(218,100,44,2,'#4fd0ff');
   }
   function orbitDesk(late){
     // The desk floats on two blue engines.
@@ -449,5 +460,10 @@ const Workplaces=(()=>{
     ctx.drawImage(sheet('desk'+art+evening,()=>desk(evening)),-margin,0);front(t);
     if(evening){const g=ctx.createRadialGradient(x,150,90,x,150,330);g.addColorStop(0,'#0d0b2e00');g.addColorStop(1,'#0d0b2ed0');rect(-margin,0,wide,270,g);}
   }
-  return {draw,margin};
+  // The empty room, for the sketches where something else happens in it.
+  function room(art,t=1300){
+    stage=true;
+    try{ctx.drawImage(sheet('stage'+art,rooms[art][0]),-margin,0);rooms[art][2](t);}finally{stage=false;}
+  }
+  return {draw,room,margin,bars,screen};
 })();

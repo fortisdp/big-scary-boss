@@ -19,7 +19,7 @@ function screen(){
     Recall:class extends Recall{constructor(list){super(list,random);}},
     Inquiry,Archive,Modes,Formula,BureauArt:{folder(){},emblem(){}},Landmarks:{lock(){}},practiceShortcut:()=>({}),
     Practice:{...Practice,Session:class extends Practice.Session{constructor(k,n,_,step){super(k,n,random,step);}}},
-    Applicant:{portrait(){}},DayComic:{medal(){},exercise(){}},cityPanel(){},enterCompany(){},startLevel(){},
+    Applicant:{portrait(){}},DayComic:{medal(){},exercise(){}},Hiring:{due:g=>g.promoted},cityPanel(){},enterCompany(){},startLevel(){},
     keyboardRows:['qwertyuiop','asdfghjkl','zxcvbnm'],bossName:'BIG SCARY BOSS',pressedKey:'',reply:'',clock:9999,keyUntil:0,mode:'school',selection:0,hover:'',paused:false,reduced:{matches:true},audio:sound,save:Progress.playtest(),
     bestScores:Array(7).fill(99999),careerOpen:true,random,CityPaint:{},announce(){},live:{},WorkshopArt:{emblem(){}},changeMode(mode){env.mode=mode;},
     keys:{blur(){}},makeRoom(){},dirty:true});
@@ -196,7 +196,7 @@ function screen(){
     const pick=k=>press('pick-'+game.sheet.task.items.indexOf(k?game.study.asks[game.step].items[k]:game.sheet.task.answer));
     for(let level=0;level<7;level++)for(let round=0;round<3;round++){
       const seen=Array(21).fill(0);for(let i=0;i<round;i++)seen[3*level+i]=2;
-      game=new Exam(companies,level,{touch:touchKeys,random,seen,early:!level&&round===2});
+      game=new Exam(companies,level,{touch:touchKeys,random,seen,early:!level&&round===2,past:round===1&&level?[0,3*level-1]:[]});
       game.job.index=level;game.promoted=round===1;
       run(scene);
       while(!game.part){for(const c of game.question.letters)game.type(c);run(scene);game.advance();run(scene);}

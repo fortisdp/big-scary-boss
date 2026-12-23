@@ -238,7 +238,7 @@ function choose(id) {
     const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
     if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});
     audio.stopVoice();
-    if(hired&&game.promoted)Hiring.start(companies[game.job.index]);
+    if(hired&&Hiring.due(game))Hiring.start(companies[game.job.index],{old:!game.promoted});
     else{
       changeMode('lobby');
       if(hired)CityCamera.reveal(selection);

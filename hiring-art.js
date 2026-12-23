@@ -1,8 +1,8 @@
 'use strict';
 
-// The four pictures behind the sketches: the handshake, the desk, the agency and the
-// evening some time later. Each one is 480 × 270 with a margin of 80 on both sides,
-// and everything that matters stays between x 117 and 363.
+// The pictures behind the sketches: the handshake, the desk, the agency, the first task
+// (hiring-work.js) and the evening some time later. Each one is 480 × 270 with a margin of
+// 80 on both sides, and everything that matters stays between x 117 and 363.
 const HiringArt=(()=>{
   const {halo}=CityPaint,{margin}=Workplaces;
   const night='#17142c',wide=480+2*margin;
@@ -136,6 +136,7 @@ const HiringArt=(()=>{
     if(kind==='hands')handshake(job);
     else if(kind==='desk')Workplaces.draw(job.art,1300,{rank:job.index+1});
     else if(kind==='house')house(job);
+    else if(kind==='work')HiringWork.draw(job);
     else later(job,next);
   }
 

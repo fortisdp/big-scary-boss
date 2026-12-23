@@ -1,10 +1,10 @@
 'use strict';
 
-// The boss said yes. Four pages of a sketchbook follow: the handshake, the desk, the
-// agency and an evening some time later. Then the camera shows the way on (guide.js).
+// The boss said yes. Five pages of a sketchbook follow: the handshake, the desk, the agency,
+// the first task and an evening some time later. Then the camera shows the way on (guide.js).
 const Hiring=(()=>{
   const slate='#46406b',wood=['#4a2b3a','#33213a','#231a33'];
-  let job,next,index=0,entered=0,replay=false,back=null,shots=[];
+  let job,next,index=0,entered=0,replay=false,late=false,back=null,shots=[],seen=null;
   const pages=new Map(),snapshot=document.createElement('canvas');
   const elapsed=()=>clock-entered,last=()=>index===shots.length-1;
   const shot=()=>shots[index];
@@ -15,6 +15,23 @@ const Hiring=(()=>{
     const t=elapsed();
     return t<brush[0]?Math.min(1,t/pencil):t<pencil?t/pencil:1+between(t,...brush);
   }
+  // The pages open by themselves once per company. Those who were hired before the pages
+  // existed see them after their next successful interview there.
+  const store='boss-album-v1';
+  function albums(){
+    if(!seen){
+      let data=null;
+      if(!save.playtest)try{data=JSON.parse(localStorage.getItem(store));}catch{}
+      seen=new Set(Array.isArray(data)?data:[]);
+    }
+    return seen;
+  }
+  function remember(id){
+    if(albums().has(id))return;
+    seen.add(id);
+    if(!save.playtest)try{localStorage.setItem(store,JSON.stringify([...seen]));}catch{}
+  }
+  const due=({promoted,job:{id}})=>promoted||!albums().has(id);
   function description(){
     return 'Тебя взяли на работу. Рисунок '+(index+1)+' из '+shots.length+'. '+shot().title+'. '+shot().text;
   }
@@ -25,8 +42,9 @@ const Hiring=(()=>{
     if(i===0)audio.mumble(job.art,5,1,.5);
   }
   // `onEnd` runs instead of the map when the pages are opened again from the desk.
-  function start(company,{again=false,onEnd=null}={}){
-    job=company;replay=again;back=onEnd;pages.clear();
+  // `old` marks a company that was won some time ago: its victory opens nothing new.
+  function start(company,{again=false,onEnd=null,old=false}={}){
+    job=company;replay=again;back=onEnd;late=old;pages.clear();remember(job.id);
     const goal=HiringStory.goal(save,companies);
     next=again?companies[job.index+1]:goal;
     shots=HiringStory.shots(job,next);
@@ -40,7 +58,7 @@ const Hiring=(()=>{
     snapshot.width=text.width;snapshot.height=text.height;
     const c=snapshot.getContext('2d');c.imageSmoothingEnabled=false;
     c.drawImage(page,0,0,snapshot.width,snapshot.height);c.drawImage(text,0,0);
-    Guide.tour(job.index+1,next?next.index+1:0,snapshot);
+    Guide.tour(job.index+1,next?next.index+1:0,snapshot,{late});
   }
   function forward(){if(last())finish();else open(index+1);}
   function chooseItem(id){
@@ -88,7 +106,7 @@ const Hiring=(()=>{
     const id=key(i);
     if(!pages.has(id)){
       const {pw,ph}=layout(),kind=shots[i].kind;
-      const top=round((kind==='later'?18:26)-(ph-196)*.36);
+      const base=kind==='work'?HiringWork.top(job):kind==='later'?18:26,top=Math.max(0,Math.min(270-ph,round(base-(ph-196)*.36)));
       pages.set(id,HiringArt.sketch(kind,job,next&&next.index+1,240-round(pw/2),top,pw,ph));
     }
     return pages.get(id);
@@ -161,5 +179,5 @@ const Hiring=(()=>{
     Learn.button('hired-skip','Пропустить',W-121,7,83,25,false,'Пропустить рисунки');
     soundControl(W-33,7,audio.muted);
   }
-  return {start,description,backdrop,art,ui,update,chooseItem,keypress,get job(){return job;}};
+  return {start,due,description,backdrop,art,ui,update,chooseItem,keypress,get job(){return job;}};
 })();

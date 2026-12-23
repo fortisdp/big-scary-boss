@@ -7,10 +7,10 @@ const Career=(()=>{
   function role(s){return companies[rank(s)-1]?.role||'Кандидат';}
   function knowledge(s){
     let learned=0,total=0;
-    for(const job of companies)job.lessons.forEach((terms,i)=>{
+    companies.forEach((job,level)=>job.lessons.forEach((terms,i)=>{
       total+=terms.length;
-      if(s.lessons[job.id][i])learned+=terms.length;
-    });
+      if(s.skills[3*level+i].words)learned+=terms.length;
+    }));
     return {learned,total};
   }
   function image(n){
@@ -24,24 +24,6 @@ const Career=(()=>{
     if(n>=6)spark(128,70,paper,3);
     ctx=scene;portraits.set(n,tile);return tile;
   }
-  function studyButton(x,y){
-    const {learned,total}=knowledge(save),w=168,h=39,on=hover==='careerLessons';
-    box(x,y,w,h,4,ink);
-    box(x+1,y+1,w-2,h-3,3,on?gold:'#547595');
-    box(x+2,y+2,w-4,h-5,2,on?'#31486a':'#19243f');
-    at(x+8,y+9,()=>{
-      poly('#1b748b',0,2,10,4,21,2,21,18,11,21,0,18);
-      poly('#52c6c5',0,1,10,3,21,1,21,16,11,19,0,16);
-      poly(paper,2,0,10,2,19,0,19,14,10,16,2,14);
-      rect(10,2,1,14,'#d3904f');
-      for(let j=0;j<3;j++)rect(4,4+j*3,4,1,'#9f6a6b');
-      rect(15,0,2,6,'#ec7653');
-    });
-    label('Изучено терминов',x+36,y+6,ice,1,'left',.5);
-    label(learned+' / '+total,x+36,y+19,mint,1.5,'left',.5);
-    path(on?gold:ice,2,x+153,y+14,x+157,y+18,x+153,y+22);
-    target('careerLessons','Изучено терминов '+learned+' из '+total+'. К урокам',x,y,w,h);
-  }
   function card(){
     const r=rank(save),title=role(save);
     const x=round(W/2)-144,y=round(H/2)-112;
@@ -54,8 +36,14 @@ const Career=(()=>{
       DayComic.medal(x+88,y+107,800,.62);
     }
     label(title,x+109,y+42,paper,measure(title,1.5,.5)<164?1.5:1,'left',.5);
-    studyButton(x+106,y+60);
-    label('Офисов пройдено  '+companies.filter(c=>save.interviews[c.id].passed).length+' / 7',x+109,y+105,paper,1,'left',.5);
+    const {learned,total}=knowledge(save),ready=Skills.ready(save);
+    [['Терминов изучено',learned+' / '+total],['Умений доказано',Skills.count(save,3)+' / '+Skills.list.length]].forEach(([name,value],i)=>{
+      label(name,x+109,y+58+i*12,ice,1,'left',.5);label(value,x+273,y+58+i*12,mint,1,'right',.5);
+    });
+    label('Путь к профессии',x+109,y+82,ice,1,'left',.5);label(ready+'%',x+273,y+82,gold,1,'right',.5);
+    Learn.bar(x+109,y+92,164,ready,100,gold,5);
+    action('skillMap','Навыки',x+106,y+101,82,true,'Карта навыков');
+    action('resume','Резюме',x+192,y+101,82);
     for(let j=0;j<8;j++){
       const u=x+15+j*33;
       box(u,y+131,28,28,3,j===r?gold:ink);

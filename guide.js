@@ -116,9 +116,10 @@ const Guide=(()=>{
     selection=n;tapped=n;portraitTime=clock;fly(plan(n));
   }
   function mentor(job){
+    const [debt]=Skills.debts(save,job.index);
     note=0;selection=0;hover='';dirty=true;
     audio.tone(330,620,.5,.05);
-    fly(closeUp(0),()=>openSchool(job));
+    fly(closeUp(0),()=>openSchool(debt===undefined?job:companies[Skills.list[debt].level]));
   }
   function interrupt(){if(trip&&!trip.scenes&&!trip.then){trip=null;dirty=true;}}
   function update(){
@@ -275,32 +276,31 @@ const Guide=(()=>{
   };
   function close(){note=0;hover='';dirty=true;}
   function card(){
-    const job=companies[note-1],{level,text,action:caption,target:to}=advice(),lessons=!to;
+    const job=companies[note-1],{level,text,action:caption,target:to}=advice();
+    // A lesson left from an earlier company stands first in the list.
+    const lessons=to?[]:[...Skills.debts(save,job.index),...job.lessons.map((_,i)=>Skills.at(job.index,i))].map(n=>Skills.list[n]);
     const w=Math.min(W-16,348),inner=w-28,x=round((W-w)/2);
     const tw=inner-66,rows=balanced(text,tw,1.5),dy=H>=316?24:H>=262?21:17;
-    const list=lessons?3*dy+4:0,head=Math.max(62,35+rows.length*14);
+    const list=to?0:lessons.length*dy+4,head=Math.max(62,35+rows.length*14);
     const h=14+head+8+list+38,y=round((H-h)/2);
     rect(0,0,W,H,'#0b0d27a8');target('note-out','Закрыть подсказку',0,0,W,H);
     target('note-card',text,x,y,w,h);Learn.frame(x,y,w,h,gold);
     face(note,x+16,y+17,50);
-    if(!lessons)Landmarks.lock&&at(x+58,y+58,()=>{ctx.scale(.8,.8);Landmarks.lock();});
+    if(to)Landmarks.lock&&at(x+58,y+58,()=>{ctx.scale(.8,.8);Landmarks.lock();});
     const left=x+82;
     label(level,left,y+15,'#ffb78f',1,'left',.5);
     Learn.title(job.company,left,y+30,tw,gold,1.5,'left');
     rows.forEach((row,i)=>richLabel(row,left,y+46+i*14,paper,1.5,'left',.5));
     let v=y+14+head+8;
-    if(lessons){
-      const done=save.lessons[job.id],next=done.indexOf(false);
-      job.lessons.forEach((codes,i)=>{
-        const c=done[i]?Learn.jade:i===next?gold:Learn.text;
-        Learn.row('note-row'+i,x+14,v,inner,dy-2,c,done[i]);
-        const mid=v+round(dy/2)-2;
-        label('Урок '+(i+1),x+24,mid-4,c,1,'left',.5);
-        Learn.title(TeaCases[job.index].units[i].title,x+66,mid,inner-78,done[i]?Learn.text:paper,1,'left');
-        if(done[i])Learn.tick(x+w-27,mid);
-        v+=dy;
-      });
-    }
+    const done=lessons.map(({n})=>!Skills.station(save,n));
+    lessons.forEach(({level:l,lesson,title},i)=>{
+      const c=done[i]?Learn.jade:i===done.indexOf(false)?gold:Learn.text,mid=v+round(dy/2)-2;
+      Learn.row('note-row'+i,x+14,v,inner,dy-2,c,done[i]);
+      label(l===job.index?'Урок '+(lesson+1):companies[l].topic,x+24,mid-4,c,1,'left',.5);
+      Learn.title(title,x+74,mid,inner-86,done[i]?Learn.text:paper,1,'left');
+      if(done[i])Learn.tick(x+w-27,mid);
+      v+=dy;
+    });
     const by=y+h-37;
     Learn.button('note-go',caption,x+14,by,round(inner*.63)-6,28,true,caption,1);
     Learn.button('note-close','Закрыть',x+14+round(inner*.63),by,inner-round(inner*.63),28);

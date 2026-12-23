@@ -63,6 +63,8 @@ class Interview {
   get question() {return this.variant||this.job.questions[this.index];}
   get reviewLesson(){return this.job.lessons.findIndex(row=>row.includes(this.question.code));}
   get solution(){return this.job.terms[this.question.code].full;}
+  // The last answer decides everything, unless more parts follow.
+  get ended(){return this.index===this.job.questions.length-1;}
   get length() {return this.question.letters.length;}
   get progress() {return this.index+Number(['hired','correct'].includes(this.phase));}
   get accuracy(){return Math.round(100*this.hits/Math.max(1,this.hits+this.errors));}
@@ -111,10 +113,10 @@ class Interview {
     if(bonus)this.mood=Math.min(limit,this.mood+1);
     if(this.pos===this.length){
       this.reward();
-      this.phase=this.index===this.job.questions.length-1?'hired':'correct';
+      this.phase=this.ended?'hired':'correct';
       return this.phase;
     }
     return bonus?'bonus':'hit';
   }
 }
-if(typeof module!=='undefined') module.exports={companyInterview,Interview,interviews,letterFor,answerSeconds,streakStep,makeQuestion,matchNext,shuffle};
+if(typeof module!=='undefined') module.exports={companyInterview,Interview,interviews,letterFor,answerSeconds,streakStep,makeQuestion,matchNext,shuffle,limit};

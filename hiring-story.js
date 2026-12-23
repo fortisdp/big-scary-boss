@@ -3,6 +3,7 @@
 // Words for the sketches that follow every successful interview, and for the step
 // after them. No drawing here, so the whole route can be checked without a browser.
 const HiringStory=(()=>{
+  const skills=typeof module!=='undefined'?require('./skills.js'):Skills;
   const bosses=['УСАЧ','КОТ','МАДАМ ВОРОНКА','АНАЛИТИК','БРОКЕР БЫК','ГРАФ ДЕНЬГУЛОВ','РОБОТ'];
   // The boss, the desk, the agency, what the hero has learned there.
   const texts={
@@ -37,7 +38,7 @@ const HiringStory=(()=>{
     const open=c=>!save.interviews[c.id].passed;
     return companies.find(c=>c.id===save.current&&open(c))||companies.find(open);
   }
-  const count=n=>['','один урок','два урока','три урока'][n];
+  const count=n=>['','один урок','два урока','три урока','четыре урока','пять уроков'][n];
   // The note over a building that is not ready to receive the player yet.
   function advice(save,companies,job,status){
     const level='Уровень '+(job.index+1)+' · '+job.topic;
@@ -45,7 +46,8 @@ const HiringStory=(()=>{
       const first=goal(save,companies);
       return {level,text:'Сюда берут после уровня '+job.index+'. Сейчас твоя цель — '+first.company+'.',action:'Показать цель',target:first.index+1};
     }
-    const left=save.lessons[job.id].filter(done=>!done).length;
+    const left=save.lessons[job.id].filter(done=>!done).length,debts=skills.debts(save,job.index);
+    if(debts.length)return {level,text:'До собеседования '+count(left+debts.length)+' у Мастера Ли. Начни с темы «'+companies[skills.list[debts[0]].level].topic+'», она не закончена.',action:'К наставнику',target:0};
     return {level,text:'Чтобы попасть на собеседование, '+(left===3?'пройди у Мастера Ли ':'осталось пройти у Мастера Ли ')+count(left)+' темы «'+job.topic+'».',action:'К наставнику',target:0};
   }
   return {shots,goal,advice,ready,bosses};

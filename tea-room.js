@@ -6,16 +6,17 @@ const TeaRoom=(()=>{
   const edge='#151729',wood='#4b3040',lit='#995958',jade='#487a77';
   function layout(){
     const story=mode==='intro'||mode==='prologue';
-    const {cy,scale,side,sx=W/2,top}=story?{cy:103,scale:1,top:250,side:false}:studyLayout();
-    const span=story?240:side?sx:Math.floor(W/2);
-    const r=side?Math.min(107,span+3):Math.min(166,span-4);
+    const {cy,scale,side,beside,sx=W/2,top}=story?{cy:103,scale:1,top:250,side:false}:studyLayout();
+    // On a small screen Li sits at the left end of a table as wide as the whole picture.
+    const span=story?240:side?sx:beside?W-sx:Math.floor(W/2);
+    const r=side?Math.min(107,span+3):beside?span+3:Math.min(166,span-4);
     const desk=round(scale*55),sill=desk-15;
     const sky=-Math.max(104,cy-12);
     const moon=side?-round(r*.2):-round(r*.65);
     const moonY=Math.max(43-cy,round(sky*.54));
-    const lamps=side?[-r+19,r-19]:[-r+24,r-24];
+    const lamps=beside?[]:side?[-r+19,r-19]:[-r+24,r-24];
     const height=side?H-cy:top-cy;
-    return {r,desk,sill,sky,moon,moonY,lamps,side,height,cy,span,scale};
+    return {r,desk,sill,sky,moon,moonY,lamps,side,beside,height,cy,span,scale};
   }
   function glow(x,y,r,c,amount,ratio=1){
     ctx.save();ctx.translate(x,y);ctx.scale(1,ratio);
@@ -136,7 +137,7 @@ const TeaRoom=(()=>{
     });
   }
   function table(l){
-    const {desk:d,side,height,span}=l;
+    const {desk:d,side,beside,height,span}=l;
     rect(-370,d-10,900,470,'#281c2e');
     for(let b=d+44;b<height+25;b+=16){
       rect(-345,b,690,15,'#3a2839');rect(-345,b+1,690,1,'#553443');
@@ -153,7 +154,7 @@ const TeaRoom=(()=>{
       oval(0,d+119,43,11,'#7d4048');oval(0,d+118,42,10,'#934b4b');
       rect(-2,d+116,5,2,'#e09868');
     }
-    const w=side?span+15:Math.min(209,span+4),depth=Math.min(66,Math.max(33,height-d-30));
+    const w=side||beside?span+15:Math.min(209,span+4),depth=Math.min(66,Math.max(33,height-d-30));
     at(0,d,()=>{
       for(const s of [-1,1])rect(s*(w-21)-8,depth,16,32,'#18172b');
       box(-w,-13,w*2,depth+23,5,edge);box(-w+3,-10,2*w-6,depth+17,3,'#4a2c39');

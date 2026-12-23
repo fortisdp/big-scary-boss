@@ -22,8 +22,10 @@ const TeaCat=(()=>{
   }
 
   // Coordinates are relative to the middle of the cushion.
-  function spot({side,span,desk,cy,height}){
+  function spot({side,beside,span,desk,cy,height}){
     const gap=height-desk;
+    // Under Li's words, at the far end of the table. The lowest screens have no room there.
+    if(beside)return cy+height<134?null:{x:W-46,y:cy+Math.min(height-9,desk+44),size:.94};
     const size=side?Math.min(1.09,span/64,gap/44):Math.min(1.18,.94+Math.max(0,gap)/300);
     const x=side?round(span*.56+6):round(Math.max(span-159,40*size));
     const y=cy+Math.min(height-11,desk+44);
@@ -115,7 +117,9 @@ const TeaCat=(()=>{
     touched=-Infinity;audio.stopPurr();
   }
   const active=()=>clock-touched<3160;
-  function draw({x,y,size}){
+  function draw(place){
+    if(!place)return;
+    const {x,y,size}=place;
     const still=reduced.matches,t=still?1060:clock,age=clock-touched;
     const hot=hover==='petCat',p=pose(t,age,hot,still);
     if(!canvas)canvas=Object.assign(document.createElement('canvas'),{width:80,height:80});

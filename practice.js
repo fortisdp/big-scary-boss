@@ -3,19 +3,19 @@
 // One short, untimed shift. The game never needs a network connection.
 const Practice=(()=>{
   const node=typeof module!=='undefined';
-  const progress=node?require('./progress.js'):Progress,modes=node?require('./modes.js'):Modes,Calculator=node?require('./formula.js'):Formula;
+  const progress=node?require('./progress.js'):Progress,modes=node?require('./modes.js'):Modes,OneTask=node?require('./sheet.js'):Sheet;
   // Tasks of the second and third step. The first step is written below.
   const advanced=node?[require('./decisions.js'),require('./budgets.js'),require('./trends.js')]:[Decisions,Budgets,Trends];
   // Every room is a ladder of three steps: a name and what the player learns to do there.
   const rooms=[
     {title:'Дом метрик',task:'Выбор показателя',color:'#98efa5',mode:'metrics',steps:[
-      ['Показатели','Какая метрика отвечает на вопрос'],
+      ['Показатели','Какая метрика нужна'],
       ['Выбор по цели','Куда вложить деньги и почему'],
       ['Ловушки отчёта','Где верная цифра обманывает']]},
     {title:'Счётная палата',task:'Расчёт показателей',color:'#ffbe65',mode:'sums',steps:[
       ['Формулы','Цена клика, конверсия и чек'],
       ['Бюджет','Сколько вложить и что получить'],
-      ['Окупаемость','Ценность клиента и чистый прирост']]},
+      ['Окупаемость','LTV и чистый прирост']]},
     {title:'Бюро графиков',task:'Анализ графиков',color:'#78dffc',mode:'charts',steps:[
       ['Чтение графика','Пики, спады и приросты'],
       ['Два ряда','План и факт, деньги и заказы'],
@@ -154,10 +154,10 @@ const Practice=(()=>{
     if(i===3){
       const base=2+v,d=1+Math.floor(rand()*3);
       values.splice(0,5,base,base+1,base+4,base+2,base+d);
-      const items=[d,base+d,base+4].map(n=>n+' п. п.');
+      const items=[d,base+d,base+4].map(n=>n+' п.\u00a0п.');
       return {text:'На сколько процентных пунктов вырос CTR с понедельника по пятницу?',labels:days,series,
         items:mix(items,rand),answer:items[0],hint:'Вычти значение в понедельник из значения в пятницу.',
-        why:(base+d)+'% - '+base+'% = '+d+' п. п. Берём крайние дни. Пик в среду здесь не нужен.'};
+        why:(base+d)+'% - '+base+'% = '+d+' п.\u00a0п. Берём крайние дни. Пик в среду здесь не нужен.'};
     }
     values.sort((a,b)=>a-b);
     if(v===0||v===2){
@@ -177,11 +177,9 @@ const Practice=(()=>{
       hint:'Посмотри, есть ли данные о расходах или о том, кто пришёл из рекламы.',
       why:'Продажи выросли с '+values[0]+' до '+values[4]+'. Для оценки прибыли и окупаемости не хватает расходов и данных об источнике продаж.'};
   }
-  // A share may be entered as 0,8 or as 80, both mean 80%.
-  const near=(v,a)=>Math.abs(v-a)<=Math.max(.005,Math.abs(a)*1e-6);
-  const matches=(v,{answer,unit})=>near(v,answer)||unit==='%'&&near(v*100,answer);
-  class Session{
+  class Session extends OneTask{
     constructor(kind,runs=0,rand=Math.random,step=0){
+      super();
       this.kind=kind;this.step=step;this.index=0;this.score=0;this.right=0;
       this.tasks=Array.from({length:5},(_,i)=>{
         const v=(i+runs)%3;
@@ -189,61 +187,15 @@ const Practice=(()=>{
         const q=advanced[kind].build(step,i,v,rand);
         return q.items?{...q,items:mix(q.items,rand)}:q;
       });
-      this.reset();
     }
     get task(){return this.tasks[this.index];}
-    // How the answer is given: a number on the keypad, a formula from data cards, a day
-    // on the chart or one of three options.
-    get way(){return this.kind===1?this.step?'formula':'number':this.task.point?'point':'choice';}
     get waiting(){return !this.checked&&!this.finished;}
-    reset(){
-      this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;
-      this.formula=new Calculator();this.drafts=[];this.turn=0;
-    }
-    digit(c){
-      if(this.way!=='number'||!this.waiting)return;
-      if(c==='Backspace'){this.input=this.input.slice(0,-1);return;}
-      if(c==='-'){this.input=this.input.startsWith('-')?this.input.slice(1):'-'+this.input;return;}
-      if(this.input.length>=7)return;
-      if(c===','||c==='.'){if(!this.input.includes(','))this.input=(this.input==='-'?'-0':this.input||'0')+',';}
-      else if(/^[0-9]$/.test(c))this.input+=c;
-    }
-    // Put a data card or one of the two drafts into the formula.
-    insert(place){
-      if(this.way!=='formula'||!this.waiting)return false;
-      const {cards}=this.task,card=cards[place];
-      if(card)return this.formula.insert(card.value,card.unit==='%');
-      const draft=this.drafts[place-cards.length];
-      return draft!==undefined&&this.formula.insert(draft);
-    }
-    // The equals key also keeps the result, so a long solution needs no paper.
-    press(key){
-      if(this.way!=='formula'||!this.waiting||!this.formula.press(key))return false;
-      if(key==='='){this.drafts[this.turn]=this.formula.value;this.turn=1-this.turn;}
-      return true;
-    }
-    submit(choice=this.input){
-      if(!this.waiting)return;
-      const q=this.task,way=this.way;
-      if(way==='formula'){
-        const v=this.formula.value;
-        if(v===undefined)return;
-        this.good=matches(v,q);choice=Calculator.format(v);
-      }else if(way==='number'){
-        if(!/^-?\d+(,\d+)?$/.test(choice))return;
-        this.good=Number(choice.replace(',','.'))===Number(q.answer.replace(',','.'));
-      }else{
-        if(!(q.items||q.labels).includes(choice))return;
-        this.good=choice===q.answer;
-      }
-      this.checked=true;this.picked=choice;q.correct=this.good;
-      if(this.good){this.right++;this.score+=this.help?60:100;}
-      return this.good;
-    }
-    // The right answer as the player reads it, with its unit.
-    say(value=this.task.answer){
-      const {unit}=this.task,text=typeof value==='number'?Calculator.format(value):value;
-      return !unit?text:text+(unit==='%'?'':' ')+unit;
+    submit(choice){
+      const good=super.submit(choice);
+      if(good===undefined)return;
+      this.task.correct=good;
+      if(good){this.right++;this.score+=this.help?60:100;}
+      return good;
     }
     advance(){
       if(!this.checked||this.finished)return;

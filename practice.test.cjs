@@ -81,7 +81,7 @@ test('The plotted data determine the max, minimum, steepest rise, point change a
       assert.equal(a.length,5);assert.equal(s.way,q.items?'choice':'point');
       const changes=a.slice(1).map((n,j)=>n-a[j]);
       const expected=[days[a.indexOf(Math.max(...a))],days[a.indexOf(Math.min(...a))],
-        days[changes.indexOf(Math.max(...changes))+1],a.at(-1)-a[0]+' п. п.',
+        days[changes.indexOf(Math.max(...changes))+1],a.at(-1)-a[0]+' п.\u00a0п.',
         ['Продаж стало больше','Кликов стало больше','Заявок стало меньше'][r%3]][i];
       assert.equal(expected,q.answer);
       if(q.items)assert.equal(new Set(q.items).size,3);

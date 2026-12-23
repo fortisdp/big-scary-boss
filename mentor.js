@@ -190,22 +190,27 @@ function masterLi(t,options={}){
 
 let lesson,studyJob,studyTime=0;
 const checkDuration=2130;
-const lessonTitles={explain:'Знакомство',check:'Проверка',drill:'Закрепление',mock:'Репетиция',done:'Итоги'};
+const lessonTitles={explain:'Слова',check:'Проверка',drill:'Закрепление',mock:'Репетиция'};
 function studyLayout(){
-  if(mode==='school'||mode==='course'){
-    const course=mode==='course',side=W>=407;
+  if(mode==='school'||mode==='course'||mode==='path'||mode==='task'){
+    const work=mode==='task'&&Homework.working,list=!work&&mode!=='course',side=W>=407;
     const width=side?Math.min(420,Math.max(293,round(W*.707))):W-14;
-    const height=course?(side?Math.min(H-46,300):Math.min(363,Math.max(222,H-123))):
-      side?Math.min(H-53,241):Math.min(342,Math.max(215,H-134));
+    const height=list?side?Math.min(H-53,241):Math.min(342,Math.max(215,H-134)):
+      side?Math.min(H-46,300):work?Math.min(404,Math.max(222,H-107)):Math.min(363,Math.max(222,H-123));
     const top=side?round((H+29-height)/2):H-height-7;
-    const cy=side?round(H*.55):round((top+32)/2);
+    // With a task on the table Li has to leave room for his own words.
+    if(work&&!side){
+      const beside=top<200,scale=beside?Math.min(.68,(top-34)/125):Math.min(W/195,1.5,(top-88)/118);
+      return {top,height,width,scale,beside,side,cy:round(beside?(top+32)/2:(top+90)/2),sx:beside?62:round(W/2)};
+    }
     const scale=side?Math.min(1.48,(W-width-13)/140):Math.min(W/195,1.75,(top-34)/125);
+    const cy=!side?round((top+32)/2):work?Math.max(round(H*.58),round(55*scale)+88):round(H*.55);
     return {top,height,width,scale,cy,side,sx:side?round((W-width-7)/2):round(W/2)};
   }
   const drill=mode==='lesson'&&['drill','mock'].includes(lesson.step);
   const base=H-(touchKeys&&drill?Math.min(175,H-347):0);
   const extra=Math.min(72,Math.max(0,round((base-332)*.315)));
-  const height=(lesson.step==='done'?154:drill?128:136)+extra;
+  const height=(drill?128:136)+extra;
   const top=base-height-7;
   const scale=Math.min(W/195,1.75,(top-36)/125);
   return {top,height,scale,cy:round((top+32)/2)};
@@ -237,7 +242,7 @@ function studyArt(t){
       arrival:age,talking:!reduced.matches&&audio.effectVolume>0&&audio.speaking(),
       age:reduced.matches?800:clock-cardTime,
       success:teaching&&lesson.phase==='correct'&&!reduced.matches?clock-studyTime:-1,
-      ...(mode==='course'?LiCourse.pose():{})
+      ...({course:LiCourse,path:Path,task:Homework}[mode]?.pose()??{})
     }));
     if(checking&&age>590&&age<1480){
       const u=between(age,590,1480);
@@ -339,7 +344,7 @@ function catalogue(){
   const {top:y,side,height:h,width:w}=studyLayout();
   const x=side?W-w-7:round((W-w)/2),a=x+10,inner=w-20,cx=x+w/2;
   const state=Progress.status(save,studyJob.id),locked=state==='locked';
-  const complete=save.lessons[studyJob.id],next=complete.indexOf(false);
+  const complete=save.lessons[studyJob.id],next=lessonNow();
   const tall=h>=280,accent=LiCourse.colors[studyJob.index],foot=y+h-(tall?44:37);
   const {frame,button,title,tick,jade,coral,text,edge}=Learn;
   frame(x,y,w,h,accent);
@@ -378,17 +383,23 @@ function catalogue(){
   const lead=top+banner+5,dy=(foot-4-lead)/3;
   studyJob.lessons.forEach((codes,i)=>{
     const v=round(lead+i*dy),d=round(lead+(i+1)*dy)-v-3;
-    const id='study'+i,done=complete[i],first=!locked&&i===next;
+    const id='study'+i,done=complete[i],first=!locked&&i===next,n=Skills.at(studyJob.index,i);
     const c=done?jade:first?gold:locked?text:accent;
     const labelH=round(d*.49);
     Learn.row(id,a,v,inner,d,c,done);
-    const head='Урок '+(i+1),caption=TeaCases[studyJob.index].units[i].title;
+    const head='Урок '+(i+1),caption=Skills.list[n].title;
     const line=v+round(labelH/2);
     title(head,a+10,line,64,c,d>=48?1.5:1,'left');
     const left=a+(d>=48?78:59);
-    title(caption,left,line,a+inner-left-25,paper,1,'left');
-    if(done)tick(a+inner-15,line,c);else Learn.arrow(a+inner-14,line,c);
-    target(id,head+' · '+caption+'. '+codes.join(', '),a,v,inner,labelH);
+    title(caption,left,line,a+inner-left-50,paper,d>=48?1.5:1,'left');
+    // The three parts of a lesson: the words, the case and the own task.
+    if(done)tick(a+inner-15,line,c);
+    else{
+      const row=save.skills[n],parts=[row.words,LiCourse.seen(n),row.own];
+      parts.forEach((ok,k)=>box(a+inner-44+k*8,line-3,6,6,1,ok?jade:'#6d6288'));
+      Learn.arrow(a+inner-14,line,c);
+    }
+    target(id,head+' · '+caption+'. '+codes.join(', ')+(done?'. Пройден':''),a,v,inner,labelH);
     const row=v+labelH;
     codes.forEach((code,k)=>{
       const key='term-'+i+'-'+k,xx=a+5+round(k*(inner-10)/5),end=a+5+round((k+1)*(inner-10)/5);
@@ -404,14 +415,18 @@ function catalogue(){
     const used=complete.filter(Boolean).length;
     title('Уроки '+used+' / 3',a+36,foot+8,80,text,1);
     Learn.bar(a+2,foot+18,69,used,3,jade,5);
-    const bookmark=LessonMark.get(studyJob);
-    if(DayStory.ready(save,studyJob)){
-      button('day-exercise','Задача Ли',a+83,foot,inner-83,tall?34:27,true,'Задача Ли',1);
-      return;
-    }
-    const caption=next<0?'На собеседование':bookmark?'Дальше · '+studyJob.lessons[bookmark.number][bookmark.index]:'Начать урок '+(next+1);
+    const caption=lessonAhead(next);
     button(next<0?'office':'studyStart',caption,a+83,foot,inner-83,tall?34:27,true,caption,1);
   }
+}
+// The golden button of a chapter leads to its first unfinished lesson. The exercise of
+// the first day comes before the second one.
+const lessonNow=()=>DayStory.ready(save,studyJob)?0:save.lessons[studyJob.id].indexOf(false);
+function lessonAhead(next){
+  if(next<0)return 'На собеседование';
+  const n=Skills.at(studyJob.index,next),part=Path.next(n),mark=LessonMark.get(studyJob);
+  if(part==='words')return mark?.number===next?'Дальше · '+studyJob.lessons[next][mark.index]:'Начать урок '+(next+1);
+  return {case:'Разбор с Ли',task:'Своя задача',day:'Задача Ли'}[part];
 }
 function studyBubble(x,y,w,h,text,side=false){
   box(x,y,w,h,7,'#17172aec');box(x+2,y+2,w-4,h-4,6,'#a27970');
@@ -432,18 +447,13 @@ function studyUI(){
   const {button,title,jade,coral,text,note,bar,tick}=Learn;
   if(book)button('menu','Карта',7,7,58);
   else if(l.step==='drill'&&l.canReview)button('backCard','Назад',7,7,58);
-  else if(l.step!=='done')button('catalogue','Уроки',7,7,58);
+  else button('catalogue',l.review?'Уроки':'Урок',7,7,58);
   soundControl(W-34,6,audio.muted);
-  if(book){LiCourse.tabs(false);catalogue();return;}
+  if(book){LiCourse.tabs(0);catalogue();return;}
   const link=l.step==='explain',large=h>=175;
-  if(link)button('teaCourse','Кейс',W-94,6,55,26,false,'Разобрать кейс по этому уроку');
-  const header='Урок '+(l.number+1)+' · '+lessonTitles[l.step];
-  const hw=Math.min(W-(link?174:142),measure(header,1.5,.5)+24),mid=link?cx-14:cx;
-  Learn.frame(mid-round(hw/2),5,hw,28);
-  title(header,mid,18,hw-10,gold);
+  LiCourse.heading(l.review?'Повторение':'Урок '+(l.number+1)+' · '+lessonTitles[l.step]);
   if(y>430&&l.step!=='check'){
-    const saying=l.step==='done'?'Знаниям тоже нужно настояться.':
-      link&&DayStory.exercise(save.firstDay,l)&&!l.index?
+    const saying=link&&DayStory.exercise(save.firstDay,l)&&!l.index?
         'Клик — это нажатие на объявление. Разберём рекламу чайной.':
       ['Клик без конверсии — как чай без воды. Вроде налил, а пить нечего.',
        'Чай заваривают по листочку, а слова собирают по буквам.',
@@ -463,27 +473,6 @@ function studyUI(){
     button('backCard','Назад',a,foot,80,bh);
     button('forward','Начать',x+w-116,foot,106,bh,true);
     bar(a+91,foot+bh/2-2,w-228,Math.min(checkDuration,age),checkDuration);
-  }else if(l.step==='done'){
-    const passed=save.lessons[studyJob.id].filter(Boolean).length;
-    const next=passed===3?'Собеседование доступно':'Уроков по теме · '+passed+' / 3';
-    const ht=large?78:58;
-    note(a,y+8,inner,ht);
-    Learn.star(a+21,y+25);Learn.star(a+inner-22,y+25);
-    title('Урок пройден!',cx,y+24,w-86,ink,2);
-    title(l.newCredit?'+5 терминов · '+Career.knowledge(save).learned+' / 105':'Повторение завершено',cx,y+(large?46:40),w-38,Learn.berry,large?1.5:1);
-    title(next,cx,y+(large?66:54),w-34,'#1f6156',1);
-    const cell=inner/5,cy=(y+8+ht+foot)/2;
-    l.codes.forEach((code,i)=>{
-      const u=a+cell*(i+.5);
-      title(code,u,cy-4,cell-4,jade,1.5);
-      tick(u,cy+9);
-    });
-    const third=(inner-10)/3;
-    button('menu','Карта',a,foot,third,bh);
-    button('catalogue','К урокам',a+5+third,foot,third,bh);
-    if(DayStory.exercise(save.firstDay,l))button('day-exercise','Задача Ли',a+10+third*2,foot,third,bh,true);
-    else button('teaCourse','Кейс',a+10+third*2,foot,third,bh,true,'Разобрать кейс по этому уроку');
-    StudyFX.sweep(a,y+8,inner,ht);
   }else if(link){
     const t=l.term,code=l.code;
     const tag=['Расшифровка','Что это','Как работает','Пример'][l.card];
@@ -522,7 +511,7 @@ function studyUI(){
     }
     for(let i=0;i<4;i++)box((a+82+x+w-122)/2-23+13*i,foot+bh/2-4,8,5,2,i<=l.card?gold:'#635579');
     button('backCard','Назад',a,foot,82,bh,false,'Назад',-1);
-    const next=l.lastCard?(l.preview?'К урокам':'К проверке'):'Дальше';
+    const next=l.lastCard?(l.preview?'К уроку':'К проверке'):'Дальше';
     button('forward',next,x+w-122,foot,112,bh,true,next,1);
   }else{
     const q=l.question,correct=l.phase==='correct';
@@ -554,40 +543,42 @@ function openSchool(job){
   }
 }
 function startLesson(n,index=0,card=0){
-  if(mode!=='school')teaArrival=clock;
+  if(mode!=='school'&&mode!=='path')teaArrival=clock;
   lesson=new Lesson(studyJob,n);
   lesson.preview=Progress.status(save,studyJob.id)==='locked';
   cardTime=clock;lesson.seek(index);lesson.card=card;LessonMark.update(lesson);changeMode('lesson');audio.tone(440,660,.21,.16);audio.mentor(4);
 }
+// Words of any lessons that have to be repeated today.
+function startRecall(list){
+  lesson=new Recall(list);
+  cardTime=clock;changeMode('lesson');audio.tone(440,660,.21,.16);audio.mentor(4,true);
+}
+const lessonSkill=()=>Skills.at(studyJob.index,lesson.number);
 function studyBack(){
-  if(!lesson.back()){openSchool(studyJob);return;}
+  if(!lesson.back()){Path.open(lessonSkill());return;}
   LessonMark.update(lesson);
   if(clock-cardTime>2430)cardTime=clock;
   keys.blur();audio.stopVoice();audio.tone(526,392,.12,.09);makeRoom();dirty=true;announce();
 }
 function studyNext(){
-  if(lesson.lastCard&&lesson.preview){openSchool(studyJob);return;}
-  if(lesson.step==='done'){
-    if(DayStory.exercise(save.firstDay,lesson))DayComic.exercise();
-    else openSchool(studyJob);
-    return;
-  }
+  if(lesson.lastCard&&lesson.preview){Path.open(lessonSkill());return;}
   if(!['explain','check'].includes(lesson.step)&&lesson.phase!=='correct')return;
   if(clock-cardTime>2430)cardTime=clock;
   lesson.advance();
+  if(lesson.step==='done'){
+    keys.blur();
+    if(lesson.review){Homework.tasks();return;}
+    LessonMark.update(lesson);Path.open(lessonSkill(),'words');return;
+  }
   LessonMark.update(lesson);
   if(lesson.step==='check'){
     studyTime=clock;
     if(reduced.matches)lesson.advance();
     else audio.tone(290,720,.25,.09,0,'noise');
   }
-  if(lesson.step==='done'){
-    StudyFX.earn(true);audio.mentor(4,true);
-  }else{
-    audio.tone(445,540,.12,.11);
-    if(lesson.step==='explain'&&!lesson.card)audio.mentor(3);
-    else if(lesson.step==='check'||(lesson.step==='mock'&&!lesson.index))audio.mentor(4,true);
-  }
+  audio.tone(445,540,.12,.11);
+  if(lesson.step==='explain'&&!lesson.card)audio.mentor(3);
+  else if(lesson.step==='check'||(lesson.step==='mock'&&!lesson.index))audio.mentor(4,true);
   makeRoom();dirty=true;announce();
 }
 function studyKey(key){
@@ -598,9 +589,12 @@ function studyKey(key){
   if(result==='correct'||result==='bonus')StudyFX.earn();
   if(result==='correct')audio.mentor(2,true);
   if(result==='hint'&&lesson.misses===2)audio.mentor(2);
-  if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1){
-    lesson.newCredit=!save.lessons[studyJob.id][lesson.number];
-    Progress.recordLesson(save,studyJob.id,lesson.number);
+  if(result==='correct'&&lesson.review)Homework.word(lesson.code,lesson.known);
+  else if(result==='correct'&&lesson.step==='mock'&&lesson.index===lesson.queue.length-1){
+    // On the first day the words alone lead on to the exercise with Li.
+    if(DayStory.exercise(save.firstDay,lesson))Progress.recordLesson(save,studyJob.id,lesson.number);
+    else Progress.recordWords(save,lessonSkill());
+    Review.learn(save,lesson.codes,Review.today());Progress.write(save);
   }
   studyTime=clock;dirty=true;
   live.textContent=lesson.hint?'Попробуй '+lesson.hint:lesson.revealed;
@@ -609,7 +603,6 @@ function studyAnnouncement(){
   if(mode==='school'&&topicPicker)return 'Выбери тему. Стрелки или цифры от 1 до 7.';
   if(mode==='school')return 'Мастер Ли. Термины и курс. '+studyJob.company+'. '+(Progress.status(save,studyJob.id)==='locked'?'Доступен только просмотр.':'Выбери урок или термин.');
   if(lesson.step==='check')return 'Время проверки. Вспомни пять терминов. Время не ограничено.';
-  if(lesson.step==='done')return 'Урок пройден. '+lesson.codes.join(', ')+(lesson.newCredit?'. Изучено терминов '+Career.knowledge(save).learned:'');
   const t=lesson.term;
   if(lesson.step==='explain')return lesson.code+'. '+[t.full,t.what,t.tracks,DayStory.exampleFor(save.firstDay,lesson)][lesson.card];
   const q=lesson.question;

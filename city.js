@@ -67,15 +67,15 @@ function mapInfo(save,n){
   const title=n?job.company:'Чайная Мастера Ли';
   const best=n?save.interviews[job.id].bestAccuracy:0;
   const status={mentor:'Наставник',locked:'Закрыто',lessons:'Обучение',interview:'Открыто',passed:'Пройдено'}[state];
-  const course=job||study;
+  const course=job||study,repeat=n||typeof Homework==='undefined'?0:Homework.waiting();
   const skill={name:course.topic,...Progress.skill(save,course.id)};
   const description=state==='locked'?'Сначала нужна победа · '+companies[n-2].company:
     state==='lessons'?'Один урок даёт один уровень навыка':
-    state==='mentor'?'Уроки и репетиция без таймера':
+    state==='mentor'?repeat?'Пора повторить · '+repeat:'Уроки и репетиция без таймера':
     state==='interview'?'Можно идти на собеседование':best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
   const grade=job?.role||'',boss=cityBosses[n];
   const action=state==='locked'?'К офису '+(n-1):state==='mentor'?'К урокам':state==='lessons'?'К наставнику':state==='passed'?'Рабочее место':'В офис';
-  return {state,title,grade,status,description,action,best,skill,boss};
+  return {state,title,grade,status,description,action,best,skill,boss,repeat};
 }
 function enterCompany(job){
   const state=Progress.status(save,job.id);
@@ -91,7 +91,8 @@ function visit(n){
     if(districtStatus(save,n)==='locked'){dirty=true;audio.tone(290,220,.16,.08);return;}
     Workshop.enter(n-8);return;
   }
-  if(!n){openSchool(companies[Progress.ids.indexOf(save.current)]);return;}
+  // Li opens the chapter with the next lesson on the way to the goal.
+  if(!n){const k=Skills.lesson(save);openSchool(companies[k<0?Progress.ids.indexOf(save.current):Skills.list[k].level]);return;}
   // A company answers according to the way already made: the player's own desk, the
   // interview, or a note about what has to be learned first.
   const job=companies[n-1],state=Progress.status(save,job.id);
@@ -144,7 +145,7 @@ function mapHeader(){
 }
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
-  const text={8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
+  const text={0:'Повтор',8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
   if(!text||b.x<8||b.x>w-8)return null;
   const width=76,h=s>2.68?17:18,roof=round(b.y-b.height/s);
   // At a wide view the bureau's sign gives way to the doorstep of the exchange behind it.
@@ -175,7 +176,7 @@ function newTag(x,y){
   oval(x,b,6,6,ink);oval(x,b,5,5,'#e8614a');oval(x-1,b-1,3,3,'#ff8a68');
   rect(x-1,b-4,2,5,paper);rect(x-1,b+2,2,2,paper);
 }
-function drawPracticeBadge(b,badge,active,locked,fresh){
+function drawPracticeBadge(b,badge,active,locked,fresh,repeat){
   const {x,y,w,h,text}=badge;
   const c=active||fresh?gold:locked?'#acb9da':'#68ffe2';
   const fill=locked?'#303652':fresh?'#4b3440':'#113847',center=Math.max(x+10,Math.min(x+w-10,b.x));
@@ -186,7 +187,8 @@ function drawPracticeBadge(b,badge,active,locked,fresh){
   poly(c,center-4,y+h-1,center+4,y+h-1,center,y+h+3);
   trainingCap(x+13,y+9,c);
   label(text,x+48,y+6,active?gold:locked?'#d3d9ea':'#f3fff3',1,'center',.5);
-  if(fresh)newTag(x+w-3,y+2);
+  if(repeat)Learn.count(x+w-3,y+2,repeat);
+  else if(fresh)newTag(x+w-3,y+2);
 }
 // Extend the same button to the label, without stealing clicks on adjacent lots.
 function bindPracticeBadge(button,b,badge){
@@ -201,7 +203,7 @@ function bindPracticeBadge(button,b,badge){
   if(tab.dataset.pos!==css){tab.style.cssText=css;tab.dataset.pos=css;}
   tab.hidden=false;
 }
-function mapMarker(n,b,state,s,badge){
+function mapMarker(n,b,state,s,badge,repeat){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
@@ -212,7 +214,7 @@ function mapMarker(n,b,state,s,badge){
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
   }
-  if(badge){drawPracticeBadge(b,badge,on,locked,ModeRules.news(save,n));return;}
+  if(badge){drawPracticeBadge(b,badge,on,locked,n&&ModeRules.news(save,n),repeat);return;}
   if(on&&n!==Guide.lit){
     const cy=round(b.y-(towerHeights[n]+(n?0:7))/s)+(reduced.matches?0:round(1.7*Math.sin(clock/260)));
     poly(ink,b.x-8,cy-8,b.x+9,cy-8,b.x,cy+2);
@@ -286,7 +288,7 @@ function vacancyCard(info,layout){
   const level=skill.level+'/'+skill.required;
   line(!mentor&&xx+87<tx+nameWidth?'Ур. '+level:level,xx+34,py,50,mint);
   let help=description;
-  if(tall&&mentor)help='Один урок даёт один уровень навыка';
+  if(tall&&mentor&&!info.repeat)help='Один урок даёт один уровень навыка';
   if(locked&&measure(help,1,.5)> (tall?w-20:nameWidth))help='Пройди офис '+(selection-1)+' · '+companies[selection-2].company;
   if(!tall&&measure(help,1)>nameWidth)help=locked?'Сначала пройди офис '+(selection-1):mentor?'Занимайся без таймера':'Пройди три урока';
   line(help,tall?x+10:tx,y+(tall?61:47),tall?w-20:nameWidth,locked?'#ffb194':paper);
@@ -310,6 +312,7 @@ function vacancyCard(info,layout){
   action(locked?'prerequisite':'visit',cta,actionX,actionY,buttonW,!locked);
 }
 function cityUI(){
+  if(SkillMap.open){SkillMap.draw();return;}
   if(careerOpen){Career.card();return;}
   if(Workshop.directory){Workshop.list();return;}
   if(Atlas.open){Atlas.draw();return;}
@@ -321,11 +324,12 @@ function cityUI(){
   for(const [n,b] of points.entries()){
     if(!mapTargetVisible(b))continue;
     const info=mapInfo(save,n);
-    const training=trainingRoom(n),badge=training?practiceBadge(n,b,view.scale,W,layout.dock):null;
-    mapMarker(n,b,info.state,view.scale,badge);
+    // The tea house gets its sign only when there is something to repeat.
+    const training=trainingRoom(n),badge=training||info.repeat?practiceBadge(n,b,view.scale,W,layout.dock):null;
+    mapMarker(n,b,info.state,view.scale,badge,info.repeat);
     const accessible=info.state==='ferry'?[info.title,info.description]:training?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
-    if(training)bindPracticeBadge(controls.get('place'+n),b,badge);
+    if(training||!n)bindPracticeBadge(controls.get('place'+n),b,badge);
   }
   if(Guide.lit&&mapTargetVisible(points[Guide.lit]))Guide.sign(Guide.lit,points[Guide.lit],view.scale,layout.dock,points);
   ctx.restore();

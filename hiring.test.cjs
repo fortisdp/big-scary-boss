@@ -72,7 +72,7 @@ test('A preview after N interviews opens the next company with no lessons done',
 function town(w,h,passed,{calm=false}={}){
   const env=vm.createContext({console});
   Object.assign(env,{W:w,H:h,clock:0,dirty:false,hover:'',tapped:-1,selection:1,mode:'lobby',portraitTime:0,opened:null,
-    reduced:{matches:calm},save:after(passed),companies,Progress,Modes:require('./modes.js'),HiringStory:Story,live:{},
+    reduced:{matches:calm},save:after(passed),companies,Progress,Modes:require('./modes.js'),Skills:require('./skills.js'),HiringStory:Story,live:{},
     audio:{tone(){},reward(){}},announce(){},document:{createElement:()=>({getContext:()=>({drawImage(){}})})},
     openSchool(job){env.mode='school';env.opened=job;},changeMode(mode){env.mode=mode;env.dirty=true;}});
   const curves=text('hands').match(/^function (ease|between)[\s\S]*?\}\n(?=function|const|\/\/)/gm).join('\n');

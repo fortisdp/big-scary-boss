@@ -3,7 +3,7 @@ const Progress=(()=>{
   const day=typeof module!=='undefined'?require('./first-day.js'):DayStory;
   const ids=['ads','social','funnel','analytics','traffic','finance','strategy'];
   const key='big-scary-boss-v2';
-  // Every completed lesson proves one of the three parts of a skill.
+  // A lesson is finished when its words are known and the player's own task is solved.
   function skill(save,id){
     const lessons=save.lessons[id];
     return {level:lessons.filter(Boolean).length,required:lessons.length};
@@ -34,6 +34,19 @@ const Progress=(()=>{
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
+    // Marks of the twenty-one skills. An old save knows only finished lessons, their own
+    // tasks and proofs are still ahead, but nothing that was open closes again.
+    const whole=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
+    save.skills=Array.from({length:21},(_,n)=>{
+      const row=data?.skills?.[n],done=save.lessons[ids[Math.floor(n/3)]][n%3];
+      return {words:done||row?.words===true,own:row?.own===true,proven:row?.proven===true,box:whole(row?.box,4),due:whole(row?.due)};
+    });
+    // Cases of the interviews: 0 is new, 1 was solved with mistakes, 2 without them.
+    save.cases=Array.from({length:21},(_,n)=>whole(data?.cases?.[n],2));
+    // The box of every learned word and the day it comes back.
+    save.deck={};
+    for(const [code,card] of Object.entries(data?.deck??{}).slice(0,200))
+      if(/^\w{2,7}$/.test(code)&&Array.isArray(card))save.deck[code]=[whole(card[0],4),whole(card[1])];
     // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
     for(const shelf of ['inquiry','archive'])
       save[shelf]=Array.from({length:6},(_,i)=>[1,2].includes(data?.[shelf]?.[i])?data[shelf][i]:0);
@@ -50,7 +63,8 @@ const Progress=(()=>{
   // `count` stops it after that many interviews.
   function playtest(count=ids.length){
     const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
-    return {...restore({interviews}),playtest:true};
+    const row={own:true,proven:true,box:count===ids.length?2:1};
+    return {...restore({interviews,skills:Array(3*count).fill(row),cases:Array(3*count).fill(2)}),playtest:true};
   }
   // The finished trial campaign has every step and case open to look at.
   const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
@@ -76,9 +90,31 @@ const Progress=(()=>{
     if(!next||day.earned(save.firstDay)&&!day.earned(next))return;
     save.firstDay=next;write(save,storage);
   }
+  // On the first day the words close the lesson, the exercise with Li stands for the own task.
   function recordLesson(save,id,i,storage){
     if(status(save,id)==='locked'||![0,1,2].includes(i))return;
-    save.lessons[id][i]=true;write(save,storage);
+    save.lessons[id][i]=save.skills[3*ids.indexOf(id)+i].words=true;write(save,storage);
+  }
+  const open=(save,n)=>!!save.skills[n]&&status(save,ids[Math.floor(n/3)])!=='locked';
+  function recordWords(save,n,storage){
+    if(!open(save,n))return false;
+    const row=save.skills[n],fresh=!row.words;
+    row.words=true;write(save,storage);
+    return fresh;
+  }
+  // The own task of a lesson, solved without help. It closes the lesson.
+  function recordOwn(save,n,storage){
+    if(!open(save,n)||!save.skills[n].words)return false;
+    const row=save.skills[n],fresh=!row.own;
+    row.own=save.lessons[ids[Math.floor(n/3)]][n%3]=true;
+    write(save,storage);
+    return fresh;
+  }
+  // Skills a boss has seen at work, and the case of that interview.
+  function recordProof(save,skills,study,clean,storage){
+    for(const n of skills)if(save.skills[n])save.skills[n].proven=true;
+    if(study in save.cases)save.cases[study]=Math.max(save.cases[study],clean?2:1);
+    write(save,storage);
   }
   function recordWin(save,id,accuracy,storage){
     if(!['interview','passed'].includes(status(save,id)))return;
@@ -100,6 +136,6 @@ const Progress=(()=>{
     row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordProof};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

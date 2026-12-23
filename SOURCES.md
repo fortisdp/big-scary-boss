@@ -24,6 +24,22 @@
 - Глава 6. Для киоска с одним продуктом использована модель [калькулятора точки безубыточности SBA](https://www.sba.gov/counseling/plan-your-business/break-even-point-calculator/).
 - Глава 7. В кейсе с бронями применяется [принцип минимизации данных из разъяснений Европейской комиссии](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en).
 
+## Навыки для работы
+
+Чему учить, решали по вакансиям. 23 декабря 2026 года мы разобрали 55 объявлений.
+
+- 14 вакансий маркетинговых аналитиков с открытых страниц Dropbox, Pinterest, Duolingo, Chime, HelloFresh, DoorDash, Reddit, Stripe, Lyft, Ro, Hims & Hers и iFIT. В них просят SQL (13), выводы и рекомендации (13), умение представить результат (10), статистику (9), отчёты в BI (8), A/B-тесты (7), Python или R (7).
+- 35 вакансий маркетологов по платной рекламе и росту с таких же страниц Trivago, Duolingo, HelloFresh, Harry's, Stripe, Robinhood, Instacart, Figma и других. В них просят вести бюджет и прогноз (29), проверять идеи тестами (27), считать LTV и CAC (22), объяснять результат (21), разбираться в атрибуции (19).
+- 6 русскоязычных: [DDX Fitness](https://hh.ru/vacancy/135953398), [OFFPRICE](https://hh.kz/vacancy/138062789), [Леруа Мерлен](https://career.habr.com/vacancies/1000139064), [Сушиселл](https://hh.ru/vacancy/135910328), [MARSHALL](https://hh.ru/vacancy/135899384) и [заказ на FL.ru](https://www.fl.ru/projects/5502582/analitik-dannyih.html). Отчёты и дашборды просят во всех шести, SQL в пяти, проверку или очистку данных в четырёх.
+
+Числа показывают, в скольких объявлениях навык упомянут, и не отличают обязательное от желательного. Выборка небольшая, и зарубежные вакансии в ней чаще для опытных. Для сверки взяты [описание профессии на Хабр Карьере](https://career.habr.com/professions/marketingovyj-analitik), [разбор профессии в журнале «Кинжал»](https://kinzhal.media/marketingovyy-analitik/), [обзор требований к аналитикам на HireHi](https://hirehi.ru/blog/python-vs-excel-dlia-analitika-dannykh-chto-bystree-osvoit-dzhunu-i-chto-chashche-trebuiut-v-vakansiiakh) и [подсчёт по 6 708 вакансиям hh.ru](https://chu.st/job-market/july-2025/).
+
+Страница «План» в карьере ссылается на [бесплатный тренажёр SQL на Stepik](https://stepik.org/course/63054/promo), [демо-аккаунт Google Analytics](https://support.google.com/analytics/answer/6367342) и [новость о двух уровнях сертификации по Яндекс Метрике](https://ppc.world/news/sertifikaciya-po-yandeks-metrike-teper-prohodit-na-dvuh-urovnyah-bazovom-i-prodvinutom/).
+
+Повторы с растущими паузами опираются на [обзор исследований о распределённой практике](https://pubmed.ncbi.nlm.nih.gov/16719566/). Сами паузы в 1, 3, 7, 21 и 60 дней выбраны для игры.
+
+Задачи и кейсы собеседований придуманы для игры, все суммы условные.
+
 ## Данные компаний
 
 Архив компаний и третья ступень Бюро графиков построены на опубликованных числах. Средний заказ, доли и суммы на одного клиента посчитаны из них делением и округлены. Тесты `archive.test.cjs` и `tasks.test.cjs` пересчитывают каждое число. Дела первой полки и задачи остальных ступеней придуманы для игры.

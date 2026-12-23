@@ -101,14 +101,19 @@ function soundControl(x,y,muted){
   });
   target('sound','Громкость',x,y,26,25);
 }
+// The three parts of an interview: done, going on, ahead.
+function partMarks(x,y,part){
+  for(let i=0;i<3;i++)box(x+i*7,y,5,5,1,i<part?mint:i===part?gold:'#4b5678');
+}
 function toolbar(W,game,muted,paused,pointer,flash,age){
   const stacked=W<407;
   const x=stacked?5:9,y=stacked?1:8;
-  const width=stacked?66:70;
+  const width=stacked?66:72;
   panel(x,y,width,25);
-  caseIcon(x+6,y+5);
-  label('ОФИС '+(game.job.index+1),x+26,y+4,gold,1,'left',.5);
-  label((game.index+1)+'/'+game.job.questions.length,x+26,y+14,paper,1,'left',.5);
+  caseIcon(x+5,y+5);
+  label(Exam.parts[game.part].toUpperCase(),x+24,y+4,gold,1,'left',.5);
+  label((game.place+1)+'/'+game.total,x+24,y+14,paper,1,'left',.5);
+  partMarks(x+width-23,y+15,game.phase==='hired'?3:game.part);
   const pauseX=W-x-26;
   soundControl(pauseX-30,y,muted);
   panel(pauseX,y,26,25);
@@ -299,8 +304,8 @@ function pauseCard(W,H,game) {
   rect(0,0,W,H,'#100e24ab');panel(x,y,w,209,true);
   label('ПАУЗА',mid,y+12,paper,2,'center',1);
   label(game.job.company,mid,y+33,gold,1.5,'center',.5);
-  const rules=[['Расшифруйте сокращение по-английски.',paper],['Скорость даёт до ×2, серия ещё до ×2.',paper],
-    ['Промах или тайм-аут обнуляет серию.','#ff9982'],['За ответ 100 очков, без ошибок 150.',mint]];
+  const rules=[['Слова на время. Расчёт и кейс без таймера.',paper],['Быстрые ответы и серии дают больше очков.',paper],
+    ['Ошибка в расчёте злит сильнее опечатки.','#ff9982'],['Верно с первого раза, и босс добреет.',mint]];
   const size=rules.every(([s])=>measure(s,1.25,.5)<=w-24)?1.25:1;
   rules.forEach(([s,c],i)=>label(s,mid,y+53+i*14,c,size,'center',.5));
   action('resume','Продолжить',x+14,y+113,w-28,true);
@@ -314,13 +319,15 @@ function resultCard(W,y,game) {
   const hired=game.phase==='hired';
   Learn.frame(x,y,w,76,hired?mint:Learn.coral);
   if(hired){
-    label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
-    const summary=game.promoted?'Повышение · '+Career.role(save)+' · Серия '+game.bestChain:'Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id];
-    Learn.title(summary,mid,y+30,w-14,game.promoted?gold:ice,1);
+    const {score,accuracy,right,early,job:{questions}}=game,sums=early?1:3;
+    label(score+' очков · '+accuracy+'% точно',mid,y+5,mint,1.5,'center',.5);
+    Learn.title('Слова '+right[0]+'/'+questions.length+' · Расчёт '+right[1]+'/'+sums+' · Кейс '+right[2]+'/3',mid,y+24,w-14,paper,1);
+    Learn.title(game.promoted?'Повышение · '+Career.role(save):'Рекорд '+bestScores[game.id],mid,y+36,w-14,game.promoted?gold:ice,1);
     Learn.button('menu',game.promoted?'Дальше':'На карту',mid-80,y+43,160,25,true);
   }else{
-    label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
-    centerText(game.solution,mid,y+15,w-25,26);
+    const {part,skill,score}=game;
+    label((part?Exam.parts[part]:game.question.code)+' · '+score+' очков',mid,y+6,gold,1,'center',.5);
+    centerText(part?'Умение «'+Skills.list[skill].title+'» стоит подтянуть':game.solution,mid,y+15,w-25,26);
     const third=Math.floor((w-26)/3);
     Learn.button('menu','Карта',x+8,y+43,third-7);
     Learn.button('review','К наставнику',x+third+5,y+43,third+10,25,true);

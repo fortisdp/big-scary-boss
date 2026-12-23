@@ -15,9 +15,11 @@ const Learn=(()=>{
       rect(a-1,y+h-4,3,1,'#8c7386');
     }
   }
-  function note(x,y,w,h,c=gold){
+  // A sheet of paper. Its corner is folded, unless a table reaches down there.
+  function note(x,y,w,h,c=gold,fold=true){
     box(x,y+2,w,h,5,edge);box(x,y,w,h,4,'#de996a');
     box(x,y,w,h-3,4,page);rect(x+4,y,w-8,1,'#fffadc');
+    if(!fold)return;
     poly('#f0bd82',x+w-15,y+h-3,x+w-2,y+h-16,x+w-2,y+h-4);
     poly(c,x+w-14,y+h-3,x+w-14,y+h-14,x+w-2,y+h-14);
     rect(x+w-14,y+h-14,11,1,'#fff6cb');
@@ -133,6 +135,10 @@ const Learn=(()=>{
     box(x,y,w,15,3,c);label(str,x+7,y+4,base,1,'left',.5);
     return w;
   }
+  // How many cards are waiting to be repeated.
+  function count(x,y,n){
+    oval(x,y,7,7,edge);oval(x,y,6,6,'#e8614a');label(n>9?'9+':String(n),x,y-3,paper,1,'center',n>9?0:.5);
+  }
   function keyCap(id,caption,x,y,w,h,pressed=false,bad=false,special=false){
     const on=hover===id,c=pressed?(bad?coral:jade):on?'#645774':special?'#564257':'#413856';
     const shift=pressed?2:0;
@@ -148,16 +154,19 @@ const Learn=(()=>{
     target(id,caption==='Backspace'?'Стереть цифру':caption==='-'?'Сменить знак':caption,x,y,w,h);
   }
   // A small table on paper: names on the left, figures in columns on the right.
-  // Columns share one width while it fits. Returns the bottom edge.
+  // Columns share one width while it fits, and stand closer together on a narrow sheet.
+  // Returns the bottom edge.
   function sheet({heads,rows},left,right,top,dy){
-    const n=heads.length,names=Math.max(...rows.map(r=>measure(r[0],1,.25))),free=right-left+11-names;
-    const widths=size=>heads.map((h,i)=>Math.max(measure(h,1,.5),...rows.map(r=>measure(r[i+1],size,.5)))+11);
-    const size=dy>=17&&widths(1.5).reduce((a,b)=>a+b)<=free?1.5:1,own=widths(size);
-    const most=Math.max(...own),wide=n*most<=free?own.map(()=>most):own;
-    const column=i=>right-wide.slice(i+1).reduce((a,b)=>a+b,0),room=right-left-wide.reduce((a,b)=>a+b,0)+8;
+    const n=heads.length,sum=list=>list.reduce((a,b)=>a+b,0),names=size=>Math.max(...rows.map(r=>measure(r[0],size,.25)));
+    const widths=size=>heads.map((h,i)=>Math.max(measure(h,1,.5),...rows.map(r=>measure(r[i+1],size,.5))));
+    // Large letters while they fit, then only the numbers are large, then nothing is.
+    const free=([t,s])=>right-left-names(t)-sum(widths(s));
+    const fit=(dy>=17?[[1.5,1.5],[1,1.5]]:[]).find(pair=>free(pair)>=11*n)||[1,1],[t,size]=fit;
+    const gap=Math.max(4,Math.min(11,free(fit)/n)),own=widths(size).map(w=>w+gap),most=Math.max(...own);
+    const wide=n*most<=right-left-names(t)?own.map(()=>most):own,column=i=>right-sum(wide.slice(i+1));
     heads.forEach((s,i)=>label(s,column(i),top,'#87606a',1,'right',.5));
     rows.forEach((r,j)=>{
-      const v=top+10+j*dy,t=measure(r[0],size,.25)<=room?size:1;
+      const v=top+10+j*dy;
       if(j%2===0)box(left-5,v,right-left+10,dy-1,2,'#f3d9a866');
       label(r[0],left,v+round((dy-7*t)/2),ink,t,'left',.25);
       r.slice(1).forEach((s,i)=>label(s,column(i),v+round((dy-7*size)/2),'#2c5a9c',size,'right',.5));
@@ -175,7 +184,7 @@ const Learn=(()=>{
     target(id,words,x,y,w,h);
   }
   return {base,edge,plum,slate,text,jade,coral,sky,page,berry,frame,note,book,cup,star,tick,leaf,
-    button,arrow,bar,row,title,pill,hills,keyCap,sheet,choice};
+    button,arrow,bar,row,title,pill,hills,count,keyCap,sheet,choice};
 })();
 
 if(typeof module!=='undefined')module.exports=Learn;

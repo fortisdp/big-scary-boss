@@ -72,7 +72,8 @@ const Sheet=(()=>{
     fill(k){
       const word=this.words[this.gap]?.[k];
       if(this.way!=='line'||!this.waiting||word===undefined)return false;
-      this.picks[this.gap]=word;this.result=null;
+      // The page of a report changes with every word, any other answer waits for a new run.
+      this.picks[this.gap]=word;this.result=null;this.view=this.task.kind==='report'?-1:0;
       const n=this.picks.length,next=this.picks.map((_,i)=>(this.gap+1+i)%n).find(i=>!this.picks[i]);
       if(next!==undefined)this.gap=next;
       return true;
@@ -105,7 +106,7 @@ const Sheet=(()=>{
       const q=this.task,way=this.way;
       if(way==='line'){
         if(this.picks.some(word=>!word)){this.gap=this.picks.indexOf('');return undefined;}
-        this.result=Work.run(q,this.picks);this.good=Work.good(q,this.picks);choice=this.picks.join(' ');
+        this.result=Work.run(q,this.picks);this.good=Work.good(q,this.picks);this.view=-1;choice=this.picks.join(' ');
       }else if(way==='formula'){
         const v=this.formula.value;
         if(v===undefined)return undefined;

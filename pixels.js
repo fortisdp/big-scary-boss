@@ -89,6 +89,7 @@ const glyphs = {
   '(':[2,4,8,8,8,4,2], ')':[8,4,2,2,2,4,8],
   '#':[10,10,31,10,31,10,10],
   '$':[4,15,20,14,5,30,4],
+  '\'':[4,4,8,0,0,0,0],'"':[10,10,20,0,0,0,0],'*':[0,21,14,31,14,21,0],'_':[0,0,0,0,0,0,31],';':[0,4,4,0,4,4,8],
   '=':[0,0,31,0,31,0,0],':':[0,4,4,0,4,4,0], '—':[0,0,0,31,0,0,0],
   '«':[0,0,9,18,9,0,0],'»':[0,0,18,9,18,0,0],'<':[2,4,8,16,8,4,2],'>':[8,4,2,1,2,4,8],
   ' ':[0], '.':[0,0,0,0,0,0,4], ',':[0,0,0,0,0,4,4,8], '!':[4,4,4,4,4,0,4],
@@ -223,9 +224,9 @@ const markers={
   paper:{term:'#b02a37',number:'#1b5f96',stroke:'#ffd98c'},
   dark:{term:gold,number:'#91dffa'}
 };
-// A quarter such as «Q2 22» is a date, so it takes the colour of numbers.
-const markWord=/(?<![\w:])(?!Q[1-4]\b)(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
-const markNumber=/(?<![\w:,])(?:Q[1-4](?: \d\d)?|\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽$€])?)(?![\w:])/g;
+// A quarter such as «Q2 22» is a date and D6 is a cell, so they take the colour of numbers.
+const markWord=/(?<![\w:])(?![A-Z]\$?\d{1,2}(?![\w$]))(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
+const markNumber=/(?<![\w:,])(?:Q[1-4](?: \d\d)?|[A-Z]\$?\d{1,2}(?::[A-Z]\$?\d{1,2})?|\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽$€])?)(?![\w:])/g;
 function markText(msg){
   const list=[];
   for(const [kind,re] of [['term',markWord],['number',markNumber]])

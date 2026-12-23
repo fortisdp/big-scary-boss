@@ -94,7 +94,7 @@ const WorkQueries=(()=>{
         why:'Источников два: blog, три заказа, и email, два. До чистки в отчёте было пять меток и лишние заказы.'},
       {title:'Кто дошёл до торгов',letter:'С мелочью не торгуюсь! Цена заказа там, где заказов хотя бы десять. Дешёвые сверху!',
         learn:['HAVING','WHERE отбирает строки до группировки. HAVING отбирает уже готовые группы.',''],
-        text:'Посчитай цену заказа по источникам, где заказов от десяти.',
+        text:'Посчитай цену заказа там, где заказов от десяти.',
         base:{ads:table('source day cost orders',['search',1,6000,6],['search',2,4000,4],['social',1,3000,5],['social',2,6000,10],['blog',1,500,1],['email',1,600,8],['email',2,600,4])},names,
         line:'SELECT source,\n  [SUM(cost) / SUM(orders)|SUM(cost / orders)|AVG(cost)] AS cpa\nFROM ads\nGROUP BY source\n[HAVING|WHERE|LIMIT] SUM(orders) >= 10\nORDER BY cpa [ASC|DESC]',asks:['Цена заказа в группе','Как отобрать группы','Дешёвые сверху'],
         replies:[{'SUM(cost / orders)':'Сложились цены за разные дни. Сначала суммы, потом деление.','AVG(cost)':'Это средний расход за день, а не цена заказа.'},

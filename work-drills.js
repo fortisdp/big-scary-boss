@@ -76,9 +76,9 @@ const WorkDrills=(()=>{
       rand=>{
         const own=take(channels,rand),others=channels.filter(c=>c!==own),edge=take([1500,2000,2500],rand);
         const rows=mix([[own,edge,'paid'],[own,edge+700,'paid'],[own,edge-600,'paid'],[take(others,rand),edge+900,'paid'],[own,edge+400,'cancelled']],rand).map((r,i)=>[i+1,...r]);
-        return {text:'Какие оплаченные заказы из '+own+' не меньше '+format(edge)+' ₽?',base:{orders:table('id channel amount status',rows)},names,
-          line:"SELECT id, amount\nFROM orders\nWHERE status = 'paid'\n  [AND|OR] channel = '"+own+"'\n  AND amount [>=|>|<] "+edge,asks:['Как связать условия','Как сравнить сумму'],hint:'Верными должны быть все условия сразу. «Не меньше» включает границу.',
-          replies:[{OR:'OR пустил чужие заказы. Нужны все условия сразу.'},{'>':'«Не меньше» включает и ровно '+format(edge)+'.','<':'Это заказы дешевле порога.'}],
+        return {text:'Какие заказы из '+own+' от '+format(edge)+' ₽ оплачены?',base:{orders:table('id channel amount status',rows)},names,
+          line:"SELECT id, amount FROM orders\nWHERE status = 'paid'\n  [AND|OR] channel = '"+own+"'\n  AND amount [>=|>|<] "+edge,asks:['Как связать условия','Как сравнить сумму'],hint:'Верными должны быть все условия сразу. «От» включает саму границу.',
+          replies:[{OR:'OR пустил чужие заказы. Нужны все условия сразу.'},{'>':'«От» включает и ровно '+format(edge)+'.','<':'Это заказы дешевле порога.'}],
           why:'Подошли два заказа: на '+format(edge)+' и '+format(edge+700)+' ₽. Остальным не хватило суммы, канала или оплаты.'};
       },
       rand=>{
@@ -100,7 +100,7 @@ const WorkDrills=(()=>{
       },
       rand=>{
         const [a,b]=mix(channels,rand),rows=mix([[21,a],[21,a],[22,a],[23,b],[23,b]],rand).map((r,i)=>[i+1,...r]);
-        return {text:'Сколько разных людей пришло из каждого источника?',base:{visits:table('id user_id source',rows)},names,
+        return {text:'Сколько разных людей дал каждый источник?',base:{visits:table('id user_id source',rows)},names,
           line:'SELECT source,\n  COUNT([DISTINCT user_id|user_id|*]) AS people\nFROM visits\n[GROUP BY|ORDER BY] source',asks:['Кого считать','Как собрать источники'],hint:'Один человек мог зайти несколько раз.',
           replies:[{user_id:'Кто зашёл дважды, посчитан дважды.','*':'Это визиты, а не люди.'},{'ORDER BY':'Это сортировка. Нужны группы.'}],
           why:a+': визитов три, а людей двое. '+b+': оба визита сделал один человек.'};
@@ -118,7 +118,7 @@ const WorkDrills=(()=>{
         const who=mix(['Анна','Борис','Вера','Глеб','Дина','Егор'],rand).slice(0,4),idle=1+Math.floor(rand()*4),others=[1,2,3,4].filter(k=>k!==idle);
         return {text:'Кто из клиентов ещё ничего не заказал?',
           base:{clients:table('id name',who.map((name,i)=>[i+1,name])),orders:table('id client_id',mix([...others,take(others,rand)],rand).map((c,i)=>[i+1,c]))},names,
-          line:'SELECT c.name\nFROM clients c\n[LEFT JOIN|JOIN] orders o\n  ON o.client_id = c.id\nWHERE o.id [IS NULL|= NULL|= 0]',asks:['Как соединить таблицы','Как проверить пустоту'],hint:'Нужны все клиенты, даже без пары. Потом оставь тех, у кого пусто.',
+          line:'SELECT c.name FROM clients c\n[LEFT JOIN|JOIN] orders o\n  ON o.client_id = c.id\nWHERE o.id [IS NULL|= NULL|= 0]',asks:['Как соединить таблицы','Как проверить пустоту'],hint:'Нужны все клиенты, даже без пары. Потом оставь тех, у кого пусто.',
           replies:[{JOIN:'Обычный JOIN уже выбросил тех, кого ищем.'},{'= NULL':'С пустотой через равно не сравнивают.','= 0':'Пусто и ноль не одно и то же.'}],
           why:who[idle-1]+': пары в orders нет, поэтому справа стоит NULL.'};
       }

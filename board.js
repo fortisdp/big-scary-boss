@@ -5,6 +5,7 @@
 // 'id' (a prefix for its controls), 'sheet' (the task on the desk) and 'color'. It may also
 // give 'invalid' (an unfinished answer was checked), 'lead' (the next step to show),
 // 'out' (rejected options) and 'plain' (short options for the first tasks).
+// A line with gaps has a desk of its own, see bench.js.
 const Board=host=>{
   const keypad=['1','2','3','4','5','6','7','8','9','-','0',',','Backspace'];
   const pad=['1','2','3','÷','Backspace','4','5','6','×','C','7','8','9','-','%','0','000',',','+','='];
@@ -15,6 +16,7 @@ const Board=host=>{
   const figure=(v,series)=>v.toFixed(series.values.every(Number.isInteger)?0:series.digits).replace('.',',').replace(/\B(?=(\d{3})+(,|$))/g,'\u00a0');
   // The data of a task in words, for a screen reader.
   function facts(q){
+    if(q.line)return Bench.facts(q);
     if(q.series)return q.series.map(s=>s.name+': '+s.values.map((v,i)=>q.labels[i]+' '+figure(v,s)).join(', ')).join('. ');
     if(q.table)return q.table.rows.map(([name,...v])=>name+': '+v.map((n,i)=>q.table.heads[i]+' '+n).join(', ')).join('. ');
     return q.cards?q.cards.map(c=>c.name+' '+Formula.format(c.value)+' '+c.unit).join(', '):'';
@@ -22,11 +24,13 @@ const Board=host=>{
   // What the player has entered so far, or the options to choose from.
   function entry(){
     const {way,input,formula,task:q}=host.sheet;
+    if(way==='line')return Bench.entry(host.sheet);
     return host.invalid?'Введите число':way==='number'?input+' '+q.unit:way==='formula'?formula.text+' '+q.unit:q.items?q.items.join('. '):'';
   }
   // A key of the calculator or a data card. Returns false for any other control.
   function press(id){
     const s=host.sheet;
+    if(s.way==='line')return Bench.press(host,id);
     if(id.startsWith('key-')){
       const key=id.slice(4);
       if(s.way==='formula')s.press(key);else s.digit(key);
@@ -42,6 +46,7 @@ const Board=host=>{
   // A key of a real keyboard as a control of this panel.
   function keyboard(key){
     const s=host.sheet,q=s.task,n=/^[1-5]$/.test(key)?Number(key)-1:-1;
+    if(s.way==='line')return Bench.keyboard(s,key);
     if(s.way==='number')return key==='Enter'?'check':keypad.includes(key)||key==='.'?'key-'+key:undefined;
     if(s.way==='formula'){const k=typed[key]||key;return key==='Enter'?'check':pad.includes(k)?'key-'+k:undefined;}
     return n>=0&&n<(q.items||q.labels).length?'pick-'+n:undefined;
@@ -250,6 +255,7 @@ const Board=host=>{
   const roomy=h=>h>=118?2:1.5;
   // The task itself inside the given box.
   function draw(x,top,width,bottom){
+    if(host.sheet.way==='line'){Bench.draw(host,x,top,width,bottom);return;}
     const s=host.sheet,q=s.task,{color,plain}=host,h=bottom-top+48,c=x+width/2;
     const {note,title}=Learn;
     function ask(a,b,u,v){
@@ -309,6 +315,7 @@ const Board=host=>{
   // The checked task: the verdict, the data once more and the reason. 'text' is the
   // explanation, 'button' is the control under it.
   function outcome(x,top,width,bottom,{heading,text,button,bright}){
+    if(host.sheet.way==='line'){Bench.outcome(host,x,top,width,bottom,{heading,text,button,bright});return;}
     const s=host.sheet,q=s.task,c=x+width/2,h=bottom-top+48,bh=h>281?34:26,foot=bottom-bh+1;
     const tint=s.good?Learn.jade:Learn.coral,long=wordy(q);
     Learn.title(heading,c,top+9,width-2,tint,h>267?2:1.5);

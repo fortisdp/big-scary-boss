@@ -236,7 +236,7 @@ function choose(id) {
     careerOpen=id==='career';audio.tone(390,careerOpen?600:290,.14,.12);
     live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';
   }
-  else if(mode==='lobby'&&careerOpen&&(id==='skillMap'||id==='resume'))SkillMap.show(id==='resume'?id:'map');
+  else if(mode==='lobby'&&(id==='skillMap'||careerOpen&&id==='resume'))SkillMap.show(id==='resume'?id:'map');
   else if(id==='menu'){
     const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
     if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});

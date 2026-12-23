@@ -15,7 +15,7 @@ const SkillMap=(()=>{
     open=tab;page=0;hover='';dirty=true;copied=-Infinity;
     audio.tone(390,620,.14,.12);live.textContent=description();
   }
-  function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent='Карьера. '+Career.role(save);}
+  function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';}
   // ---------- Words ----------
   const proven=()=>Skills.list.filter(({n})=>save.skills[n].proven).reverse();
   const tools=()=>Tools.resume(Skills.tools.filter(({n})=>save.skills[n].own).map(({level})=>level));

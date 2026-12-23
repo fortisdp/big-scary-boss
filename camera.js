@@ -89,15 +89,16 @@ const CityCamera=(()=>{
     const point=blocks(W,H,world,view)[selection];
     if(!mapTargetVisible(point)){
       const bearing=Math.atan2(point.y-point.height/(2*view.scale)-world.dock/2,point.x-W/2);
-      const a=round(W/2-43);
-      cityPanel(a,y,86,25,hover==='locate'?gold:'#bd9570');
-      at(a+14,y+12,()=>{
+      // On a narrow screen the skills take the middle of the row.
+      const a=round(W/2-43),skills=skillsShortcut(world),b=a<skills.x+skills.w+3?y-29:y;
+      cityPanel(a,b,86,25,hover==='locate'?gold:'#bd9570');
+      at(a+14,b+12,()=>{
         const dx=Math.cos(bearing),dy=Math.sin(bearing);
         oval(0,0,9,9,ink);
         poly(gold,8*dx,8*dy,-5*dx-4*dy,-5*dy+4*dx,-5*dx+4*dy,-5*dy-4*dx);
       });
-      label('Показать',a+53,y+8,paper,1,'center',.5);
-      target('locate','Показать на карте · '+mapInfo(save,selection).title,a,y,86,25);
+      label('Показать',a+53,b+8,paper,1,'center',.5);
+      target('locate','Показать на карте · '+mapInfo(save,selection).title,a,b,86,25);
     }
     cityPanel(x,y,87,25,'#7e92ba');
     for(const [id,name,dx,w] of [['zoomOut','Отдалить',0,25],['centerMap','Вернуть исходный вид',25,37],['zoomIn','Приблизить',62,25]]){

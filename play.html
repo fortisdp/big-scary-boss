@@ -11110,6 +11110,9 @@ const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101,99];
 function practiceShortcut(w){
   return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
 }
+// The way to the skills, the résumé and the plan. It stands beside the districts, where no
+// building ever needs the place.
+const skillsShortcut=l=>({x:85,y:l.dock-30,w:104,h:25});
 function cityLayout(w,h){
   const tall=h>=410,dock=h-(tall?112:68);
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
@@ -11193,7 +11196,7 @@ function visit(n){
   else if(state==='interview')startLevel(job);
   else Guide.open(n);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,skillsShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -11236,6 +11239,13 @@ function mapHeader(){
   action('home','В меню',W-93,6,53);
   soundControl(W-33,6,audio.muted);
 }
+function skillsButton(l){
+  const {x,y,w,h}=skillsShortcut(l),c=hover==='skillMap'?gold:mint,ready=Skills.ready(save);
+  cityPanel(x,y,w,h,c);
+  for(let i=0;i<3;i++)rect(x+8+i*5,y+14-3*i,4,3+3*i,c);
+  label('Навыки',x+27,y+8,c,1,'left',.5);label(ready+'%',x+w-8,y+8,gold,1,'right',.5);
+  target('skillMap','Навыки, резюме и план. Путь к профессии '+ready+'%',x,y,w,h);
+}
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
   const text={0:'Повтор',8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
@@ -11251,7 +11261,9 @@ function practiceBadge(n,b,s,w,dock){
   if(x<shortcut.x+shortcut.w&&x+width>shortcut.x)ceiling=Math.max(ceiling,shortcut.y+28);
   // At the widest view the metrics sign sits just below the tea garden.
   const y=roof-h-(s>2.68?3:5);
-  if(y<ceiling||y+h>dock-3)return null;
+  // Half a sign under the buttons of the bottom row says nothing.
+  const skills=skillsShortcut({dock});
+  if(y<ceiling||y+h>dock-3||y+h>skills.y&&x<skills.x+skills.w)return null;
   return {text,x,y,w:width,h};
 }
 function trainingCap(x,y,c){
@@ -11433,6 +11445,7 @@ function cityUI(){
   CityCamera.controls();
   Atlas.shortcut(layout);
   mapHeader();
+  skillsButton(layout);
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
   if(Guide.note||Guide.leaving)used.clear();
@@ -11532,15 +11545,16 @@ const CityCamera=(()=>{
     const point=blocks(W,H,world,view)[selection];
     if(!mapTargetVisible(point)){
       const bearing=Math.atan2(point.y-point.height/(2*view.scale)-world.dock/2,point.x-W/2);
-      const a=round(W/2-43);
-      cityPanel(a,y,86,25,hover==='locate'?gold:'#bd9570');
-      at(a+14,y+12,()=>{
+      // On a narrow screen the skills take the middle of the row.
+      const a=round(W/2-43),skills=skillsShortcut(world),b=a<skills.x+skills.w+3?y-29:y;
+      cityPanel(a,b,86,25,hover==='locate'?gold:'#bd9570');
+      at(a+14,b+12,()=>{
         const dx=Math.cos(bearing),dy=Math.sin(bearing);
         oval(0,0,9,9,ink);
         poly(gold,8*dx,8*dy,-5*dx-4*dy,-5*dy+4*dx,-5*dx+4*dy,-5*dy-4*dx);
       });
-      label('Показать',a+53,y+8,paper,1,'center',.5);
-      target('locate','Показать на карте · '+mapInfo(save,selection).title,a,y,86,25);
+      label('Показать',a+53,b+8,paper,1,'center',.5);
+      target('locate','Показать на карте · '+mapInfo(save,selection).title,a,b,86,25);
     }
     cityPanel(x,y,87,25,'#7e92ba');
     for(const [id,name,dx,w] of [['zoomOut','Отдалить',0,25],['centerMap','Вернуть исходный вид',25,37],['zoomIn','Приблизить',62,25]]){
@@ -18421,7 +18435,7 @@ const SkillMap=(()=>{
     open=tab;page=0;hover='';dirty=true;copied=-Infinity;
     audio.tone(390,620,.14,.12);live.textContent=description();
   }
-  function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent='Карьера. '+Career.role(save);}
+  function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';}
   // ---------- Words ----------
   const proven=()=>Skills.list.filter(({n})=>save.skills[n].proven).reverse();
   const tools=()=>Tools.resume(Skills.tools.filter(({n})=>save.skills[n].own).map(({level})=>level));
@@ -25297,7 +25311,7 @@ function choose(id) {
     careerOpen=id==='career';audio.tone(390,careerOpen?600:290,.14,.12);
     live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';
   }
-  else if(mode==='lobby'&&careerOpen&&(id==='skillMap'||id==='resume'))SkillMap.show(id==='resume'?id:'map');
+  else if(mode==='lobby'&&(id==='skillMap'||careerOpen&&id==='resume'))SkillMap.show(id==='resume'?id:'map');
   else if(id==='menu'){
     const lessons=inTeaRoom(),hired=mode==='playing'&&game.phase==='hired';
     if(lessons&&save.firstDay?.step==='study')Progress.recordDay(save,{step:'city'});

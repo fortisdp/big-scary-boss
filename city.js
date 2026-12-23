@@ -19,6 +19,9 @@ const towerHeights=[78,49,73,94,111,130,151,228,80,89,105,101,99];
 function practiceShortcut(w){
   return w>=366?{x:w-181,y:6,w:82}:{x:w-93,y:36,w:87};
 }
+// The way to the skills, the résumé and the plan. It stands beside the districts, where no
+// building ever needs the place.
+const skillsShortcut=l=>({x:85,y:l.dock-30,w:104,h:25});
 function cityLayout(w,h){
   const tall=h>=410,dock=h-(tall?112:68);
   const ratio=w/dock,plan=ratio>=1.62?'wide':ratio>=1.01?'square':'narrow';
@@ -102,7 +105,7 @@ function visit(n){
   else if(state==='interview')startLevel(job);
   else Guide.open(n);
 }
-if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
+if(typeof module!=='undefined')module.exports={blocks,mapInfo,cityLayout,towerHeights,practiceShortcut,skillsShortcut,practiceBadge,quayLot,mapTargetVisible,trainingRoom};
 function miniPerson(x,y,player,stride){
   at(x,y,()=>{
     oval(0,0,5,2,'#211e3c77');
@@ -145,6 +148,13 @@ function mapHeader(){
   action('home','В меню',W-93,6,53);
   soundControl(W-33,6,audio.muted);
 }
+function skillsButton(l){
+  const {x,y,w,h}=skillsShortcut(l),c=hover==='skillMap'?gold:mint,ready=Skills.ready(save);
+  cityPanel(x,y,w,h,c);
+  for(let i=0;i<3;i++)rect(x+8+i*5,y+14-3*i,4,3+3*i,c);
+  label('Навыки',x+27,y+8,c,1,'left',.5);label(ready+'%',x+w-8,y+8,gold,1,'right',.5);
+  target('skillMap','Навыки, резюме и план. Путь к профессии '+ready+'%',x,y,w,h);
+}
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
   const text={0:'Повтор',8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n];
@@ -160,7 +170,9 @@ function practiceBadge(n,b,s,w,dock){
   if(x<shortcut.x+shortcut.w&&x+width>shortcut.x)ceiling=Math.max(ceiling,shortcut.y+28);
   // At the widest view the metrics sign sits just below the tea garden.
   const y=roof-h-(s>2.68?3:5);
-  if(y<ceiling||y+h>dock-3)return null;
+  // Half a sign under the buttons of the bottom row says nothing.
+  const skills=skillsShortcut({dock});
+  if(y<ceiling||y+h>dock-3||y+h>skills.y&&x<skills.x+skills.w)return null;
   return {text,x,y,w:width,h};
 }
 function trainingCap(x,y,c){
@@ -342,6 +354,7 @@ function cityUI(){
   CityCamera.controls();
   Atlas.shortcut(layout);
   mapHeader();
+  skillsButton(layout);
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
   if(Guide.note||Guide.leaving)used.clear();

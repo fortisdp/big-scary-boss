@@ -3,12 +3,12 @@ global.Progress=require('./progress.js');
 global.companies=require('./content.js').companies;
 global.round=Math.round;
 test('The camera can show each of the thirteen destinations without covering it with the HUD',()=>{
-  const {cityLayout,blocks,practiceShortcut}=require('./city.js');
+  const {cityLayout,blocks,practiceShortcut,skillsShortcut}=require('./city.js');
   const Camera=require('./camera.js');
   for(let i=440;i<=2420;i+=5){
     const a=i/1000,w=a<1.17?Math.max(310,round(336*a)):Math.max(410,round(Math.min(480,315*a)),round(270*a)),h=round(w/a);
     const l=cityLayout(w,h),spots=blocks(w,h,l);
-    const controls=[{x:6,y:6,w:174,h:40},{x:w-93,y:6,w:87},practiceShortcut(w),
+    const controls=[{x:6,y:6,w:174,h:40},{x:w-93,y:6,w:87},practiceShortcut(w),skillsShortcut(l),
       {x:6,y:l.dock-30,w:75},{x:w-93,y:l.dock-30,w:87}];
     function visible(p){
       assert.ok(p.top>=16&&p.bottom<l.dock&&p.left>0&&p.right<w);

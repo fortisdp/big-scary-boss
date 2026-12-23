@@ -11,7 +11,7 @@ const Desk=(()=>{
     job=company;selection=job.index+1;audio.stopVoice();changeMode('desk');
     audio.tone(392,523,.22,.08);audio.tone(659,659,.3,.05,.1);
   }
-  const mail=()=>Work.waiting(job.index);
+  const mail=()=>Work.waiting(job.index),alone=()=>!mail()&&Solo.left(job.index)>0;
   function description(){
     return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'')+(mail()?' Новых писем: '+mail()+'.':'');
   }
@@ -32,7 +32,7 @@ const Desk=(()=>{
     if(key==='Escape')choose('desk-map');
     else if(key==='ArrowLeft')choose('desk-left');
     else if(key==='ArrowRight')choose('desk-right');
-    else if(['Enter',' '].includes(key))choose(mail()?'desk-work':Guide.goal()?'desk-next':'desk-map');
+    else if(['Enter',' '].includes(key))choose(mail()||alone()?'desk-work':Guide.goal()?'desk-next':'desk-map');
     else return false;
     return true;
   }
@@ -78,11 +78,11 @@ const Desk=(()=>{
     const size=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
     buttons.forEach(([id,caption],i)=>{
       const wide=i===buttons.length-1&&buttons.length%2===1;
-      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),!letters&&id===(next?'desk-next':'desk-map'),caption,25,size);
+      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),!letters&&!alone()&&id===(next?'desk-next':'desk-map'),caption,25,size);
     });
     // The computer is the main thing here while it has something new.
     const cw=tall?w-18:w-264-26,ch=tall?33:51;
-    Learn.button('desk-work','За компьютер',x+9,y+7,cw,ch,letters>0,'За компьютер'+(letters?'. Новых писем: '+letters:''),1);
+    Learn.button('desk-work','За компьютер',x+9,y+7,cw,ch,letters>0||alone(),'За компьютер'+(letters?'. Новых писем: '+letters:''),1);
     if(letters)Learn.count(x+cw+5,y+9,letters);
     const lx=left+(209+Workplaces.margin)*scale,ly=top+139*scale;
     target('desk-laptop','Сесть за компьютер',round(lx),round(ly),round(62*scale),round(Math.min(36*scale,y-ly-2)));

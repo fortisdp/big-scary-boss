@@ -40,7 +40,7 @@ const Career=(()=>{
     [['Терминов изучено',learned+' / '+total],['Умений доказано',Skills.count(save,3)+' / '+Skills.all.length]].forEach(([name,value],i)=>{
       label(name,x+109,y+58+i*12,ice,1,'left',.5);label(value,x+273,y+58+i*12,mint,1,'right',.5);
     });
-    label('Путь к профессии',x+109,y+82,ice,1,'left',.5);label(ready+'%',x+273,y+82,gold,1,'right',.5);
+    label('Игра пройдена',x+109,y+82,ice,1,'left',.5);label(ready+'%',x+273,y+82,gold,1,'right',.5);
     Learn.bar(x+109,y+92,164,ready,100,gold,5);
     action('skillMap','Навыки',x+106,y+101,82,true,'Карта навыков');
     action('resume','Резюме',x+192,y+101,82);
@@ -51,7 +51,12 @@ const Career=(()=>{
       if(j>r)rect(u+2,y+133,24,24,'#121635ba');
     }
     label(r===7?'Все повышения получены':'Дальше · '+companies[r].role,x+144,y+168,gold,1,'center',.5);
-    action('closeCareer','Карта',x+14,y+187,260,true);
+    // A file with the progress: a browser can clear its own storage.
+    if(save.playtest)action('closeCareer','Карта',x+14,y+187,260,true);
+    else{
+      action('keepFile',Keep.note?'Сохранено':'В файл',x+14,y+187,86,false,Keep.note||'Сохранить прогресс в файл');
+      action('closeCareer','Карта',x+105,y+187,169,true);
+    }
   }
   return {image,rank,role,knowledge,card};
 })();

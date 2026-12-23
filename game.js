@@ -111,6 +111,7 @@ function makeRoom(){
   else if(mode==='hired')Hiring.backdrop();
   else if(mode==='desk')Desk.backdrop();
   else if(mode==='work')Work.backdrop();
+  else if(mode==='solo')Work.backdrop();
   else if(mode==='likes')LikeStage.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
@@ -137,7 +138,9 @@ function resize(){
   H=round(W/aspect);
   const scale=Math.min(vw/W,vh/H);
   stage.style.width=round(W*scale)+'px';stage.style.height=round(H*scale)+'px';
-  stage.style.position='fixed';stage.style.left=round((vw-W*scale)/2)+'px';stage.style.top=round((vh-H*scale)/2)+'px';
+  stage.style.position='fixed';stage.style.left=round((vw-W*scale)/2)+'px';
+  // A phone moves the window up when its keyboard opens over a page typed by hand.
+  stage.style.top=round((vh-H*scale)/2+(mode==='solo'&&window.visualViewport?.offsetTop||0))+'px';
   topY=round((H-270)*(W<407?.60:.52));
   if(W<407)topY=Math.max(71,topY);
   answerY=Math.min(H-77,topY+195+round((H-270)*.18));
@@ -154,13 +157,14 @@ function resize(){
 }
 function announce(){
   keys.lang='en';
-  if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':'Настройки музыки, эффектов и анимации.';
+  if(mode==='title')live.textContent=TitleScreen.menu==='main'?'BIG SCARY BOSS. Главное меню.':TitleScreen.menu==='about'?'Об игре. Изучайте термины у Мастера Ли и проходите собеседования в семи компаниях.':TitleScreen.menu==='restore'?'Заменить нынешний прогресс прогрессом из файла?':'Настройки музыки, эффектов, анимации и сохранение в файл.';
   else if(mode==='prologue')live.textContent=DayComic.description();
   else if(mode==='practice')live.textContent=Workshop.description();
   else if(mode==='inquiry')live.textContent=Bureau.description();
   else if(mode==='hired')live.textContent=Hiring.description();
   else if(mode==='desk')live.textContent=Desk.description();
   else if(mode==='work')live.textContent=Work.description();
+  else if(mode==='solo')live.textContent=Solo.description();
   else if(mode==='likes')live.textContent=LikeStage.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():teaPages[mode]?teaPages[mode].description():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
@@ -219,6 +223,7 @@ function choose(id) {
   else if(mode==='hired')Hiring.chooseItem(id);
   else if(mode==='desk')Desk.chooseItem(id);
   else if(mode==='work')Work.chooseItem(id);
+  else if(mode==='solo')Solo.chooseItem(id);
   else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
   else if(mode==='lobby'&&SkillMap.open)SkillMap.chooseItem(id);
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
@@ -232,7 +237,9 @@ function choose(id) {
   else if(mode==='lobby'&&['zoomIn','zoomOut','centerMap'].includes(id))CityCamera.command(id);
   else if(mode==='lobby'&&id.startsWith('secret-'))CitySecrets.activate(id);
   else if(mode==='lobby'&&id==='home')TitleScreen.enter();
+  else if(mode==='lobby'&&careerOpen&&id==='keepFile'){Keep.download();audio.tone(590,716,.13,.14,0,'triangle');}
   else if(mode==='lobby'&&(id==='career'||id==='closeCareer')){
+    Keep.clear();
     careerOpen=id==='career';audio.tone(390,careerOpen?600:290,.14,.12);
     live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';
   }
@@ -367,6 +374,8 @@ function react(result){
   else live.textContent=(result==='miss'||result==='bonus'?reply+' ':'')+game.revealed+'. Букв '+game.pos+' из '+game.length;
 }
 document.addEventListener('keydown',e=>{
+  // The page typed by hand has keys of its own, see solo.js.
+  if(e.target instanceof HTMLTextAreaElement)return;
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   const key=e.key;
   if(Volume.open){
@@ -399,8 +408,8 @@ document.addEventListener('keydown',e=>{
     if(Bureau.keypress(key))e.preventDefault();
     return;
   }
-  if(['hired','desk','work'].includes(mode)){
-    if((mode==='desk'?Desk:mode==='work'?Work:Hiring).keypress(key))e.preventDefault();
+  if(['hired','desk','work','solo'].includes(mode)){
+    if((mode==='desk'?Desk:mode==='work'?Work:mode==='solo'?Solo:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='likes'){
@@ -500,6 +509,7 @@ document.addEventListener('visibilitychange',()=>{
 systemMotion.addEventListener('change',()=>{dirty=true;});
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
+window.visualViewport?.addEventListener('scroll',()=>{if(mode==='solo')resize();});
 function ending(age,won) {
   if(reduced.matches||age>2300)return;
   const random=rng(724);
@@ -518,7 +528,7 @@ function ending(age,won) {
   }
 }
 function finishUI(){
-  Volume.finish();
+  Volume.finish();Solo.settle();
   for(const [id,el] of controls)if(!used.has(id))el.hidden=true;
   dirty=false;
 }
@@ -527,7 +537,7 @@ function draw() {
   if(mode==='likes'){LikeStage.draw();return;}
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(['title','hired','desk','work'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk','work','solo'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
     if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
@@ -542,6 +552,7 @@ function draw() {
     if(mode==='hired')Hiring.art();
     if(mode==='desk')Desk.art(reduced.matches?1300:clock);
     if(mode==='work')Work.art(reduced.matches?1300:clock);
+    if(mode==='solo')Solo.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -562,6 +573,7 @@ function draw() {
     else if(mode==='hired')Hiring.ui();
     else if(mode==='desk')Desk.ui();
     else if(mode==='work')Work.draw();
+    else if(mode==='solo')Solo.draw();
     else if(teaPages[mode])teaPages[mode].draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -653,7 +665,7 @@ function frame(now) {
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   LikeStage.music(!document.hidden&&mode==='likes');
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work'].includes(mode)||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work','solo'].includes(mode)||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&!['fired','hired'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();

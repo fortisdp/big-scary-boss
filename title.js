@@ -435,13 +435,25 @@ const TitleScreen=(()=>{
   function screen(){
     const mid=round(W/2),x=mid-145,y=round((H-236)/2);
     rect(0,0,W,H,'#090e25c7');cityPanel(x,y,290,236,'#978cb9');
-    const config=menu==='settings';
-    label(config?'НАСТРОЙКИ':'ОБ ИГРЕ',mid,y+13,gold,2,'center',.5);
+    const config=menu==='settings',says=config&&Keep.note;
+    label(says||(config?'НАСТРОЙКИ':menu==='restore'?'ДРУГОЙ ПРОГРЕСС':'ОБ ИГРЕ'),mid,y+(says?16:13),says?mint:gold,says?1:2,'center',.5);
     rect(x+16,y+36,258,1,'#4e4b72');
     if(config){
-      Volume.rows(x,y+44);
-      action('calm',reduced.matches?'Анимация · минимум':'Анимация · полная',x+15,y+148,260);
-      label('Изменения сохраняются автоматически',mid,y+181,ice,1,'center',.5);
+      Volume.rows(x,y+41);
+      action('calm',reduced.matches?'Анимация · минимум':'Анимация · полная',x+15,y+(save.playtest?148:141),260);
+      if(!save.playtest){
+        action('keep-save','Прогресс в файл',x+15,y+170,127,false,'Сохранить прогресс в файл',25,1);
+        action('keep-load','Загрузить файл',x+148,y+170,127,false,'Загрузить прогресс из файла',25,1);
+      }
+    }else if(menu==='restore'){
+      const {progress,saved}=Keep.found,lines=[['В файле'+(saved?' от '+Keep.days(saved):''),progress,mint],['Сейчас в игре',save,ice]];
+      lines.forEach(([name,own,c],i)=>{
+        label(name,x+20,y+50+i*34,paper,1.25,'left',.5);
+        label(Career.role(own)+' · '+Skills.ready(own)+'%',x+20,y+65+i*34,c,1,'left',.5);
+      });
+      label('Прогресс из файла встанет на место',mid,y+124,paper,1,'center',.5);
+      label('нынешнего. Заменить?',mid,y+138,paper,1,'center',.5);
+      action('keep-yes','Заменить',x+15,y+166,260);
     }else{
       const lines=[
         ['BIG SCARY BOSS',mint],['Первое собеседование в маркетинге.',paper],
@@ -451,7 +463,7 @@ const TitleScreen=(()=>{
       lines.forEach(([line,c],i)=>label(line,mid,y+(i?48:43)+i*16,c,i?1:1.5,'center',.5));
       action('day-replay','Смотреть «Первый день»',x+15,y+166,260);
     }
-    action('backTitle','Назад',x+15,y+198,260,true);
+    action('backTitle',menu==='restore'?'Оставить как есть':'Назад',x+15,y+198,260,true);
   }
   function ui(t){
     if(menu==='main'){
@@ -482,7 +494,11 @@ const TitleScreen=(()=>{
       audio.tone(440,661,.22,.13,0,'triangle');audio.tone(880,880,.32,.094,.095);
       changeMode('lobby');CityCamera.arrive(selection);return;
     }
+    if(id==='keep-save'){Keep.download();audio.tone(590,716,.13,.14,0,'triangle');return;}
+    if(id==='keep-load'){Keep.pick(()=>{menu='restore';hover='';dirty=true;announce();});return;}
+    if(id==='keep-yes'){if(!Keep.load()){menu='settings';hover='';}return;}
     if(id==='settings'||id==='about'||id==='backTitle'){
+      Keep.clear();
       if(phase==='opening')showMenu(true);
       menu=id==='backTitle'?'main':id;hover='';announce();
     }

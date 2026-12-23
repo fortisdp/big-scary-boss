@@ -18,23 +18,28 @@ const SkillMap=(()=>{
   function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent=careerOpen?'Карьера. '+Career.role(save):'Карта города.';}
   // ---------- Words ----------
   const proven=()=>Skills.list.filter(({n})=>save.skills[n].proven).reverse();
-  const tools=()=>Tools.resume(Skills.tools.filter(({n})=>save.skills[n].own).map(({level})=>level));
+  // A tool goes under «Инструменты» only after the tasks from an empty page. Lines put
+  // together from ready words are an acquaintance, and the résumé says so.
+  const learned=solo=>Tools.resume(Skills.tools.filter(({n,level})=>save.skills[n].own&&save.solo[level].every(Boolean)===solo).map(({level})=>level));
+  const tools=()=>learned(true),tried=()=>learned(false);
   const cases=()=>save.cases.flatMap((mark,n)=>mark?[ExamCases[Math.floor(n/3)][n%3].line]:[]).reverse();
   const known=()=>companies.flatMap((job,level)=>job.lessons.flatMap((codes,i)=>save.skills[3*level+i].words?codes:[]));
   // The résumé as blocks: a heading, plain text or a list item.
   function resume(){
-    const skills=proven(),done=cases(),kit=tools();
+    const skills=proven(),done=cases(),kit=tools(),near=tried();
     if(!skills.length&&!done.length)return [['h','Резюме заполнится само'],
       ['p','После каждого собеседования сюда попадут умения, которые увидел босс, и решённые кейсы. Письма на рабочих местах добавят таблицы и SQL. В конце останется вписать имя и контакты.']];
     return [['h','Маркетолог-аналитик'],['p','Начинающий специалист'],
       ...kit.length?[['s','Инструменты'],...kit.map(s=>['i',s])]:[],
+      ...near.length?[['s','Знаком, осваиваю'],...near.map(s=>['i',s])]:[],
       ...skills.length?[['s','Умею'],...skills.map(s=>['i',upper(s.can)])]:[],
       ...done.length?[['s','Учебные кейсы'],...done.map(s=>['i',s])]:[],
       ['s','Знаю термины'],['p',known().join(', ')]];
   }
   const plan=()=>[['h','Чего не хватает до работы'],
-    ['p','Игра учит думать, считать и собирать запросы из готовых слов. Дальше то же самое нужно сделать своими руками.'],
-    ['s','Таблицы с пустого листа'],['p','Открой Google Таблицы и повтори три письма из игры: СУММЕСЛИ, ВПР и сводную. Без подсказок.'],
+    ['p','100% в игре это знания и тренировка, а не готовая работа. На собеседовании спросят, что ты сделал сам. Вот с чего начать.'],
+    ['s','Запусти рекламу'],['p','Помоги знакомому делу: одна кампания, маленький бюджет, понятная цель. Запиши расход, заявки и что поменял. Это твой первый кейс.'],
+    ['s','Таблицы по-настоящему'],['p','Открой Google Таблицы и повтори задания с чистого листа. Потом собери сводную по своим расходам за месяц.'],
     ['s','SQL без подсказок'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
     ['s','Живые отчёты'],['p','У Google Analytics есть открытый демо-аккаунт магазина. Найди в нём воронку, источники и слабое место.'],
     ['s','Сертификат'],['p','Яндекс Метрика проводит экзамен в двух уровнях. На базовом 30 вопросов.'],
@@ -42,9 +47,10 @@ const SkillMap=(()=>{
     ['s','Потом'],['p','Оконные функции в SQL и Python. Python просили в 7 вакансиях из 14, но начинают не с него.']];
   // The same résumé as plain text. It says honestly where the cases come from.
   function plain(){
-    const skills=proven(),done=cases(),kit=tools(),list=rows=>rows.map(s=>'- '+s).join('\n');
+    const skills=proven(),done=cases(),kit=tools(),near=tried(),list=rows=>rows.map(s=>'- '+s).join('\n');
     return ['Имя Фамилия','Маркетолог-аналитик, начинающий специалист','Телефон, почта, город','',
       ...kit.length?['Инструменты',list(kit),'']:[],
+      ...near.length?['Знаком, осваиваю',list(near),'']:[],
       ...skills.length?['Умею',list(skills.map(s=>upper(s.can))),'']:[],
       ...done.length?['Учебные кейсы',list(done),'']:[],
       'Знаю термины',known().join(', '),'',
@@ -66,9 +72,12 @@ const SkillMap=(()=>{
   const days=v=>v<=0?'сегодня':v===1?'завтра':'через '+Sheet.many(v,'день','дня','дней');
   // The boss who will ask for a tool: the next one, and at the last company its own boss again.
   const judge=level=>companies[Math.min(companies.length-1,level+1)];
+  // All letters are solved, but nothing is written without ready words yet.
+  const alone=n=>!!Skills.all[n].tool&&save.skills[n].own&&Solo.left(Skills.all[n].level)>0;
   // What moves a skill to the next mark, and the button that leads there.
   function step(n){
     const {level,tool}=Skills.all[n],row=save.skills[n],wait=row.due-Review.today();
+    if(alone(n))return ['С чистого листа осталось заданий: '+Solo.left(level),'К компьютеру'];
     switch(Skills.advice(save,n)){
       case 'locked':return ['После победы · '+companies[tool?level:level-1].company];
       case 'lesson':return [row.words?'Осталась своя задача':'Начни со слов урока','К уроку'];
@@ -83,7 +92,8 @@ const SkillMap=(()=>{
   function follow(){
     const n=pick,{level,tool}=Skills.all[n],job=companies[level],way=Skills.advice(save,n),boss=tool?judge(level):job;
     open='';careerOpen=false;
-    if(way==='lesson')Path.open(n);
+    if(alone(n))Solo.open(job);
+    else if(way==='lesson')Path.open(n);
     else if(way==='work')Work.open(job);
     else if(way==='chapter'||way==='interview'&&Progress.status(save,boss.id)==='lessons')openSchool(boss);
     else if(way==='interview')startLevel(boss);
@@ -92,7 +102,7 @@ const SkillMap=(()=>{
   function description(){
     if(open==='map'){
       const {title,can}=Skills.all[pick],mark=Skills.mark(save,pick);
-      return 'Карта навыков. Путь к профессии '+Skills.ready(save)+'%. '+title+'. '+Skills.marks[mark]+'. '+upper(can)+'. '+step(pick)[0]+'.';
+      return 'Карта навыков. Игра пройдена на '+Skills.ready(save)+'%. '+title+'. '+Skills.marks[mark]+'. '+upper(can)+'. '+step(pick)[0]+'.';
     }
     return (open==='resume'?resume():plan()).map(([,s])=>s).join('. ');
   }
@@ -220,8 +230,8 @@ const SkillMap=(()=>{
     if(open==='map'){
       if(wide){
         const left=a+3*(cw+3)+8,room=a+u-36-left;
-        title('Путь к профессии · '+ready+'%',left,y+13,room,paper,1,'left');Learn.bar(left,y+21,room,ready,100,gold,6);
-      }else if(h>=420){title('Путь к профессии',a+2,top+7,160,text,1,'left');title(ready+'%',a+u-2,top+7,50,gold,1,'right');Learn.bar(a,top+15,u,ready,100,gold,6);top+=29;}
+        title('Игра пройдена · '+ready+'%',left,y+13,room,paper,1,'left');Learn.bar(left,y+21,room,ready,100,gold,6);
+      }else if(h>=420){title('Игра пройдена',a+2,top+7,160,text,1,'left');title(ready+'%',a+u-2,top+7,50,gold,1,'right');Learn.bar(a,top+15,u,ready,100,gold,6);top+=29;}
       map(a,top,u,y+h-9-top,wide);
     }else paperPage(a,top,u,y+h-9-top);
   }

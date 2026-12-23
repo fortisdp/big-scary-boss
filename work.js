@@ -87,8 +87,9 @@ const Work=(()=>{
       if(page==='inbox'||page==='end')Desk.open(job);else if(ended)next();else turn('inbox');
     }
     else if(own==='desk')Desk.open(job);
+    else if(own==='solo')Solo.open(job);
     else if(own.startsWith('mail-'))read(Number(own.slice(5)));
-    else if(own==='read'){const i=unread();if(i<0)Desk.open(job);else read(i);}
+    else if(own==='read'){const i=unread();if(i<0)Solo.open(job);else read(i);}
     else if(own==='letter'){turn('letter');audio.tone(900,1500,.07,.07,0,'noise');}
     else if(own==='next')next();
     else if(own==='show')show();
@@ -105,7 +106,7 @@ const Work=(()=>{
       return !!id;
     }
     if(!['Enter',' ','ArrowRight'].includes(key))return false;
-    choose(page==='inbox'?'work-read':page==='end'?'work-desk':'work-next');
+    choose(page==='inbox'?'work-read':page==='end'?'work-solo':'work-next');
     return true;
   }
   // ---------- Words for a screen reader ----------
@@ -202,7 +203,7 @@ const Work=(()=>{
     });
   }
   function inbox({a,u,top,bottom}){
-    const h=bottom-top,big=h>=290?34:28,all=unread()<0,caption=all?'К рабочему месту':total()?'Дальше':'Открыть письмо',foot=bottom-big;
+    const h=bottom-top,big=h>=290?34:28,all=unread()<0,caption=all?'С чистого листа':total()?'Дальше':'Открыть письмо',foot=bottom-big;
     if(u>=370){
       const left=round(u*.42),x=a+left+8;
       cover(a,top,left,h-big-5);Learn.button('work-read',caption,a,foot,left,big,true,undefined,1);
@@ -240,10 +241,10 @@ const Work=(()=>{
     centerText('Теперь ты умеешь '+can+'.',cx,top+47,u-28,card-56,ink,2,.25);
     StudyFX.sweep(a,top,u,card);
     title('Навык «'+name+'» · '+Skills.marks[mark],cx,foot-46,u-8,gold,1.5);
-    centerText(stars===5?'Все пять с первого раза. Навык уже в карте и в резюме.':'С первого раза решено '+stars+' из 5. Навык уже в карте и в резюме.',cx,foot-37,u-10,31,text,1.25,.25);
+    centerText(stars===5?'Все пять с первого раза. Теперь то же самое без готовых слов.':'С первого раза решено '+stars+' из 5. Теперь то же самое без готовых слов.',cx,foot-37,u-10,31,text,1.25,.25);
     const half=round(u*.42);
     Learn.button('desk-map','На карту',a,foot,half,big);
-    Learn.button('work-desk','К рабочему месту',a+half+6,foot,u-half-6,big,true);
+    Learn.button('work-solo','С чистого листа',a+half+6,foot,u-half-6,big,true);
   }
   // The question after the figures. They stay in sight wherever there is a place for them.
   function ask({a,u,top,bottom}){

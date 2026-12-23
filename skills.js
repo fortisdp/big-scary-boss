@@ -46,8 +46,9 @@ const Skills=(()=>{
     return proven?box>=2?4:3:own?2:words?1:0;
   }
   const count=(save,least)=>all.filter(({n})=>mark(save,n)>=least).length;
-  // How much of the way to a first job is done, in per cent.
-  const ready=save=>Math.floor(all.reduce((sum,{n})=>sum+mark(save,n),0)/all.length/4*100);
+  // How much of the game is done, in per cent. The three tasks from an empty page weigh as
+  // much as one skill at every company. A job needs more than this, the page «План» says what.
+  const ready=save=>Math.floor((all.reduce((sum,{n})=>sum+mark(save,n)/4,0)+save.solo.reduce((sum,row)=>sum+row.filter(Boolean).length/row.length,0))/(all.length+save.solo.length)*100);
   // The part of a lesson the player is at.
   const station=(save,n)=>!save.skills[n].words?'words':!save.lessons[progress.ids[list[n].level]][list[n].lesson]?'task':'';
   const state=(save,level)=>progress.status(save,progress.ids[level]);

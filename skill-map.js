@@ -137,7 +137,7 @@ const SkillMap=(()=>{
           const weight=[.5,.25].find(a=>measure(name,1,a)<=cw-14)??0;
           label(name,u+8,v+round(dy/2)-8,ink2,1,'left',weight);pips(u+8,v+Math.min(dy-8,round(dy/2)+3),mark,c,8,2,3);
         }
-        else if(dy>=32){centerText(name,u+cw/2,v+1,cw-14,dy-13,ink2,1);pips(u+round(cw/2)-13,v+dy-11,mark,c);}
+        else if(dy>=32){centerText(name,u+cw/2+1,v+1,cw-14,dy-13,ink2,1);pips(u+round(cw/2)-12,v+dy-11,mark,c);}
         else pips(u+round(cw/2)-17,v+round(dy/2)-5,mark,c,7);
         target('sm-skill-'+n,name+'. '+Skills.marks[mark]+(shut?'. Пока закрыто':''),u,v,cw,dy-1);
       }

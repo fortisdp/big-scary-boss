@@ -517,6 +517,9 @@ const Bench=(()=>{
     return own;
   }
 
+  // The data alone, for a desk where the line is typed by hand.
+  function papers(host,x,y,w,h){data(host,x,y,w,h,sized(host.sheet.task,w,h,looks.at(-1))||sizes.at(-1),[]);}
+
   // ---------- Hands and words ----------
   function press(host,id){
     const s=host.sheet,[kind,n]=id.split('-'),i=Number(n);
@@ -542,5 +545,5 @@ const Bench=(()=>{
     const got=!s.result||q.kind==='report'?'':s.result.error?'Ответ: '+s.result.error+'. ':q.target?'Получилось: '+s.result.cells.map(v=>shown(v)).join(', ')+'. ':'Ответ: '+spoken(last)+'. ';
     return got+'Строка: '+Line.write(q.line,s.picks.map((p,i)=>p||'пропуск '+(i+1))).replaceAll('\n',' ')+'. '+q.asks[s.gap]+': '+s.words[s.gap].join(', ')+'.';
   }
-  return {draw,outcome,figures,layout,press,keyboard,facts,entry};
+  return {draw,outcome,figures,papers,layout,press,keyboard,facts,entry};
 })();

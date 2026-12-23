@@ -37,6 +37,8 @@ const Progress=(()=>{
     const whole=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
     // Five letters at each workplace: 0 is unread, 1 is solved, 2 is solved at the first attempt.
     save.work=ids.map((_,level)=>Array.from({length:5},(_,i)=>whole(data?.work?.[level]?.[i],2)));
+    // Three tasks from an empty page at each workplace, the marks are the same.
+    save.solo=ids.map((_,level)=>Array.from({length:3},(_,i)=>whole(data?.solo?.[level]?.[i],2)));
     // Marks of the twenty-one skills and then of the seven tools. An old save knows only
     // finished lessons, their own tasks and proofs are still ahead, but nothing that was
     // open closes again. A tool is learned from the letters.
@@ -69,7 +71,7 @@ const Progress=(()=>{
     const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     const row={own:true,proven:true,box:count===ids.length?2:1},skills=[...Array(3*count).fill(row)];
     for(let level=0;level<shifts;level++)skills[21+level]=row;
-    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2))}),playtest:true};
+    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2)),solo:last===undefined?Array(shifts).fill(Array(3).fill(2)):[]}),playtest:true};
   }
   // The finished trial campaign has every step and case open to look at.
   const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
@@ -124,6 +126,14 @@ const Progress=(()=>{
     row.words=true;row.own||=fresh;write(save,storage);
     return fresh;
   }
+  // A task written from an empty page. It waits until all letters of the company are solved.
+  function recordSolo(save,level,i,clean,storage){
+    const row=save.solo[level];
+    if(!row||!(i in row)||!save.skills[21+level].own)return false;
+    const fresh=!row.every(Boolean);
+    row[i]=Math.max(row[i],clean?2:1);write(save,storage);
+    return fresh&&row.every(Boolean);
+  }
   // Skills a boss has seen at work, and the case of that interview.
   function recordProof(save,skills,study,clean,storage){
     for(const n of skills)if(save.skills[n])save.skills[n].proven=true;
@@ -150,6 +160,6 @@ const Progress=(()=>{
     row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordProof};
+  return {complete,restore,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordSolo,recordProof};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

@@ -9,14 +9,14 @@ const Inquiry=require('./inquiry.js'),TeaCases=require('./tea-cases.js');
 const Modes=require('./modes.js'),Formula=require('./formula.js'),Archive=require('./archive.js');
 const Skills=require('./skills.js'),Review=require('./review.js'),Sheet=require('./sheet.js');
 const OwnTasks=require('./own-tasks.js'),ExamTasks=require('./exam-tasks.js'),ExamCases=require('./exam-cases.js');
-const Cells=require('./cells.js'),Query=require('./query.js'),Line=require('./line.js'),Tools=require('./tools.js'),HiringStory=require('./hiring-story.js');
+const Cells=require('./cells.js'),Query=require('./query.js'),Line=require('./line.js'),Tools=require('./tools.js'),SoloTasks=require('./solo-tasks.js'),HiringStory=require('./hiring-story.js');
 const sound=new Proxy({},{get:()=>()=>{}});
 const seeded=seed=>()=>((seed=seed*16807%2147483647)/2147483647);
 // Every control must be on the screen and every line of text free of its neighbours.
 function screen(){
   const random=seeded(548);
   const env=vm.createContext({companies,DayStory,Progress,TeaCases,...Round,Exam,Skills,Review,Sheet,OwnTasks,ExamTasks,ExamCases,
-    Cells,Query,Line,Tools,HiringStory,portrait(){},Workplaces:{margin:80,draw(){}},stageColors:Array(7).fill('#fff'),Guide:{goal:()=>(HiringStory.goal(vm.runInContext('save',env),companies)?.index??-1)+1},
+    Cells,Query,Line,Tools,SoloTasks,Keep:{note:''},Volume:{open:false},matchMedia:()=>({matches:env.touchKeys}),HiringStory,portrait(){},Workplaces:{margin:80,draw(){}},stageColors:Array(7).fill('#fff'),Guide:{goal:()=>(HiringStory.goal(vm.runInContext('save',env),companies)?.index??-1)+1},
     Lesson:class extends Lesson{constructor(job,n){super(job,n,random);}},
     Recall:class extends Recall{constructor(list){super(list,random);}},
     Inquiry,Archive,Modes,Formula,BureauArt:{folder(){},emblem(){}},Landmarks:{lock(){}},practiceShortcut:()=>({}),
@@ -25,9 +25,10 @@ function screen(){
     keyboardRows:['qwertyuiop','asdfghjkl','zxcvbnm'],bossName:'BIG SCARY BOSS',pressedKey:'',reply:'',clock:9999,keyUntil:0,mode:'school',selection:0,hover:'',paused:false,reduced:{matches:true},audio:sound,save:Progress.playtest(),
     bestScores:Array(7).fill(99999),careerOpen:true,random,CityPaint:{},announce(){},live:{},WorkshopArt:{emblem(){}},changeMode(mode){env.mode=mode;},
     keys:{blur(){}},makeRoom(){},dirty:true});
-  env.document={createElement:()=>({getContext:()=>vm.runInContext('ctx',env)})};
+  const page={value:'',dataset:{},style:{},hidden:true,addEventListener(){},focus(){},blur(){},setAttribute(){}};
+  env.document={createElement:()=>({getContext:()=>vm.runInContext('ctx',env)}),querySelector:()=>page,addEventListener(){}};env.stage={};env.sheetOfPaper=page;
   vm.runInContext('Math.random=(()=>{let a=548;return ()=>((a=a*16807%2147483647)/2147483647)})()',env);
-  const kit=['dialogue','pixels','hands','study-kit','interface','mentor','course','bench','board','path','homework','career','skill-map','exam-room','desk','work','workshop','bureau','harbour'].map(js).join('\n');
+  const kit=['dialogue','pixels','hands','study-kit','interface','mentor','course','bench','board','path','homework','career','skill-map','exam-room','desk','work','solo','workshop','bureau','harbour'].map(js).join('\n');
   return vm.runInContext(kit+`
   // A paragraph at its smallest size must not leave its paper.
   const paint=centerText;
@@ -354,7 +355,32 @@ function screen(){
     }
     for(let i=0;i<3;i++){Harbour.start();run(Harbour.draw);Harbour.chooseItem('port-1');run(Harbour.draw);}
   }
-  const pages={lessons,paths,tasks,repeats,course,career,exams,desks,work,rooms};
+  // Every task from an empty page: a miss, the tip, the example and the player's own answer.
+  function solo(){
+    // Opening a task paints once by itself, over the page before it.
+    const press=id=>{const n=overlaps.length;Solo.chooseItem('solo-'+id);overlaps.length=n;run(Solo.draw);},at=page=>{if(Solo.page!==page)throw Error('Page '+Solo.page+' instead of '+page);};
+    for(const job of companies){
+      save=Progress.playtest(job.index+1);Solo.open(job);
+      if(save.skills[21+job.index].own)throw Error('The letters come first');
+      save.work[job.index].fill(1);save.skills[21+job.index].own=true;
+      Solo.open(job);run(Solo.draw);at('list');if(job.index<6){press('open-1');at('list');}press('start');
+      SoloTasks.list[job.index].forEach((q,i)=>{
+        at('task');sheetOfPaper.value='';press('check');at('task');press('help');
+        sheetOfPaper.value=q.words?'Не знаю, что тут написать, поэтому пишу длинную пустую фразу ни о чём и надеюсь, что её никто не прочитает.':q.base?'SELECT id FROM '+Object.keys(q.base)[0]:'=B2';
+        if(!q.words||i)press('check');
+        for(let k=0;Solo.page==='task'&&k<3;k++){sheetOfPaper.value='нет';press('check');}
+        if(Solo.page==='task'){press('show');at('answer');press('next');at('task');if(sheetOfPaper.value)throw Error('The example must be typed again');}
+        else throw Error('A wrong line is accepted: '+q.title);
+        sheetOfPaper.value=q.words?q.right+' '+'Ещё одно длинное слово: '.repeat(9)+'я'.repeat(80):q.right;press('check');at('answer');
+        if(save.solo[job.index][i]!==1)throw Error('A task with help is not a clean one');
+        press('next');
+      });
+      at('end');Solo.open(job);run(Solo.draw);press('open-2');press('back');at('list');
+      if(Solo.left(job.index))throw Error('Tasks are left at '+job.id);
+    }
+    save=Progress.playtest();
+  }
+  const pages={lessons,paths,tasks,repeats,course,career,exams,desks,work,solo,rooms};
   (name,w,h)=>{
     W=w;H=h;touchKeys=h>=480;mode='lobby';
     // The same stage as in game.js.
@@ -376,6 +402,7 @@ for(const [name,title] of [
   ['exams','Three parts of all interviews with their endings'],
   ['desks','The desks of all companies'],
   ['work','Every letter of the work with its mistakes and decisions'],
+  ['solo','Every task from an empty page'],
   ['rooms','The practice rooms, the bureau and the ferry']
 ])test(title+' fit phone, square and landscape screens',()=>{
   const draw=screen();

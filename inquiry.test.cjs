@@ -31,6 +31,12 @@ test('Each case has six folders, two questions and a reply to every wrong answer
   }
   assert.equal(new Set([...cases,...Archive].map(c=>c.habit)).size,12);
 });
+test('The right answer is not the longest one more often than by chance',()=>{
+  for(const shelf of [cases,Archive])for(const part of ['causes','steps']){
+    const long=shelf.filter(c=>c[part][0][0].length>Math.max(c[part][1][0].length,c[part][2][0].length)).length;
+    assert.ok(long<=3,part+' '+long+' of '+shelf.length);
+  }
+});
 test('All case text has glyphs in the game font',()=>{
   const font=require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('./pixels.js'),'utf8')+'\nfont');
   for(const ch of new Set(JSON.stringify([cases,Archive]).replace(/["{}\[\]]/g,'')))assert.ok(font[ch],ch);

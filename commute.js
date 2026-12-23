@@ -287,5 +287,5 @@ const Commute=(()=>{
       else if(shine)spark(18,37,paper,round(5*shine));
     });
   }
-  return {facade,doors};
+  return {facade,doors,streetscape};
 })();

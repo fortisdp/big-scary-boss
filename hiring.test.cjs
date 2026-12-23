@@ -8,20 +8,39 @@ const pixels=vm.createContext({});vm.runInContext(text('pixels')+'\n'+text('inte
 const run=(code,args={})=>{Object.assign(pixels,args);return JSON.parse(vm.runInContext('JSON.stringify('+code+')',pixels));};
 const after=n=>Progress.playtest(n);
 
-test('Each of the seven companies has a handshake, a desk, a house and an evening some time later',()=>{
+test('Each of the seven companies has a handshake, a desk, a house, a first task and an evening some time later',()=>{
   const seen=new Set();
   for(const job of companies){
     const shots=Story.shots(job,companies[job.index+1]);
-    assert.deepEqual(shots.map(s=>s.kind),['hands','desk','house','later']);
+    assert.deepEqual(shots.map(s=>s.kind),['hands','desk','house','work','later']);
     assert.match(shots[0].text,/принят/);
     assert.ok(shots[1].title.startsWith(job.role));assert.equal(shots[2].title,job.company);
-    assert.equal(shots[3].text.includes(Story.ready),job.index<6);
+    assert.match(shots[3].title,/^Первая задача · /);
+    assert.equal(shots[4].text.includes(Story.ready),job.index<6);
     for(const s of shots){
       assert.ok(!seen.has(s.text));seen.add(s.text);
       // The words fade in, then there is time to read them at the pace of film subtitles.
       assert.ok(s.duration-760>=s.text.length/15*1000&&s.duration<=9000,s.text);
     }
-    assert.ok(shots.reduce((sum,s)=>sum+s.duration,0)<=26000);
+    assert.ok(shots.reduce((sum,s)=>sum+s.duration,0)<=28000);
+  }
+});
+test('The sums under the first tasks are right by the formulas of the course',()=>{
+  const numbers=id=>{
+    const job=companies.find(c=>c.id===id);
+    return Story.shots(job,companies[job.index+1])[3].text.match(/\d+/g).map(Number);
+  };
+  const [reach,reactions,er]=numbers('social');assert.equal(reactions/reach*100,er);
+  const [cac,ltv]=numbers('analytics');assert.equal(ltv/cac,3);
+  const [margin,cost,romi]=numbers('finance');assert.equal((margin-cost)/cost*100,romi);
+});
+test('Every company has its own scene for the first task, and the scene fills the page',()=>{
+  const env=vm.createContext({CityPaint:{halo(){}}});
+  vm.runInContext(text('hiring-work'),env);
+  for(const job of companies){
+    env.job=job;
+    const top=vm.runInContext('HiringWork.top(job)',env);
+    assert.ok(top>=0&&top+196<=270,job.id);
   }
 });
 test('The captions fit the page, use the letters of the game font and praise only learned terms',()=>{
@@ -66,6 +85,36 @@ test('A preview after N interviews opens the next company with no lessons done',
     assert.equal(companies.filter(c=>Progress.status(save,c.id)==='passed').length,n);
     if(n<7)assert.deepEqual(save.lessons[companies[n].id],[false,false,false]);
   }
+});
+
+// The sketchbook itself, without a canvas.
+function album(save,storage={}){
+  const env=vm.createContext({console,save,companies,clock:0,hover:'',HiringStory:Story,trips:[],
+    document:{createElement:()=>({getContext:()=>({drawImage(){}})}),querySelector:()=>({})},
+    localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{storage[k]=v;}},
+    audio:{reward(){},mumble(){},stopVoice(){}},changeMode(mode){env.mode=mode;},
+    Guide:{tour:(...a)=>env.trips.push(a)}});
+  vm.runInContext(text('hiring'),env);
+  const ev=code=>vm.runInContext(code,env);
+  const win=(n,promoted)=>{env.game={promoted,job:companies[n-1]};return ev('Hiring.due(game)');};
+  const show=(n,old)=>{env.job=companies[n-1];env.old=old;ev("Hiring.start(job,{old})");ev("Hiring.chooseItem('hired-skip')");};
+  return {env,win,show,storage};
+}
+test('The sketches follow every promotion, and once a win in a company passed before they existed',()=>{
+  const {win,show,storage,env}=album({...after(3),playtest:false});
+  assert.ok(win(4,true));show(4,false);
+  assert.ok(!win(4,false));
+  // Hired there long ago: the next good interview shows the pages, the one after it does not.
+  assert.ok(win(2,false));show(2,true);assert.ok(!win(2,false));assert.ok(win(3,false));
+  assert.deepEqual(env.trips.map(([from,,,{late}])=>[from,late]),[[4,false],[2,true]]);
+  // The mark survives a reload. Broken data only shows the pages once more.
+  assert.ok(!album({...after(3),playtest:false},storage).win(2,false));
+  assert.ok(album({...after(3),playtest:false},{'boss-album-v1':'{oops'}).win(2,false));
+});
+test('A trial save shows the sketches too, but leaves no mark in the browser',()=>{
+  const {win,show,storage}=album(after(7),{'boss-album-v1':'["ads"]'});
+  assert.ok(win(1,false));show(1,true);assert.ok(!win(1,false));
+  assert.deepEqual(storage,{'boss-album-v1':'["ads"]'});
 });
 
 // The guide with the real map and camera, without a page.
@@ -113,6 +162,17 @@ test('The camera leaves the office, visits the next company and gives back a map
     assert.ok(roof>=(l.tall?63:36)+30,[w,h,level,roof].join());
     assert.equal(env.selection,next);assert.equal(ev('Guide.lit'),next);assert.equal(ev('Guide.busy'),false);
   }
+});
+test('After a repeated win the tour does not announce a place that opened long ago',()=>{
+  const titles=late=>{
+    const {env,ev,tick}=town(480,270,4);env.page=page;env.late=late;
+    ev('Guide.tour(2,5,page,{late})');
+    const seen=new Set();
+    while(ev('Guide.touring')){tick(50);seen.add(env.live.textContent);}
+    return [...seen].join('|');
+  };
+  assert.match(titles(false),/Бюро графиков/);assert.doesNotMatch(titles(true),/Бюро графиков/);
+  assert.match(titles(true),/рабочее место[^|]*\|Следующая цель/);
 });
 test('The goal breathes softly, only on the map, and stands still for calm motion',()=>{
   const {env,ev,tick}=town(480,270,2);

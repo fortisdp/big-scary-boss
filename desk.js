@@ -1,7 +1,7 @@
 'use strict';
 
 // The desk stays the player's own after the sketches: one per company, reached from the
-// map or from the desk next door. The interview and the four pages can be opened again.
+// map or from the desk next door. The interview and the sketches can be opened again.
 const Desk=(()=>{
   let job;
   const view=document.createElement('canvas');view.width=640;view.height=270;

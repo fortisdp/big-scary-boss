@@ -82,11 +82,12 @@ const Guide=(()=>{
     }
     return scenes;
   }
-  function tour(from,to,page){
+  // `late` is for a company that was won some time ago, so there is no new place to announce.
+  function tour(from,to,page,{late=false}={}){
     note=0;lit=0;selection=from;
     changeMode('lobby');
     cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
-    const fresh=Modes.unlockedBy(from);
+    const fresh=late?undefined:Modes.unlockedBy(from);
     const last=companies[from-1],next=companies[to-1];
     const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи, когда захочешь.'}];
     if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:fresh.news,text:fresh.title+'. '+fresh.hint});

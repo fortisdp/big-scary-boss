@@ -327,7 +327,7 @@ function resultCard(W,y,game) {
   }else{
     const {part,skill,score}=game;
     label((part?Exam.parts[part]:game.question.code)+' · '+score+' очков',mid,y+6,gold,1,'center',.5);
-    centerText(part?'Умение «'+Skills.list[skill].title+'» стоит подтянуть':game.solution,mid,y+15,w-25,26);
+    centerText(part?'Умение «'+Skills.all[skill].title+'» стоит подтянуть':game.solution,mid,y+15,w-25,26);
     const third=Math.floor((w-26)/3);
     Learn.button('menu','Карта',x+8,y+43,third-7);
     Learn.button('review','К наставнику',x+third+5,y+43,third+10,25,true);

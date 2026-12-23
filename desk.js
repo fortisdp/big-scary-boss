@@ -11,8 +11,9 @@ const Desk=(()=>{
     job=company;selection=job.index+1;audio.stopVoice();changeMode('desk');
     audio.tone(392,523,.22,.08);audio.tone(659,659,.3,.05,.1);
   }
+  const mail=()=>Work.waiting(job.index);
   function description(){
-    return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'');
+    return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'')+(mail()?' Новых писем: '+mail()+'.':'');
   }
   function step(by){
     const list=mine(),i=list.indexOf(job);
@@ -21,6 +22,7 @@ const Desk=(()=>{
   function chooseItem(id){
     if(id==='desk-map')changeMode('lobby');
     else if(id==='desk-next'){changeMode('lobby');Guide.show(Guide.goal());}
+    else if(id==='desk-work'||id==='desk-laptop')Work.open(job);
     else if(id==='desk-again')startLevel(job);
     else if(id==='desk-story'){const own=job;Hiring.start(own,{again:true,onEnd:()=>open(own)});}
     else if(id==='desk-left')step(-1);
@@ -30,7 +32,7 @@ const Desk=(()=>{
     if(key==='Escape')choose('desk-map');
     else if(key==='ArrowLeft')choose('desk-left');
     else if(key==='ArrowRight')choose('desk-right');
-    else if(['Enter',' '].includes(key))choose(Guide.goal()?'desk-next':'desk-map');
+    else if(['Enter',' '].includes(key))choose(mail()?'desk-work':Guide.goal()?'desk-next':'desk-map');
     else return false;
     return true;
   }
@@ -48,18 +50,21 @@ const Desk=(()=>{
     g.addColorStop(0,'#14132c');g.addColorStop(.5,'#2b2549');g.addColorStop(1,'#14132c');rect(0,0,W,H,g);
     if(top>0){rect(0,top-2,W,2,tint);rect(0,top+ph,W,2,tint);}
   }
-  function art(t){
-    const {left,top,scale,ph}=layout(),previous=ctx;
+  // The room of a company at any size. The screen of its computer stands over the same room.
+  function paint(company,t,left,top,scale,look){
+    const previous=ctx;
     ctx=view.getContext('2d');ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Workplaces.margin,0);
-    Workplaces.draw(job.art,t,{rank:job.index+1});ctx.restore();ctx=previous;
-    ctx.imageSmoothingEnabled=false;ctx.drawImage(view,left,top,round(640*scale),ph);
+    Workplaces.draw(company.art,t,{rank:company.index+1,...look});ctx.restore();ctx=previous;
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(view,left,top,round(640*scale),round(270*scale));
   }
+  function art(t){const {left,top,scale}=layout();paint(job,t,left,top,scale);}
   function ui(){
-    const {tall,x,y,w,h,top}=layout(),next=Guide.goal(),best=accuracy();
-    const role='Рабочее место · '+job.role,plate=round(Math.max(measure(job.company,1.5,.5),measure(role,1,.5)))+24;
-    const py=tall&&top>50?Math.min(top-44,round(top*.5)-10):7;
-    cityPanel(7,py,plate,37,stageColors[job.art]);
-    label(job.company,19,py+8,gold,1.5,'left',.5);label(role,19,py+23,paper,1,'left',.5);
+    const {tall,x,y,w,h,top,left,scale}=layout(),next=Guide.goal(),best=accuracy(),letters=mail();
+    const role='Рабочее место · '+job.role,result=best?'Лучшая точность '+best+'%':'Собеседование пройдено';
+    const plate=round(Math.max(measure(job.company,1.5,.5),measure(role,1,.5),measure(result,1,.5)))+24;
+    const py=tall&&top>62?Math.min(top-56,round(top*.5)-16):7;
+    cityPanel(7,py,plate,49,stageColors[job.art]);
+    label(job.company,19,py+8,gold,1.5,'left',.5);label(role,19,py+23,paper,1,'left',.5);label(result,19,py+35,mint,1,'left',.5);
     soundControl(W-33,py,audio.muted);
     if(mine().length>1){
       const v=tall?round(H*.36):round(H*.42);
@@ -68,17 +73,19 @@ const Desk=(()=>{
     }
     cityPanel(x,y,w,h,'#8996bb');
     const buttons=[['desk-again','Ещё раз к боссу'],['desk-story','Как меня взяли'],['desk-map','На карту'],next?['desk-next','К уровню '+next]:null].filter(Boolean);
-    const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+42:y+7,bw=(gw-6)/cols;
-    const letters=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
+    const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+45:y+7,bw=(gw-6)/cols;
+    const size=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
     buttons.forEach(([id,caption],i)=>{
       const wide=i===buttons.length-1&&buttons.length%2===1;
-      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'),caption,25,letters);
+      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),!letters&&id===(next?'desk-next':'desk-map'),caption,25,size);
     });
-    const room=tall?w-20:w-264-30,tx=x+11;
-    const line=(text,y,c)=>label(text,tx,y,c,1,'left',measure(text,1,.5)<=room?.5:0);
-    line(best?'Лучшая точность '+best+'%':'Собеседование пройдено',y+(tall?10:13),mint);
-    line(next?'Дальше · '+companies[next-1].company:'Пройдены все семь компаний',y+(tall?24:29),ice);
-    if(!tall)line('Навык · '+job.topic,y+45,paper);
+    // The computer is the main thing here while it has something new.
+    const cw=tall?w-18:w-264-26,ch=tall?33:51;
+    Learn.button('desk-work','За компьютер',x+9,y+7,cw,ch,letters>0,'За компьютер'+(letters?'. Новых писем: '+letters:''),1);
+    if(letters)Learn.count(x+cw+5,y+9,letters);
+    const lx=left+(209+Workplaces.margin)*scale,ly=top+139*scale;
+    target('desk-laptop','Сесть за компьютер',round(lx),round(ly),round(62*scale),round(Math.min(36*scale,y-ly-2)));
+    if(letters)Learn.mail(round(lx+31*scale),round(ly-11-(reduced.matches?0:2.5*Math.abs(Math.sin(clock/370)))),hover==='desk-laptop'?paper:gold);
   }
-  return {open,description,backdrop,art,ui,chooseItem,keypress,get job(){return job;}};
+  return {open,description,backdrop,art,paint,ui,chooseItem,keypress,get job(){return job;}};
 })();

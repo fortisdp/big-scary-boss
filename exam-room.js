@@ -26,9 +26,10 @@ const ExamRoom=(()=>{
     const k=blend(),{side,x}=layout(),left=round(W/2)-240;
     return {x:left+round(k*(side?x/2-243-left:0)),y:topY+round(k*(side?0:Math.min(0,66-topY)))};
   }
-  // A sum from an earlier company: that boss has not seen the skill at work.
-  const past=()=>game.part===1&&Skills.list[game.skill].level<game.level;
-  const old=()=>'Это из темы «'+companies[Skills.list[game.skill].level].topic+'». Тут ты ещё ничего не доказал.';
+  // A sum from an earlier company or a tool: that boss has not seen the skill at work.
+  const past=()=>game.part===1&&(!!Skills.all[game.skill].tool||Skills.list[game.skill].level<game.level);
+  const old=()=>Skills.all[game.skill].tool?'А теперь за компьютер. Проверим, чему научила прошлая работа.':
+    'Это из темы «'+companies[Skills.list[game.skill].level].topic+'». Тут ты ещё ничего не доказал.';
   // His words before a part, over an old skill, after a slip and after a right answer.
   const speech=()=>game.phase==='solved'?reply:game.phase==='brief'?game.part===2?game.study.brief:line:game.reply||(past()?old():'');
   function bubble(){
@@ -54,7 +55,7 @@ const ExamRoom=(()=>{
   }
   function header(x,y,w){
     const {title}=Learn,{part,step,total,phase}=game,study=part===2,start=x+w-61-11*total;
-    title(study?game.study.title:game.phase==='brief'?'Расчёт':Skills.list[game.skill].title,x+11,y+12,start-x-23,tone(),1.5,'left');
+    title(study?game.study.title:game.phase==='brief'?'Расчёт':Skills.all[game.skill].title,x+11,y+12,start-x-23,tone(),1.5,'left');
     for(let i=0;i<total;i++){
       const a=start+i*11,done=i<step||i===step&&phase==='solved';
       if(done)Learn.tick(a,y+12,Learn.jade);
@@ -71,7 +72,7 @@ const ExamRoom=(()=>{
       note(a,top,u,room,tone(),false);
       Learn.sheet(table,a+13,a+u-13,top+round((room-used)/2),dy);
     }else{
-      const list=game.sums.map(n=>Skills.list[n]),dy=Math.min(44,Math.floor((room-10)/list.length));
+      const list=game.sums.map(n=>Skills.all[n]),dy=Math.min(44,Math.floor((room-10)/list.length));
       note(a,top,u,room,tone());
       list.forEach(({title:name,level},i)=>{
         const v=top+round((room-dy*list.length)/2)-2+i*dy,r=Math.min(big?11:9,round(dy/2)-1);
@@ -128,7 +129,7 @@ const ExamRoom=(()=>{
   }
   function description(){
     const q=game.sheet?.task,part=Exam.parts[game.part];
-    if(game.phase==='brief')return part+'. '+speech()+' '+(game.part===2?board.facts({table:game.study.table}):game.sums.map(n=>Skills.list[n].title).join(', '));
+    if(game.phase==='brief')return part+'. '+speech()+' '+(game.part===2?board.facts({table:game.study.table}):game.sums.map(n=>Skills.all[n].title).join(', '));
     if(game.phase==='solved')return 'Верно. Плюс '+game.award.points+' очков. '+q.why;
     return [speech(),part+' '+(game.step+1)+' из '+game.total,q.text,board.facts(q),board.entry()].filter(Boolean).join('. ');
   }

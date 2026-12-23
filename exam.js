@@ -6,12 +6,13 @@ const Exam=(()=>{
   const node=typeof module!=='undefined';
   const rules=node?require('./round.js'):{Interview,makeQuestion,shuffle,limit};
   const Paper=node?require('./sheet.js'):Sheet,sums=node?require('./exam-tasks.js'):ExamTasks,studies=node?require('./exam-cases.js'):ExamCases;
+  const kit=node?require('./tools.js'):Tools,lessons=21;
   const parts=['Слова','Расчёт','Кейс'];
   // A slip costs more than a letter, and a first right answer gives some patience back.
   const slip=2,points=[300,150];
   return class Exam extends rules.Interview{
-    // 'seen' holds the marks of the cases met before, 'past' the skills no boss has seen
-    // yet, 'early' is the invitation of the first day, when only one lesson has been learned.
+    // 'seen' holds the marks of the cases met before, 'past' the skills and tools no boss has
+    // seen yet, 'early' is the invitation of the first day, when only one lesson has been learned.
     constructor(staff,level,{touch=false,random=Math.random,early=false,seen=[],past=[]}={}){
       const company=staff[level],{shuffle,makeQuestion}=rules;
       const codes=early?company.lessons[0]:company.lessons.flatMap(row=>shuffle(row,random).slice(0,2));
@@ -56,7 +57,10 @@ const Exam=(()=>{
     deal(){
       const {random}=this;
       let task;
-      if(this.part===1)task=sums.build(this.skill,(this.shift+this.step)%2,random);
+      if(this.part===1){
+        const {skill}=this,k=(this.shift+this.step)%2;
+        task=skill<lessons?sums.build(skill,k,random):kit.drill(skill-lessons,k,random);
+      }
       else{
         const {text,items,why,replies}=this.study.asks[this.step];
         task={text,why,items:rules.shuffle(items,random),answer:items[0],replies:{[items[1]]:replies[0],[items[2]]:replies[1]},table:this.study.table};

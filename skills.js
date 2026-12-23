@@ -1,11 +1,12 @@
 'use strict';
 
-// Twenty-one skills, one for every lesson. A mark is never given for time in the game:
-// first the words are learned, then the player's own task is solved, then a boss has
-// seen it at an interview, and at last it is still there weeks later.
+// Twenty-one skills, one for every lesson, and seven tools, one for every workplace. A mark
+// is never given for time in the game: first the words are learned, then the player's own
+// task is solved, then a boss has seen it at an interview, and at last it is still there
+// weeks later. A tool starts with a letter at work instead of a lesson.
 const Skills=(()=>{
   const node=typeof module!=='undefined';
-  const progress=node?require('./progress.js'):Progress;
+  const progress=node?require('./progress.js'):Progress,kit=node?require('./tools.js'):Tools;
   // The title of a skill and what its owner is able to do.
   const list=[
     ['Цена шага','считать, во что обходится показ, клик, заявка и гость'],
@@ -30,6 +31,8 @@ const Skills=(()=>{
     ['Цена гипотезы','сравнивать идеи по шансу, выигрышу и цене проверки'],
     ['Бюджет и риск','делить бюджет между каналами и держать запас']
   ].map(([title,can],n)=>({n,title,can,level:Math.floor(n/3),lesson:n%3}));
+  const tool=level=>list.length+level;
+  const tools=kit.list.map(({title,can,tool:name},level)=>({n:tool(level),title,can,level,tool:name})),all=[...list,...tools];
   const marks=['Впереди','Знакомо','Получается','Доказано','Закреплено'];
   const at=(level,lesson)=>3*level+lesson;
   // The skill a term belongs to, in the order of the course.
@@ -42,9 +45,9 @@ const Skills=(()=>{
     const {words,own,proven,box}=save.skills[n];
     return proven?box>=2?4:3:own?2:words?1:0;
   }
-  const count=(save,least)=>list.filter(({n})=>mark(save,n)>=least).length;
+  const count=(save,least)=>all.filter(({n})=>mark(save,n)>=least).length;
   // How much of the way to a first job is done, in per cent.
-  const ready=save=>Math.floor(list.reduce((sum,{n})=>sum+mark(save,n),0)/list.length/4*100);
+  const ready=save=>Math.floor(all.reduce((sum,{n})=>sum+mark(save,n),0)/all.length/4*100);
   // The part of a lesson the player is at.
   const station=(save,n)=>!save.skills[n].words?'words':!save.lessons[progress.ids[list[n].level]][list[n].lesson]?'task':'';
   const state=(save,level)=>progress.status(save,progress.ids[level]);
@@ -58,16 +61,24 @@ const Skills=(()=>{
     const goal=progress.ids.indexOf(save.current),[debt]=debts(save,goal),own=lesson(save,goal);
     return debt??(own<0&&state(save,goal)==='passed'?first(list):own);
   }
-  // Skills of earlier companies that no boss has seen at work. The next one asks for them.
-  const unproven=(save,level)=>list.filter(({n,level:l})=>l<level&&save.skills[n].own&&!save.skills[n].proven).map(({n})=>n).slice(0,2);
-  // What to do with a skill next: a lesson, an interview, a repetition or nothing yet.
+  // What no boss has seen at work yet: one tool first, then the skills of earlier companies.
+  // The next interview asks for two of them. A rematch may ask for the tool of its own office.
+  function unproven(save,level){
+    const [first,...rest]=tools.filter(({n,level:l})=>l<=level&&save.skills[n].own&&!save.skills[n].proven);
+    const old=list.filter(({n,level:l})=>l<level&&save.skills[n].own&&!save.skills[n].proven);
+    return [first,...old,...rest].filter(Boolean).slice(0,2).map(({n})=>n);
+  }
+  // What to do with a skill next: a lesson, a workplace, an interview, a repetition or nothing yet.
   function advice(save,n){
-    const now=state(save,list[n].level);
-    if(now==='locked')return 'locked';
-    if(station(save,n))return 'lesson';
+    const now=state(save,all[n].level);
+    if(n>=list.length){
+      if(now!=='passed')return 'locked';
+      if(!save.skills[n].own)return 'work';
+    }else if(now==='locked')return 'locked';
+    else if(station(save,n))return 'lesson';
     if(!save.skills[n].proven)return now==='lessons'?'chapter':'interview';
     return save.skills[n].box>=2?'done':'review';
   }
-  return {list,marks,at,home,mark,count,ready,station,debts,lesson,unproven,advice};
+  return {list,tools,all,tool,marks,at,home,mark,count,ready,station,debts,lesson,unproven,advice};
 })();
 if(typeof module!=='undefined')module.exports=Skills;

@@ -5,7 +5,7 @@
 // until he is asked.
 const Homework=(()=>{
   let queue=[],place=0,page='task',phase='ask',sheet=null,invalid=false,tries=0,helped=false,words='',review=null;
-  const item=()=>queue[place],skill=()=>Skills.list[item().n],today=()=>Review.today();
+  const item=()=>queue[place],skill=()=>Skills.all[item().n],today=()=>Review.today();
   const tone=()=>LiCourse.colors[page==='task'&&item()?skill().level:1];
   const board=Board({id:'hw-',get sheet(){return sheet;},get color(){return tone();},get invalid(){return invalid;},
     get lead(){return item()?.guided&&phase==='ask'?sheet.next:'';}});
@@ -17,7 +17,8 @@ const Homework=(()=>{
   }
   function deal(previous,text=''){
     const {n,k,guided}=item();
-    sheet=new Sheet(OwnTasks.build(n,k,Math.random,previous));
+    // A tool from the workplaces comes back as a short line of work.
+    sheet=new Sheet(n<Skills.list.length?OwnTasks.build(n,k,Math.random,previous):Tools.drill(n-Skills.list.length,k,Math.random,previous));
     tries=0;helped=!!guided;invalid=false;phase='ask';page='task';
     words=text||(guided?sheet.task.hint:'');
   }

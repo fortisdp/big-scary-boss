@@ -29,7 +29,8 @@ const Review=(()=>{
   // The trial links have a repetition to look at: something for today, the rest for later.
   function sample(save,staff,day){
     adopt(save,staff,day);
-    save.skills.forEach((row,n)=>{if(row.proven)row.due=n<2?day:day+n;});
+    // One of them is a tool from the first workplace.
+    save.skills.forEach((row,n)=>{if(row.proven)row.due=[0,21].includes(n)?day:day+n;});
   }
   function answer(save,key,right,day){
     if(typeof key==='number'){

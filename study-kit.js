@@ -139,6 +139,22 @@ const Learn=(()=>{
   function count(x,y,n){
     oval(x,y,7,7,edge);oval(x,y,6,6,'#e8614a');label(n>9?'9+':String(n),x,y-3,paper,1,'center',n>9?0:.5);
   }
+  // A letter, closed or already opened, and the computer it has come to.
+  function mail(x,y,c=gold,opened=false){
+    at(x,y,()=>{
+      if(opened){
+        poly(edge,-9,-2,0,-9,9,-2,9,8,-9,8);poly(c,-8,-1,0,-8,8,-1,8,7,-8,7);
+        rect(-5,-4,10,8,paper);for(let i=0;i<3;i++)rect(-3,-2+i*2,6-i%2*2,1,'#c79179');
+        poly(c,-8,0,0,5,8,0,8,7,-8,7);
+      }else{
+        box(-9,-6,18,13,2,edge);box(-8,-5,16,11,1,c);path('#5a3745',1,-7,-4,0,2,7,-4);
+      }
+    });
+  }
+  function laptop(x,y,c=paper){
+    box(x-7,y-6,14,10,2,c);rect(x-5,y-4,10,6,'#1d2140');rect(x-3,y-2,4,1,c);rect(x-3,y,6,1,c);
+    rect(x-9,y+4,18,2,c);
+  }
   function keyCap(id,caption,x,y,w,h,pressed=false,bad=false,special=false){
     const on=hover===id,c=pressed?(bad?coral:jade):on?'#645774':special?'#564257':'#413856';
     const shift=pressed?2:0;
@@ -184,7 +200,7 @@ const Learn=(()=>{
     target(id,words,x,y,w,h);
   }
   return {base,edge,plum,slate,text,jade,coral,sky,page,berry,frame,note,book,cup,star,tick,leaf,
-    button,arrow,bar,row,title,pill,hills,count,keyCap,sheet,choice};
+    button,arrow,bar,row,title,pill,hills,count,mail,laptop,keyCap,sheet,choice};
 })();
 
 if(typeof module!=='undefined')module.exports=Learn;

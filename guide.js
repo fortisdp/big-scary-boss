@@ -89,7 +89,7 @@ const Guide=(()=>{
     cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
     const fresh=late?undefined:Modes.unlockedBy(from);
     const last=companies[from-1],next=companies[to-1];
-    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи, когда захочешь.'}];
+    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. '+(Work.waiting(from-1)?'На компьютере ждут первые письма.':'Заходи, когда захочешь.')}];
     if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:fresh.news,text:fresh.title+'. '+fresh.hint});
     if(next)stops.push({view:closeUp(to),hold:2300,n:to,title:'Следующая цель',text:'Уровень '+to+'. '+next.company.replaceAll(' ','\u00a0')+', тема «'+next.topic+'».'},
       {view:overview(to),hold:500,n:to,title:'Что делать дальше',text:'Нажми на мигающее здание.'});
@@ -276,13 +276,15 @@ const Guide=(()=>{
     return HiringStory.advice(save,companies,job,Progress.status(save,job.id));
   };
   function close(){note=0;hover='';dirty=true;}
+  // Letters at the previous workplace prepare for this boss too, but nobody has to read them.
+  const mail=()=>note>1&&!advice().target?Work.waiting(note-2):0;
   function card(){
     const job=companies[note-1],{level,text,action:caption,target:to}=advice();
     // A lesson left from an earlier company stands first in the list.
     const lessons=to?[]:[...Skills.debts(save,job.index),...job.lessons.map((_,i)=>Skills.at(job.index,i))].map(n=>Skills.list[n]);
     const w=Math.min(W-16,348),inner=w-28,x=round((W-w)/2);
     const tw=inner-66,rows=balanced(text,tw,1.5),dy=H>=316?24:H>=262?21:17;
-    const list=to?0:lessons.length*dy+4,head=Math.max(62,35+rows.length*14);
+    const letters=mail(),list=to?0:(lessons.length+!!letters)*dy+4,head=Math.max(62,35+rows.length*14);
     const h=14+head+8+list+38,y=round((H-h)/2);
     rect(0,0,W,H,'#0b0d27a8');target('note-out','Закрыть подсказку',0,0,W,H);
     target('note-card',text,x,y,w,h);Learn.frame(x,y,w,h,gold);
@@ -302,6 +304,14 @@ const Guide=(()=>{
       if(done[i])Learn.tick(x+w-27,mid);
       v+=dy;
     });
+    if(letters){
+      const mid=v+round(dy/2)-2,name=Tools.list[note-2].title,on=hover==='note-work';
+      Learn.row('note-work',x+14,v,inner,dy-2,Learn.sky);
+      label('Работа',x+24,mid-4,on?gold:Learn.sky,1,'left',.5);
+      Learn.title(name+' · по желанию',x+74,mid,inner-86,on?gold:Learn.text,1,'left');
+      Learn.mail(x+w-28,mid,gold);
+      target('note-work','Письма на рабочем месте. '+name,x+14,v,inner,dy-2);
+    }
     const by=y+h-37;
     Learn.button('note-go',caption,x+14,by,round(inner*.63)-6,28,true,caption,1);
     Learn.button('note-close','Закрыть',x+14+round(inner*.63),by,inner-round(inner*.63),28);
@@ -315,7 +325,8 @@ const Guide=(()=>{
       if(id==='note-go'){
         const job=companies[note-1],{target:to}=advice();
         if(to){close();show(to);}else mentor(job);
-      }else if(id==='note-close'||id==='note-out')close();
+      }else if(id==='note-work'){const past=companies[note-2];close();Work.open(past);}
+      else if(id==='note-close'||id==='note-out')close();
       return true;
     }
     if(id==='goal'){show(lit);return true;}

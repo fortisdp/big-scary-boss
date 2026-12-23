@@ -468,7 +468,7 @@ const Bench=(()=>{
     const start=top+21,area=foot-start-6,still={...host,still:true},u=side?round(width*.44):width,left=side?width-u-8:width,a=side?x+left+8:x;
     const letters=[1.5,1.25,1].find(n=>balanced(text,u-22,n,.25).length*(n*8+3)+12<=area*(side?.55:.34))||1,why=balanced(text,u-22,letters,.25).length*(letters*8+3)+12;
     // The filled line is worth a place only while the data keeps enough of it.
-    const options=looks.filter(l=>l.foot||l.note===1&&!l.bare);
+    const options=looks.filter(l=>!l.tight);
     let look,line=0,size;
     if(q.kind!=='report')for(look of options){
       line=codeHeight(q,u,look);size=sized(q,left,side?area:area-why-line-10,look,true);
@@ -485,6 +485,18 @@ const Bench=(()=>{
     centerText(text,a+u/2,y+1,u-20,foot-12-y,ink,1.5,.25);
     if(bright??s.good)StudyFX.sweep(a,y,u,foot-6-y);
     Learn.button(button[0],button[1],x,foot,width,bh,true,undefined,1);
+  }
+
+  // The figures of a solved task once more, over the question about them or beside it.
+  // Returns their height, or nothing when these letters do not fit.
+  function figures(host,x,y,w,h,tight=true){
+    const s=host.sheet,q=s.task;
+    if(q.kind==='report'){page(s,x,y,w,h);return h;}
+    const size=sized(q,w,h,looks.at(tight?-1:0),true);
+    if(!size)return 0;
+    const own=Math.min(h,need(q,w,size,{alone:true}).h+(q.target?10:16));
+    data({...host,still:true},x,y,w,own,size,[]);
+    return own;
   }
 
   // ---------- Hands and words ----------
@@ -512,5 +524,5 @@ const Bench=(()=>{
     const got=!s.result||q.kind==='report'?'':s.result.error?'Ответ: '+s.result.error+'. ':q.target?'Получилось: '+s.result.cells.map(v=>shown(v)).join(', ')+'. ':'Ответ: '+spoken(last)+'. ';
     return got+'Строка: '+Line.write(q.line,s.picks.map((p,i)=>p||'пропуск '+(i+1))).replaceAll('\n',' ')+'. '+q.asks[s.gap]+': '+s.words[s.gap].join(', ')+'.';
   }
-  return {draw,outcome,layout,press,keyboard,facts,entry};
+  return {draw,outcome,figures,layout,press,keyboard,facts,entry};
 })();

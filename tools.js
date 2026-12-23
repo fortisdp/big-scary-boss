@@ -20,7 +20,7 @@ const Tools=(()=>{
     return q.line?{...q,hint}:{...choice(q,rand),hint};
   }
   // The question after the numbers: what to do with them.
-  const verdict=(level,i,rand=Math.random)=>{const {next}=list[level].tasks[i];return next&&choice(next,rand);};
+  const verdict=(level,i,rand=Math.random)=>{const {next,table}=list[level].tasks[i];return next&&{...choice(next,rand),...table&&{table}};};
   const drill=(level,k,rand,previous)=>drills.build(level,k,rand,previous);
   // What the résumé says about the finished shifts.
   const skills=['суммы и доли','СЧЁТЕСЛИ, СУММЕСЛИ, ЕСЛИ','ВПР и сводные таблицы','выборка и сортировка','группировка и чистка данных','JOIN, CAC и LTV по каналам','график, вывод и совет, проверка после ИИ'];

@@ -37,7 +37,7 @@ const Career=(()=>{
     }
     label(title,x+109,y+42,paper,measure(title,1.5,.5)<164?1.5:1,'left',.5);
     const {learned,total}=knowledge(save),ready=Skills.ready(save);
-    [['Терминов изучено',learned+' / '+total],['Умений доказано',Skills.count(save,3)+' / '+Skills.list.length]].forEach(([name,value],i)=>{
+    [['Терминов изучено',learned+' / '+total],['Умений доказано',Skills.count(save,3)+' / '+Skills.all.length]].forEach(([name,value],i)=>{
       label(name,x+109,y+58+i*12,ice,1,'left',.5);label(value,x+273,y+58+i*12,mint,1,'right',.5);
     });
     label('Путь к профессии',x+109,y+82,ice,1,'left',.5);label(ready+'%',x+273,y+82,gold,1,'right',.5);

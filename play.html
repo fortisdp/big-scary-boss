@@ -414,12 +414,15 @@ const Progress=(()=>{
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
-    // Marks of the twenty-one skills. An old save knows only finished lessons, their own
-    // tasks and proofs are still ahead, but nothing that was open closes again.
     const whole=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
-    save.skills=Array.from({length:21},(_,n)=>{
-      const row=data?.skills?.[n],done=save.lessons[ids[Math.floor(n/3)]][n%3];
-      return {words:done||row?.words===true,own:row?.own===true,proven:row?.proven===true,box:whole(row?.box,4),due:whole(row?.due)};
+    // Five letters at each workplace: 0 is unread, 1 is solved, 2 is solved at the first attempt.
+    save.work=ids.map((_,level)=>Array.from({length:5},(_,i)=>whole(data?.work?.[level]?.[i],2)));
+    // Marks of the twenty-one skills and then of the seven tools. An old save knows only
+    // finished lessons, their own tasks and proofs are still ahead, but nothing that was
+    // open closes again. A tool is learned from the letters.
+    save.skills=Array.from({length:28},(_,n)=>{
+      const row=data?.skills?.[n],mail=save.work[n-21],done=mail?mail.some(Boolean):save.lessons[ids[Math.floor(n/3)]][n%3];
+      return {words:done||!mail&&row?.words===true,own:mail?mail.every(Boolean):row?.own===true,proven:row?.proven===true,box:whole(row?.box,4),due:whole(row?.due)};
     });
     // Cases of the interviews: 0 is new, 1 was solved with mistakes, 2 without them.
     save.cases=Array.from({length:21},(_,n)=>whole(data?.cases?.[n],2));
@@ -440,11 +443,13 @@ const Progress=(()=>{
     return save;
   }
   // Use the same lesson and rank rules as a completed campaign, without reading a real save.
-  // `count` stops it after that many interviews.
-  function playtest(count=ids.length){
+  // `last` stops it after that many interviews, when the newest workplace is still untouched.
+  function playtest(last){
+    const count=last??ids.length,shifts=last===undefined?count:Math.max(0,count-1);
     const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
-    const row={own:true,proven:true,box:count===ids.length?2:1};
-    return {...restore({interviews,skills:Array(3*count).fill(row),cases:Array(3*count).fill(2)}),playtest:true};
+    const row={own:true,proven:true,box:count===ids.length?2:1},skills=[...Array(3*count).fill(row)];
+    for(let level=0;level<shifts;level++)skills[21+level]=row;
+    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2))}),playtest:true};
   }
   // The finished trial campaign has every step and case open to look at.
   const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
@@ -475,7 +480,7 @@ const Progress=(()=>{
     if(status(save,id)==='locked'||![0,1,2].includes(i))return;
     save.lessons[id][i]=save.skills[3*ids.indexOf(id)+i].words=true;write(save,storage);
   }
-  const open=(save,n)=>!!save.skills[n]&&status(save,ids[Math.floor(n/3)])!=='locked';
+  const open=(save,n)=>n in ids.flatMap(()=>[0,1,2])&&status(save,ids[Math.floor(n/3)])!=='locked';
   function recordWords(save,n,storage){
     if(!open(save,n))return false;
     const row=save.skills[n],fresh=!row.words;
@@ -488,6 +493,15 @@ const Progress=(()=>{
     const row=save.skills[n],fresh=!row.own;
     row.own=save.lessons[ids[Math.floor(n/3)]][n%3]=true;
     write(save,storage);
+    return fresh;
+  }
+  // A solved letter. The answer is true when it has just closed the whole set.
+  function recordWork(save,level,i,clean,storage){
+    const mail=save.work[level],row=save.skills[21+level];
+    if(!mail||!(i in mail)||!save.interviews[ids[level]].passed)return false;
+    mail[i]=Math.max(mail[i],clean?2:1);
+    const fresh=!row.own&&mail.every(Boolean);
+    row.words=true;row.own||=fresh;write(save,storage);
     return fresh;
   }
   // Skills a boss has seen at work, and the case of that interview.
@@ -516,7 +530,7 @@ const Progress=(()=>{
     row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordProof};
+  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordProof};
 })();
 if(typeof module!=='undefined')module.exports=Progress;
 
@@ -653,10 +667,527 @@ if(typeof module!=='undefined')module.exports=Formula;
 <script>
 'use strict';
 
+// A small spreadsheet. Formulas are read and counted for real, with the names of the
+// Russian Excel and Google Sheets, so a wrong formula shows the wrong number it would
+// show there: a shifted reference, an empty divisor, a silent mistake of a loose search.
+const Cells=(()=>{
+  class Fault extends Error{}
+  const fail=code=>{throw new Fault(code);};
+  const errors={zero:'#ДЕЛ/0!',none:'#Н/Д',value:'#ЗНАЧ!',name:'#ИМЯ?',ref:'#ССЫЛКА!'};
+  const token=/\s*(?:(\d+(?:,\d+)?)|"([^"]*)"|(\$?[A-Z]\$?\d+)(?::(\$?[A-Z]\$?\d+))?|([А-ЯЁа-яё]+)|(<>|<=|>=|[-+*/&=<>();%]))/y;
+  function read(text){
+    const out=[];
+    token.lastIndex=0;
+    while(token.lastIndex<text.length){
+      const m=token.exec(text);
+      if(!m)fail(errors.name);
+      const [,number,string,cell,end,word,sign]=m;
+      out.push(number!==undefined?{v:Number(number.replace(',','.'))}:string!==undefined?{v:string}:cell?{cell,end}:word?{word}:{sign});
+    }
+    return out;
+  }
+  const spot=name=>{const [,,col,,row]=name.match(/^(\$?)([A-Z])(\$?)(\d+)$/);return [Number(row)-1,col.charCodeAt(0)-65];};
+  const name=(row,col)=>String.fromCharCode(65+col)+(row+1);
+  // The formula as it reads after it was dragged from one cell to another.
+  function drag(text,rows,cols=0){
+    return text.replace(/"[^"]*"|(\$?)([A-Z])(\$?)(\d+)/g,(all,lockCol,col,lockRow,row)=>!col?all:
+      lockCol+(lockCol?col:String.fromCharCode(col.charCodeAt(0)+cols))+lockRow+(lockRow?row:Number(row)+rows));
+  }
+  const number=v=>{
+    if(v===null||v===undefined||v==='')return 0;
+    if(typeof v==='boolean')return Number(v);
+    return typeof v==='number'?v:fail(errors.value);
+  };
+  // Sums of decimals are compared the way a cell shows them, without the last digits of noise.
+  const fold=v=>typeof v==='string'?v.toLowerCase():typeof v==='number'?Number(v.toPrecision(14)):v===undefined?null:v;
+  function compare(a,b,sign){
+    a=fold(a);b=fold(b);
+    // An empty cell equals both a zero and an empty text. Any text is greater than any number.
+    if(a===null)a=typeof b==='string'?'':0;
+    if(b===null)b=typeof a==='string'?'':0;
+    const rank=v=>typeof v==='number'?0:typeof v==='string'?1:2,d=rank(a)-rank(b)||(a<b?-1:a>b?1:0);
+    return {'=':!d,'<>':!!d,'<':d<0,'>':d>0,'<=':d<=0,'>=':d>=0}[sign];
+  }
+  // A condition of СУММЕСЛИ and its family: a value, a text like ">=100" or a mask with a star.
+  function matcher(rule){
+    if(typeof rule==='string'){
+      const [,sign,rest]=rule.match(/^(<>|<=|>=|<|>|=)?(.*)$/s),v=/^-?\d+(,\d+)?$/.test(rest)?Number(rest.replace(',','.')):rest;
+      if(sign&&sign!=='=')return x=>(sign==='<>'||typeof x===typeof v)&&compare(x,v,sign);
+      if(typeof v==='string'&&/[*?]/.test(v)){
+        const mask=new RegExp('^'+v.toLowerCase().replace(/[.+^${}()|[\]\\]/g,'\\$&').replaceAll('*','.*').replaceAll('?','.')+'$','s');
+        return x=>typeof x==='string'&&mask.test(x.toLowerCase());
+      }
+      return x=>x!==null&&x!==''&&fold(x)===fold(v);
+    }
+    return x=>typeof x===typeof rule&&x===rule;
+  }
+  const flat=args=>args.flatMap(a=>a?.table?a.table.flat():[a]);
+  const alarm=list=>{for(const v of list)if(v instanceof Fault)throw v;return list;};
+  const numbers=args=>alarm(flat(args)).filter(v=>typeof v==='number');
+  const column=a=>a?.table?a.table.flat():fail(errors.value);
+  const total=list=>list.reduce((a,b)=>a+b,0);
+  const mean=list=>list.length?total(list)/list.length:fail(errors.zero);
+  // The rows of a range where every pair «range; condition» holds.
+  function chosen(pairs){
+    const ranges=pairs.filter((_,i)=>i%2===0).map(column),rules=pairs.filter((_,i)=>i%2).map(matcher);
+    if(ranges.some(r=>r.length!==ranges[0].length))fail(errors.value);
+    return ranges[0].map((_,i)=>ranges.every((r,k)=>rules[k](r[i])));
+  }
+  function picked(range,flags){
+    const list=column(range);
+    return alarm(list.filter((_,i)=>flags[i])).filter(v=>typeof v==='number');
+  }
+  const calls={
+    СУММ:a=>total(numbers(a)),
+    СРЗНАЧ:a=>mean(numbers(a)),
+    СЧЁТ:a=>flat(a).filter(v=>typeof v==='number').length,
+    МИН:a=>{const n=numbers(a);return n.length?Math.min(...n):0;},
+    МАКС:a=>{const n=numbers(a);return n.length?Math.max(...n):0;},
+    ОКРУГЛ:([v,n=0])=>{const k=10**number(n);return Math.sign(number(v))*Math.round(Math.abs(number(v))*k*(1+1e-12))/k;},
+    СЧЁТЕСЛИ:([range,rule])=>chosen([range,rule]).filter(Boolean).length,
+    СУММЕСЛИ:([range,rule,sum=range])=>total(picked(sum,chosen([range,rule]))),
+    СРЗНАЧЕСЛИ:([range,rule,sum=range])=>mean(picked(sum,chosen([range,rule]))),
+    СЧЁТЕСЛИМН:a=>chosen(a).filter(Boolean).length,
+    СУММЕСЛИМН:([sum,...pairs])=>{const flags=chosen(pairs);return column(sum).length===flags.length?total(picked(sum,flags)):fail(errors.value);},
+    // An exact search looks at every row. The loose one trusts that the first column is sorted
+    // and takes the last key that is not greater.
+    ВПР:([key,area,place,loose=true])=>{
+      const table=area?.table||fail(errors.value),k=number(place);
+      if(k<1)fail(errors.value);
+      if(k>table[0].length)fail(errors.ref);
+      let row=-1;
+      if(!number(loose))row=table.findIndex(r=>r[0]!==null&&compare(r[0],key,'='));
+      else for(let a=0,b=table.length-1;a<=b;){
+        const mid=(a+b)>>1;
+        if(table[mid][0]!==null&&compare(table[mid][0],key,'<=')){row=mid;a=mid+1;}else b=mid-1;
+      }
+      return row<0?fail(errors.none):table[row][k-1];
+    },
+    СТРОЧН:([v])=>String(v??'').toLowerCase(),
+    СЖПРОБЕЛЫ:([v])=>String(v??'').trim().replace(/ +/g,' ')
+  };
+  // The value of a formula written in the cell `home` of a sheet, which is a list of rows.
+  function evaluate(text,sheet,home=''){
+    const list=read(text.replace(/^=/,''));
+    let at=0;
+    const next=sign=>list[at]?.sign===sign&&!!++at,need=sign=>next(sign)||fail(errors.name);
+    function take(row,col){
+      if(name(row,col)===home)fail(errors.ref);
+      const v=sheet[row]?.[col];
+      if(typeof v!=='string'||v[0]!=='=')return v===undefined||v===''?null:v;
+      return evaluate(v,sheet,name(row,col));
+    }
+    function area(from,to){
+      const [r,c]=spot(from),[R,C]=spot(to),out=[];
+      if(!r&&!R&&from===to)return take(r,c);
+      for(let i=Math.min(r,R);i<=Math.max(r,R);i++){
+        out.push([]);
+        for(let j=Math.min(c,C);j<=Math.max(c,C);j++){
+          let v;
+          // A fault inside a range waits there: a search for errors may still use it.
+          try{v=take(i,j);}catch(e){if(!(e instanceof Fault)||name(i,j)===home)throw e;v=e;}
+          out.at(-1).push(v);
+        }
+      }
+      return {table:out};
+    }
+    const single=v=>v?.table?fail(errors.value):v;
+    function atom(){
+      const t=list[at++];
+      if(!t)fail(errors.name);
+      if('v' in t)return t.v;
+      if(t.cell)return t.end?area(t.cell,t.end):take(...spot(t.cell));
+      if(t.sign==='('){const v=both();need(')');return v;}
+      if(t.sign==='-')return -number(single(power()));
+      if(!t.word)fail(errors.name);
+      if(['ИСТИНА','ЛОЖЬ'].includes(t.word)&&list[at]?.sign!=='(')return t.word==='ИСТИНА';
+      if(t.word!=='ЕСЛИ'&&t.word!=='ЕСЛИОШИБКА'&&!calls[t.word]||!next('('))fail(errors.name);
+      // The branches of a condition are read as text first: only one of them is counted.
+      const args=[];
+      if(!next(')')){
+        do{
+          const from=at;
+          let v;
+          try{v=both();}catch(e){
+            if(!(e instanceof Fault)||!t.word.startsWith('ЕСЛИ'))throw e;
+            v=e;at=from;
+            for(let deep=0;at<list.length&&(deep||![';',')'].includes(list[at].sign));at++)deep+=list[at].sign==='('?1:list[at].sign===')'?-1:0;
+          }
+          args.push(v);
+        }while(next(';'));
+        need(')');
+      }
+      const sure=v=>{if(v instanceof Fault)throw v;return v===undefined?0:single(v);};
+      if(t.word==='ЕСЛИОШИБКА')return args[0] instanceof Fault?sure(args[1]):single(args[0]);
+      if(t.word==='ЕСЛИ'){
+        const test=sure(args[0]);
+        if(typeof test==='string')fail(errors.value);
+        return test?sure(args[1]):args.length>2?sure(args[2]):false;
+      }
+      if(!args.length)fail(errors.none);
+      return calls[t.word](args);
+    }
+    function power(){let v=atom();while(next('%'))v=number(single(v))/100;return v;}
+    function chain(part,signs){
+      return ()=>{
+        let v=part();
+        while(list[at]&&signs[list[at].sign]){const act=signs[list[at++].sign];v=act(single(v),single(part()));}
+        return v;
+      };
+    }
+    const product=chain(power,{'*':(a,b)=>number(a)*number(b),'/':(a,b)=>number(b)?number(a)/number(b):fail(errors.zero)});
+    const sum=chain(product,{'+':(a,b)=>number(a)+number(b),'-':(a,b)=>number(a)-number(b)});
+    const joined=chain(sum,{'&':(a,b)=>String(a??'')+String(b??'')});
+    const both=chain(joined,Object.fromEntries(['=','<>','<','>','<=','>='].map(s=>[s,(a,b)=>compare(a,b,s)])));
+    const v=single(both());
+    if(at<list.length)fail(errors.name);
+    return typeof v==='number'?Number(v.toPrecision(12)):v;
+  }
+  // The same without exceptions: a fault becomes its code, as a cell would show it.
+  function value(text,sheet,home){
+    try{return evaluate(text,sheet,home);}
+    catch(e){if(e instanceof Fault)return {error:e.message};throw e;}
+  }
+  // A formula written in the first cell of a range and dragged through all of it.
+  function fill(text,sheet,range){
+    const [from,to=from]=range.split(':'),[r,c]=spot(from),[R]=spot(to);
+    return Array.from({length:R-r+1},(_,i)=>value(drag(text,i),sheet,name(r+i,c)));
+  }
+  // A pivot table: what stands in the rows and the columns, what is counted and how.
+  const ways={Сумма:total,Среднее:mean,Количество:list=>list.length,Максимум:list=>Math.max(...list)};
+  function pivot([heads,...rows],{row,column:across='',value:what,way}){
+    const at=h=>heads.indexOf(h),keys=k=>[...new Set(rows.map(r=>r[at(k)]))].sort((a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'ru'));
+    const cell=list=>{
+      const v=list.map(r=>r[at(what)]);
+      if(!v.length)return null;
+      return way!=='Количество'&&v.some(x=>typeof x!=='number')?0:ways[way](v);
+    };
+    const own=keys(row),tops=across?keys(across):[];
+    const sum=Number(way==='Среднее'||way==='Максимум'?0:1);
+    const body=own.map(k=>{
+      const mine=rows.filter(r=>r[at(row)]===k);
+      return [k,...tops.map(t=>cell(mine.filter(r=>r[at(across)]===t))),...(!across||sum?[cell(mine)]:[])];
+    });
+    const all=['Итого',...tops.map(t=>cell(rows.filter(r=>r[at(across)]===t))),...(!across||sum?[cell(rows)]:[])];
+    return {heads:[row,...tops,...(!across?[way]:sum?['Итого']:[])],rows:body,total:all};
+  }
+  return {value,fill,drag,pivot,spot,name,errors};
+})();
+if(typeof module!=='undefined')module.exports=Cells;
+
+</script>
+<script>
+'use strict';
+
+// A small database that understands enough SQL for the work tasks: SELECT, JOIN, WHERE,
+// GROUP BY, HAVING, ORDER BY, LIMIT and CASE. It counts for real and is as strict as
+// PostgreSQL, so a wrong query brings wrong rows or a plain message, as it would at work.
+const Query=(()=>{
+  class Fault extends Error{}
+  const fail=text=>{throw new Fault(text);};
+  const words='SELECT DISTINCT FROM JOIN LEFT INNER ON WHERE AND OR NOT GROUP ORDER BY HAVING LIMIT AS ASC DESC IN BETWEEN IS NULL LIKE CASE WHEN THEN ELSE END'.split(' ');
+  const totals=['COUNT','SUM','AVG','MIN','MAX'],plain=['ROUND','LOWER','UPPER','TRIM','COALESCE'];
+  const token=/\s*(?:(\d+(?:\.\d+)?)|'((?:[^']|'')*)'|([A-Za-z_]\w*)|(<>|!=|<=|>=|[-+*\/=<>(),.;]))/y;
+  function read(text){
+    const out=[];
+    token.lastIndex=0;
+    text=text.trimEnd();
+    while(token.lastIndex<text.length){
+      const from=token.lastIndex,m=token.exec(text);
+      if(!m)fail('Непонятный знак: '+text.slice(from).trim().slice(0,8));
+      const [,number,string,word,sign]=m,big=word?.toUpperCase();
+      out.push(number!==undefined?{number}:string!==undefined?{string:string.replaceAll("''","'")}:
+        word?words.includes(big)?{key:big}:{word}:{sign:sign==='!='?'<>':sign});
+    }
+    return out;
+  }
+  // ---------- The query as a tree ----------
+  function parse(text){
+    const list=read(text);
+    let at=0;
+    const peek=()=>list[at]||{},key=k=>peek().key===k&&!!++at,sign=s=>peek().sign===s&&!!++at;
+    const shown=()=>{const t=peek();return t.key||t.word||t.sign||(t.number??(t.string===undefined?'':"'"+t.string+"'"));};
+    const lost=()=>fail(at<list.length?'Ошибка рядом с '+shown():'Запрос не закончен');
+    const need=ok=>ok||lost(),name=()=>peek().word?list[at++].word:lost();
+    function primary(){
+      const t=peek();
+      if(t.number!==undefined){at++;return {is:'value',v:Number(t.number),real:t.number.includes('.')};}
+      if(t.string!==undefined){at++;return {is:'value',v:t.string};}
+      if(key('NULL'))return {is:'value',v:null};
+      if(sign('(')){const e=either();need(sign(')'));return e;}
+      if(sign('-'))return {is:'minus',a:primary()};
+      if(key('CASE')){
+        const when=[];
+        while(key('WHEN')){const test=either();need(key('THEN'));when.push([test,either()]);}
+        need(when.length);
+        const other=key('ELSE')?either():{is:'value',v:null};
+        need(key('END'));
+        return {is:'case',when,other};
+      }
+      const first=name();
+      if(sign('(')){
+        const call=first.toUpperCase();
+        if(!totals.includes(call)&&!plain.includes(call))fail('Нет такой функции: '+first);
+        if(call==='COUNT'&&sign('*')){need(sign(')'));return {is:'total',call,star:true};}
+        const distinct=key('DISTINCT'),args=[either()];
+        while(sign(','))args.push(either());
+        need(sign(')'));
+        return totals.includes(call)?{is:'total',call,distinct,a:args[0]}:{is:'call',call,args};
+      }
+      if(sign('.'))return {is:'column',table:first,name:name()};
+      return {is:'column',name:first};
+    }
+    const chain=(part,signs)=>()=>{
+      let a=part();
+      while(signs.includes(peek().sign)){const op=list[at++].sign;a={is:'sum',op,a,b:part()};}
+      return a;
+    };
+    const sum=chain(chain(primary,['*','/']),['+','-']);
+    function test(){
+      if(key('NOT'))return {is:'not',a:test()};
+      const a=sum();
+      if(key('IS')){const no=key('NOT');need(key('NULL'));return {is:'empty',a,no};}
+      const no=key('NOT');
+      if(key('IN')){
+        need(sign('('));
+        const set=[sum()];
+        while(sign(','))set.push(sum());
+        need(sign(')'));
+        return {is:'in',a,set,no};
+      }
+      if(key('BETWEEN')){const from=sum();need(key('AND'));return {is:'between',a,from,to:sum(),no};}
+      if(no)lost();
+      if(['=','<>','<','>','<=','>='].includes(peek().sign)){const op=list[at++].sign;return {is:'compare',op,a,b:sum()};}
+      return a;
+    }
+    const logic=(part,word)=>()=>{let a=part();while(key(word))a={is:word==='AND'?'and':'or',a,b:part()};return a;};
+    const either=logic(logic(test,'AND'),'OR');
+    function item(){
+      if(sign('*'))return {star:true};
+      const e=either();
+      return {e,as:key('AS')?name():peek().word?name():''};
+    }
+    const list1=part=>{const out=[part()];while(sign(','))out.push(part());return out;};
+    const source=()=>{const table=name();return {table,as:key('AS')?name():peek().word?name():table};};
+    need(key('SELECT'));
+    const q={distinct:key('DISTINCT'),items:list1(item)};
+    need(key('FROM'));
+    q.from=source();q.joins=[];
+    for(;;){
+      const left=key('LEFT');
+      if(!left)key('INNER');
+      if(!key('JOIN')){if(left)lost();break;}
+      const to=source();
+      need(key('ON'));
+      q.joins.push({...to,left,on:either()});
+    }
+    if(key('WHERE'))q.where=either();
+    if(key('GROUP')){need(key('BY'));q.group=list1(sum);}
+    if(key('HAVING'))q.having=either();
+    if(key('ORDER')){need(key('BY'));q.order=list1(()=>{const e=sum(),desc=key('DESC');if(!desc)key('ASC');return {e,desc};});}
+    if(key('LIMIT')){need(peek().number!==undefined);q.limit=Number(list[at++].number);}
+    sign(';');
+    if(at<list.length)lost();
+    return q;
+  }
+  // ---------- Values ----------
+  const whole=Number.isInteger;
+  const truth=v=>v===null?null:typeof v==='string'?fail("Текст '"+v+"' ни с чем не сравнили"):typeof v==='number'?v!==0:v;
+  function compare(a,b){
+    if(a===null||b===null)return null;
+    if(typeof a!==typeof b)fail('Число сравнивают с числом, а текст с текстом');
+    return a<b?-1:a>b?1:0;
+  }
+  const signs={'=':d=>d===0,'<>':d=>d!==0,'<':d=>d<0,'>':d=>d>0,'<=':d=>d<=0,'>=':d=>d>=0};
+  const both=(a,b)=>a===false||b===false?false:a===null||b===null?null:true;
+  const any=(a,b)=>a===true||b===true?true:a===null||b===null?null:false;
+  const flip=v=>v===null?null:!v;
+  const digits=v=>typeof v==='number'?v:fail('С текстом так не посчитать');
+  const children=e=>[e.a,e.b,e.from,e.to,e.other,...(e.args||[]),...(e.set||[]),...(e.when||[]).flat()].filter(Boolean);
+  const has=(e,test)=>test(e)||children(e).some(c=>has(c,test));
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  // `base` holds tables: {orders:{columns:['id',…],rows:[[1,…],…]}}. Returns the names of
+  // the columns and the rows of the answer.
+  function run(text,base){
+    const q=parse(text),sources=[];
+    const open=({table,as})=>{
+      const t=Object.hasOwn(base,table)?base[table]:fail('Нет такой таблицы: '+table);
+      if(sources.some(s=>s.as===as))fail('Таблица '+as+' названа дважды');
+      sources.push({as,table:t,real:t.columns.map((_,i)=>t.rows.some(r=>typeof r[i]==='number'&&!whole(r[i])))});
+      return t.rows;
+    };
+    // The place of a column: the number of its table and of the column there.
+    function locate({table,name}){
+      const found=sources.flatMap((s,i)=>!table||s.as===table?s.table.columns.flatMap((c,j)=>c===name?[[i,j]]:[]):[]);
+      if(table&&!sources.some(s=>s.as===table))fail('Нет такой таблицы: '+table);
+      if(!found.length)fail('Нет такого столбца: '+(table?table+'.':'')+name);
+      if(found.length>1)fail('Столбец '+name+' есть в двух таблицах');
+      return found[0];
+    }
+    const settle=e=>{if(e.is==='column'&&!e.spot)e.spot=locate(e);children(e).forEach(settle);return e;};
+    // Two whole numbers divide into a whole one, as in most databases.
+    const real=e=>e.is==='value'?!!e.real:e.is==='column'?sources[e.spot[0]].real[e.spot[1]]:e.is==='total'?e.call==='AVG'||e.call!=='COUNT'&&real(e.a):
+      e.is==='call'?e.call==='ROUND'||e.args.some(real):children(e).some(real);
+    function count(e,row,group){
+      const v=x=>count(x,row,group);
+      switch(e.is){
+        case 'value':return e.v;
+        case 'column':return row[e.spot[0]]?row[e.spot[0]][e.spot[1]]??null:null;
+        case 'minus':return v(e.a)===null?null:-digits(v(e.a));
+        case 'sum':{
+          const a=v(e.a),b=v(e.b);
+          if(a===null||b===null)return null;
+          digits(a);digits(b);
+          if(e.op==='/')return !b?fail('На ноль делить нельзя'):real(e.a)||real(e.b)?a/b:Math.trunc(a/b);
+          return e.op==='+'?a+b:e.op==='-'?a-b:a*b;
+        }
+        case 'compare':{const d=compare(v(e.a),v(e.b));return d===null?null:signs[e.op](d);}
+        case 'and':return both(truth(v(e.a)),truth(v(e.b)));
+        case 'or':return any(truth(v(e.a)),truth(v(e.b)));
+        case 'not':return flip(truth(v(e.a)));
+        case 'empty':return (v(e.a)===null)!==e.no;
+        case 'in':{const a=v(e.a),r=e.set.map(x=>compare(a,v(x))).map(d=>d===null?null:!d).reduce(any,false);return e.no?flip(r):r;}
+        case 'between':{const a=v(e.a),r=both(...[[e.from,'>='],[e.to,'<=']].map(([x,s])=>{const d=compare(a,v(x));return d===null?null:signs[s](d);}));return e.no?flip(r):r;}
+        case 'case':{const hit=e.when.find(([test])=>truth(v(test)));return v(hit?hit[1]:e.other);}
+        case 'call':{
+          const [a,b]=e.args.map(v);
+          if(e.call==='COALESCE')return e.args.map(v).find(x=>x!==null)??null;
+          if(a===null)return null;
+          if(e.call==='ROUND'){const k=10**(b??0),n=digits(a);return Math.sign(n)*Math.round(Math.abs(n)*k*(1+1e-12))/k;}
+          return e.call==='LOWER'?String(a).toLowerCase():e.call==='UPPER'?String(a).toUpperCase():String(a).trim();
+        }
+        default:{
+          if(e.star)return group.length;
+          let list=group.map(r=>count(e.a,r)).filter(x=>x!==null);
+          if(e.distinct)list=[...new Set(list)];
+          if(e.call==='COUNT')return list.length;
+          if(!list.length)return null;
+          if(e.call==='MIN'||e.call==='MAX')return list.reduce((a,b)=>(e.call==='MIN')===(compare(a,b)<0)?a:b);
+          const sum=list.reduce((a,b)=>a+digits(b),0);
+          return e.call==='SUM'?sum:sum/list.length;
+        }
+      }
+    }
+    // ---------- The rows, step by step ----------
+    let rows=open(q.from).map(r=>[r]);
+    for(const j of q.joins){
+      const more=open(j);
+      settle(j.on);
+      rows=rows.flatMap(row=>{
+        const hits=more.map(r=>[...row,r]).filter(r=>truth(count(j.on,r))===true);
+        return hits.length||!j.left?hits:[[...row,null]];
+      });
+    }
+    const total=e=>has(e,x=>x.is==='total');
+    if(q.where){
+      if(total(q.where))fail('В WHERE нет места для '+(function f(e){return e.is==='total'?e.call:children(e).map(f).find(Boolean);})(q.where)+'. Итоги проверяет HAVING');
+      settle(q.where);rows=rows.filter(r=>truth(count(q.where,r))===true);
+    }
+    // A star stands for all columns of all tables.
+    const items=q.items.flatMap(i=>i.star?sources.flatMap(s=>s.table.columns.map(name=>({e:{is:'column',table:s.as,name},as:name}))):[i]);
+    items.forEach(i=>settle(i.e));
+    const named=e=>e.is==='column'&&!e.table?items.find(i=>i.as===e.name):undefined;
+    // GROUP BY and ORDER BY may use a name given in SELECT, a real column comes first.
+    const known=e=>sources.some(s=>s.table.columns.includes(e.name));
+    const group=(q.group||[]).map(e=>settle(named(e)&&!known(e)?named(e).e:e));
+    const order=(q.order||[]).map(({e,desc})=>({e:named(e)?named(e).e:settle(e),desc}));
+    if(q.having)settle(q.having);
+    let sets=rows.map(r=>[r,null]);
+    if(q.group||q.having||items.some(i=>total(i.e))||order.some(o=>total(o.e))){
+      const bare=e=>{delete e.table;children(e).forEach(bare);return e;},copy=e=>bare(structuredClone(e)),keys=group.map(copy);
+      const loose=e=>keys.some(k=>same(k,copy(e)))||e.is==='total'?null:e.is==='column'?e.name:children(e).map(loose).find(Boolean)||null;
+      for(const e of [...items.map(i=>i.e),...(q.having?[q.having]:[]),...order.map(o=>o.e)]){
+        const name=loose(e);
+        if(name)fail(q.group?'Столбца '+name+' нет в GROUP BY':'Рядом с итогом столбцу '+name+' нужен GROUP BY');
+      }
+      if(group.some(total))fail('По итогам группировать нельзя');
+      const map=new Map(q.group?[]:[['',rows]]);
+      if(q.group)for(const r of rows){const k=JSON.stringify(group.map(e=>count(e,r)));map.set(k,[...(map.get(k)||[]),r]);}
+      sets=[...map.values()].map(list=>[list[0]||[],list]);
+      if(q.having)sets=sets.filter(([r,g])=>truth(count(q.having,r,g))===true);
+    }
+    // Empty values go first, as in SQLite.
+    const less=(a,b)=>a===null||b===null?(a===null?0:1)-(b===null?0:1):compare(a,b);
+    let out=sets.map(([r,g])=>({row:items.map(i=>count(i.e,r,g)),by:order.map(o=>count(o.e,r,g))}));
+    if(q.distinct)out=out.filter((o,i)=>out.findIndex(p=>same(p.row,o.row))===i);
+    if(order.length)out=out.map((o,i)=>[o,i]).sort(([a,i],[b,j])=>order.map((o,k)=>less(a.by[k],b.by[k])*(o.desc?-1:1)).find(Boolean)||i-j).map(([o])=>o);
+    if(q.limit!==undefined)out=out.slice(0,q.limit);
+    const tidy=v=>typeof v==='number'?Number(v.toPrecision(12)):typeof v==='boolean'?Number(v):v;
+    const title=({e,as})=>as||(e.is==='column'?e.name:e.is==='total'||e.is==='call'?e.call.toLowerCase():'?');
+    return {columns:items.map(title),rows:out.map(o=>o.row.map(tidy)),ordered:!!order.length};
+  }
+  // The answer or a message in plain words.
+  function ask(text,base){
+    try{return run(text,base);}
+    catch(e){if(e instanceof Fault)return {error:e.message};throw e;}
+  }
+  return {ask};
+})();
+if(typeof module!=='undefined')module.exports=Query;
+
+</script>
+<script>
+'use strict';
+
+// A line of work with gaps: a formula, a query, a pivot table or the plan of a report.
+// In a task the gap is written as [right|wrong|wrong]. The filled line is counted for real
+// and the answer is compared with the answer of the right line, not with its words.
+const Line=(()=>{
+  const node=typeof module!=='undefined';
+  const cells=node?require('./cells.js'):Cells,query=node?require('./query.js'):Query;
+  // The line as pieces of text and numbered gaps.
+  function split(line){
+    let n=0;
+    return line.split(/(\[[^\]]+\])/).filter(Boolean).map(s=>s[0]==='['&&s.includes('|')?{gap:n++,options:s.slice(1,-1).split('|')}:{text:s});
+  }
+  const gaps=line=>split(line).filter(p=>p.options).map(p=>p.options);
+  const right=line=>gaps(line).map(list=>list[0]);
+  const write=(line,picks)=>split(line).map(p=>p.options?picks[p.gap]:p.text).join('');
+  // «Строки: Источник» of a pivot table or a report as a record.
+  const fields=text=>Object.fromEntries(text.split('\n').map(row=>{const i=row.indexOf(': ');return [row.slice(0,i),row.slice(i+2)];}));
+  // What the line gives: cells of the sheet, a table, the plan of a report or an error.
+  function run(q,picks){
+    const text=write(q.line,picks);
+    if(q.base){
+      const {error,columns,rows,ordered}=query.ask(text,q.base);
+      return error?{error}:{heads:columns,rows,ordered};
+    }
+    if(q.kind==='pivot'){
+      const f=fields(text);
+      return cells.pivot(q.sheet,{row:f['Строки'],column:f['Столбцы']==='пусто'?'':f['Столбцы'],value:f['Значения'],way:f['Считать']});
+    }
+    if(q.kind==='report')return {plan:fields(text)};
+    return {cells:cells.fill(text,q.sheet,q.target)};
+  }
+  const plain=v=>typeof v==='number'?Number(v.toPrecision(9)):v;
+  // The order of rows matters only when the right query asks for it.
+  function same(a,b){
+    if(a.error||b.error)return a.error===b.error;
+    if(a.plan||a.cells)return JSON.stringify(a.plan||a.cells.map(plain))===JSON.stringify(b.plan||b.cells.map(plain));
+    const text=({rows,total})=>{const list=[...rows,...total?[total]:[]].map(r=>JSON.stringify(r.map(plain)));return JSON.stringify(b.ordered?list:list.sort());};
+    return text(a)===text(b);
+  }
+  const good=(q,picks)=>same(run(q,picks),run(q,right(q.line)));
+  // The first gap whose change alone would not hurt is fine. The rest is what went wrong.
+  const wrong=(q,picks)=>right(q.line).findIndex((v,i)=>v!==picks[i]);
+  // Every way to fill the gaps that gives the right answer.
+  function ways(q){
+    const all=gaps(q.line).reduce((rows,list)=>rows.flatMap(r=>list.map(v=>[...r,v])),[[]]);
+    return all.filter(picks=>good(q,picks));
+  }
+  return {split,gaps,right,write,fields,run,same,good,wrong,ways};
+})();
+if(typeof module!=='undefined')module.exports=Line;
+
+</script>
+<script>
+'use strict';
+
 // One task on the desk, whatever the room it lies in: a number typed on the keypad,
-// a formula built from data cards, a point on a chart or one of several answers.
+// a formula built from data cards, a point on a chart, one of several answers or
+// a line of work with gaps, which is a formula of a spreadsheet, a query or a report.
 const Sheet=(()=>{
-  const Calculator=typeof module!=='undefined'?require('./formula.js'):Formula;
+  const Calculator=typeof module!=='undefined'?require('./formula.js'):Formula,Work=typeof module!=='undefined'?require('./line.js'):Line;
   // A share may be entered as 0,8 or as 80, both mean 80%. The same goes for an index in points.
   const near=(v,a)=>Math.abs(v-a)<=Math.max(.005,Math.abs(a)*1e-6);
   const shares=['%','п.'];
@@ -678,17 +1209,21 @@ const Sheet=(()=>{
     };
   }
   return class Sheet{
-    constructor(task){this.one=task;this.reset();}
+    constructor(task,random=Math.random){this.one=task;this.random=random;this.reset();}
     static get card(){return card;}
     static get problem(){return problem;}
     static get many(){return many;}
     static get matches(){return matches;}
     get task(){return this.one;}
-    get way(){const {cards,point,items}=this.task;return cards?'formula':point?'point':items?'choice':'number';}
+    get way(){const {cards,point,items,line}=this.task;return line?'line':cards?'formula':point?'point':items?'choice':'number';}
     get waiting(){return !this.checked;}
     reset(){
       this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;
       this.formula=new Calculator();this.drafts=[];this.turn=0;this.trail='';
+      // The words for every gap in a random order, the chosen ones and what the line gave.
+      const gaps=this.task?.line?Work.gaps(this.task.line):[];
+      this.words=gaps.map(list=>list.map(word=>[this.random(),word]).sort((a,b)=>a[0]-b[0]).map(([,word])=>word));
+      this.picks=gaps.map(()=>'');this.gap=0;this.result=null;this.view=0;
     }
     digit(c){
       if(this.way!=='number'||!this.waiting)return;
@@ -716,8 +1251,28 @@ const Sheet=(()=>{
       else this.trail+=key;
       return true;
     }
+    // Put a word into the open gap and go on to the next empty one.
+    fill(k){
+      const word=this.words[this.gap]?.[k];
+      if(this.way!=='line'||!this.waiting||word===undefined)return false;
+      // The page of a report changes with every word, any other answer waits for a new run.
+      this.picks[this.gap]=word;this.result=null;this.view=this.task.kind==='report'?-1:0;
+      const n=this.picks.length,next=this.picks.map((_,i)=>(this.gap+1+i)%n).find(i=>!this.picks[i]);
+      if(next!==undefined)this.gap=next;
+      return true;
+    }
+    open(gap){
+      if(this.way!=='line'||!this.waiting||!(gap in this.picks))return false;
+      this.gap=gap;return true;
+    }
+    // The first gap with a wrong word. The table shows what it leads to.
+    get slip(){return this.way==='line'?Work.wrong(this.task,this.picks):-1;}
     // What to touch next on the way to the answer, while the player follows it.
     get next(){
+      if(this.way==='line'){
+        const {slip}=this;
+        return !this.waiting?'':slip<0?'check':slip===this.gap?'chip-'+this.words[slip].indexOf(Work.right(this.task.line)[slip]):'gap-'+slip;
+      }
       const way=(this.task.path||'').replaceAll('M','1000'),{trail}=this;
       if(!way||!this.waiting||!way.startsWith(trail))return '';
       if(trail===way)return 'check';
@@ -728,11 +1283,14 @@ const Sheet=(()=>{
       return 'key-'+c;
     }
     // Another attempt at the same task. The formula stays, so one slip is easy to mend.
-    again(){this.checked=this.good=false;this.input='';}
+    again(){this.checked=this.good=false;this.input='';if(this.way==='line')this.gap=Math.max(0,this.slip);}
     submit(choice=this.input){
       if(!this.waiting)return undefined;
       const q=this.task,way=this.way;
-      if(way==='formula'){
+      if(way==='line'){
+        if(this.picks.some(word=>!word)){this.gap=this.picks.indexOf('');return undefined;}
+        this.result=Work.run(q,this.picks);this.good=Work.good(q,this.picks);this.view=-1;choice=this.picks.join(' ');
+      }else if(way==='formula'){
         const v=this.formula.value;
         if(v===undefined)return undefined;
         this.good=matches(v,q);choice=Calculator.format(v);
@@ -750,6 +1308,7 @@ const Sheet=(()=>{
     get trap(){
       const {traps,replies,items,answer,unit}=this.task;
       if(!this.picked||this.good)return '';
+      if(this.way==='line')return replies?.[this.slip]?.[this.picks[this.slip]]||'';
       if(items)return replies?.[this.picked]||'';
       const v=this.formula.value;
       return v===undefined||!traps?'':traps.find(([wrong])=>wrong!==answer&&matches(v,{answer:wrong,unit}))?.[1]||'';
@@ -2113,6 +2672,614 @@ if(typeof module!=='undefined')module.exports=Archive;
   <script>
 'use strict';
 
+// Work on the computer of the first three companies: spreadsheets. Each shift is five
+// letters from the boss, and every letter brings one new thing. In a line the gap is
+// [right|wrong|wrong], 'replies' has one record per gap with an answer to every wrong word.
+const WorkSheets=(()=>{
+  const ad=['Площадка','Показы','Клики','Расход'];
+  const ads=[['Поиск',10000,500,15000],['Соцсети',40000,800,12000],['Карты',10000,400,8000],['Баннеры',100000,300,15000]];
+  const all=['Итого',160000,2000,50000];
+  // Format, time of the day, reach, reactions, requests of eight posts.
+  const posts=[['Фото','Утро',2000,100,4],['Видео','Вечер',5000,450,20],['Текст','Утро',1000,30,1],['Видео','Утро',3000,240,5],
+    ['Фото','Вечер',2500,150,6],['Видео','Вечер',4000,360,18],['Текст','Утро',1500,30,2],['Видео','Утро',3000,150,7]];
+  const beside=(rows,...right)=>rows.map((r,i)=>[...r,'',...(right[i]||[])]);
+  return [
+    // ---------- 1. Ping-Pong Media ----------
+    {title:'Суммы и доли',can:'складывать столбцы, считать доли и закреплять ячейку знаком $',tool:'Таблицы',file:'Реклама',tasks:[
+      {title:'Сколько потратили',letter:'Стажёр! Неделя закрыта. Сколько мы отдали за рекламу? Жду одну цифру.',
+        learn:['СУММ','Складывает все числа диапазона. Запись D2:D5 читают так: от D2 до D5.','SUM'],
+        text:'Посчитай весь расход в ячейке D6.',
+        sheet:[ad,...ads,['Итого',160000,2000,'']],target:'D6',
+        line:'=[СУММ|СРЗНАЧ|СЧЁТ]([D2:D5|C2:C5|D2:D6])',asks:['Что сделать с числами','Какие ячейки взять'],
+        replies:[{СРЗНАЧ:'Это средний расход на площадку. Нужен общий.',СЧЁТ:'Формула узнала, сколько в столбце чисел. Складывает их СУММ.'},
+          {'C2:C5':'Это клики. Расход стоит в столбце D.','D2:D6':'D6 попала в сумму самой себя. Остановись на строке выше.'}],
+        why:'За неделю ушло 50 000 ₽. Поправишь расход в таблице, и сумма пересчитается сама.'},
+      {title:'Где кликают охотнее',letter:'Баннеров показали больше всего. А толку? Дайте CTR по каждой площадке.',
+        learn:['Протянуть вниз','Формулу пишут один раз и тянут за угол. Строкой ниже C2 сама станет C3.',''],
+        text:'Напиши CTR для первой строки. Остальные заполнятся сами.',
+        sheet:[[...ad,'CTR'],...ads],target:'E2:E5',formats:{E:'%'},
+        line:'=[C2|D2|B2]/[B2|C2|D2]',asks:['Что делим','На что делим'],
+        replies:[{D2:'Это деньги. CTR сравнивает клики с показами.',B2:'Показы стоят в CTR внизу дроби.'},
+          {C2:'Клики стоят наверху. Внизу нужны показы.',D2:'Расход для CTR не нужен.'}],
+        why:'Поиск даёт 5%, баннеры 0,3%. Показов у баннеров вдесятеро больше, а кликов меньше.'},
+      {title:'Кто съел бюджет',letter:'Какую часть денег забирает каждая площадка? Через час совет.',
+        learn:['Знак $','При протягивании ссылки едут вниз. Доллар держит строку: D$6 останется на месте.',''],
+        text:'Раздели расход каждой площадки на общий расход.',
+        sheet:[[...ad,'Доля'],...ads,all],target:'E2:E5',formats:{E:'%'},
+        line:'=[D2|D$2|C2]/[D$6|D6|D$5]',asks:['Что делим','На что делим'],
+        replies:[{D$2:'Доллар нужен внизу дроби. Наверху у каждой строки свой расход.',C2:'Это клики. Долю бюджета считают от расхода.'},
+          {D6:'Первая строка верная, а дальше ссылка уехала на пустые ячейки.',D$5:'В D5 расход баннеров. Общий стоит в D6.'}],
+        why:'Поиск и баннеры забрали по 30%. Кликов у баннеров меньше всех, есть о чём спросить.'},
+      {title:'Один CTR на всех',letter:'В отчёт нужен общий CTR. Только честный, прошлый был красивее правды.',
+        learn:['Итог для процентов','У каждого процента своё число показов. Общий считают заново, из исходных столбцов.',''],
+        text:'Посчитай общий CTR в ячейке E6.',
+        sheet:[[...ad,'CTR'],...ads.map((r,i)=>[...r,'=C'+(i+2)+'/B'+(i+2)]),[...all,'']],target:'E6',formats:{E:'%'},
+        line:'=[СУММ|СРЗНАЧ|МИН]([C2:C5|E2:E5|D2:D5])/[СУММ(B2:B5)|СЧЁТ(E2:E5)|D6]',asks:['Что сделать','С какими ячейками','На что делим'],
+        replies:[{СРЗНАЧ:'Среднее не знает, что показов у площадок разное число. Складывай.',МИН:'Это одна площадка, самая слабая. Нужны все.'},
+          {'E2:E5':'Проценты не складывают. Возьми клики.','D2:D5':'Это расход. CTR считают из кликов и показов.'},
+          {'СЧЁТ(E2:E5)':'Так все площадки весят одинаково. Дели на показы.',D6:'Это расход. Внизу нужны показы.'}],
+        why:'2 000 кликов на 160 000 показов, это 1,25%. Среднее из четырёх процентов дало бы 2,8%. Красиво, но неправда.'},
+      {title:'Куда добавить денег',letter:'Нашлось ещё 10 000 ₽. Покажите, где клик дешевле, и решим.',
+        learn:['Сравнить с итогом','Протяни формулу и на строку «Итого». Сразу видно, кто лучше среднего.',''],
+        text:'Посчитай цену клика для площадок и для итога.',
+        sheet:[[...ad,'CPC'],...ads,all],target:'E2:E6',
+        line:'=[D2|D$2|D$6]/[C2|C$6|B2]',asks:['Что делим','На что делим'],
+        replies:[{D$2:'С долларом расход поиска попадёт в каждую строку.',D$6:'Это общий расход. У каждой строки свой.'},
+          {C$6:'Это все клики сразу. Здесь доллар лишний.',B2:'Это показы. Нужна цена клика.'}],
+        why:'В среднем клик стоит 25 ₽. Соцсети и карты дешевле, поиск и баннеры дороже.',
+        next:{text:'Клик дешевле всего в соцсетях. Что ответишь про 10 000 ₽?',
+          items:['Часть отдам соцсетям и проверю, покупают ли эти люди','Всё в соцсети, дешевле 15 ₽ клик не найти','Всё в баннеры, у них больше всего показов'],
+          why:'Дешёвый клик ещё не заказ. Добавляем понемногу и смотрим, что люди делают дальше.',
+          replies:['Дешёвый клик не обещает покупку. Сначала проверь.','Показов много, а клик там самый дорогой.']}}
+    ]},
+    // ---------- 2. Purr Social ----------
+    {title:'Условия',can:'считать и складывать по условию и подписывать строки через ЕСЛИ',tool:'Таблицы',file:'Посты',tasks:[
+      {title:'Сколько видео',letter:'Мур. Сколько видео мы выложили? Считать на пальцах неудобно, у меня лапки.',
+        learn:['СЧЁТЕСЛИ','Считает ячейки, которые подходят под условие. Слова в формуле пишут в кавычках.','COUNTIF'],
+        text:'Сосчитай посты с форматом «Видео».',
+        sheet:[['Формат','Время','Охват','Реакции'],...posts.map(r=>r.slice(0,4)),['Видео:','','','']],target:'B10',
+        line:'=СЧЁТЕСЛИ([A2:A9|B2:B9|D2:D9];["Видео"|Видео|"Вечер"])',asks:['Где искать','Что искать'],
+        replies:[{'B2:B9':'В столбце B время. Формат стоит в A.','D2:D9':'Это реакции. Формат стоит в A.'},
+          {'Видео':'Без кавычек таблица ищет команду с таким именем и не находит.','"Вечер"':'Спросили про формат, а не про время.'}],
+        why:'Видео четыре из восьми постов. Исправишь формат в строке, и счёт обновится сам.'},
+      {title:'Реакции на видео',letter:'А сколько реакций собрали эти видео? За верный ответ рыбка.',
+        learn:['СУММЕСЛИ','Складывает только строки, где условие верно. Порядок такой: где искать, что искать, что сложить.','SUMIF'],
+        text:'Сложи реакции всех видео.',
+        sheet:[['Формат','Время','Охват','Реакции'],...posts.map(r=>r.slice(0,4)),['Видео:','','','']],target:'D10',
+        line:'=СУММЕСЛИ([A2:A9|D2:D9|B2:B9];["Видео"|"Реакции"|"Фото"];[D2:D9|C2:C9|A2:A9])',asks:['Где искать','Что искать','Что сложить'],
+        replies:[{'D2:D9':'Первым идёт столбец с условием. То, что складываем, стоит в конце.','B2:B9':'В столбце B время, а формат в A.'},
+          {'"Реакции"':'Реакции мы складываем. Искать нужно слово «Видео».','"Фото"':'Это другой формат.'},
+          {'C2:C9':'Это охват. Реакции в столбце D.','A2:A9':'Слова не сложить. Реакции в столбце D.'}],
+        why:'Видео собрали 1 200 реакций. Остальные четыре поста вместе только 310.'},
+      {title:'Одна формула на сводку',letter:'Хочу маленькую сводку: формат и заявки. Формулу напишите один раз.',
+        learn:['Условие из ячейки','Вместо слова в кавычках можно указать ячейку. Тогда формула годится для любой строки.',''],
+        text:'Посчитай заявки по форматам: одна формула на три строки.',
+        sheet:beside([['Формат','Заявки'],...posts.map(r=>[r[0],r[4]])],['Формат','Заявки'],['Видео',''],['Фото',''],['Текст','']),target:'E2:E4',
+        line:'=СУММЕСЛИ([A$2:A$9|A2:A9|B$2:B$9];[D2|D$2|"Видео"];[B$2:B$9|B2:B9|A$2:A$9])',asks:['Где искать','Что искать','Что сложить'],
+        replies:[{'A2:A9':'Диапазон едет вниз вместе с формулой и теряет первую строку. Закрепи его.','B$2:B$9':'В столбце B числа. Форматы стоят в A.'},
+          {D$2:'Закреплённая D2 всегда ищет одно и то же. Здесь доллар лишний.','"Видео"':'Так во всех трёх строках посчитаются видео.'},
+          {'B2:B9':'Диапазон едет вниз. Закрепи его долларом.','A$2:A$9':'Складываем заявки, они в столбце B.'}],
+        why:'Видео принесли 50 заявок, фото 10, тексты 3. Диапазоны стоят на месте, меняется только условие.'},
+      {title:'Что повторить',letter:'ER от 8% радует кота. Такие посты повторим, остальные в архив.',
+        learn:['ЕСЛИ','Проверяет условие. Верно: пишет первый ответ. Неверно: пишет второй.','IF'],
+        text:'Подпиши каждый пост: «Повторить» или «В архив».',
+        sheet:[['Формат','Охват','Реакции','Решение'],...posts.map(r=>[r[0],r[2],r[3]])],target:'D2:D9',
+        line:'=ЕСЛИ([C2/B2|B2/C2|C2][>=|>|<][8%|8|0,8%];"Повторить";"В архив")',asks:['Что проверяем','Как сравниваем','С чем сравниваем'],
+        replies:[{'B2/C2':'ER это реакции, делённые на охват, а не наоборот.',C2:'Это число реакций. Нужна их доля от охвата.'},
+          {'>':'«От 8%» включает и ровно 8%. Знак > такой пост потеряет.','<':'Так в повтор уйдут самые слабые посты.'},
+          {'8':'Без знака % это 800%. Столько не набрал никто.','0,8%':'Лишний ноль. Порог 8%.'}],
+        why:'Повторяем три видео. Порог записан в формуле, и о вкусах больше не спорят.'},
+      {title:'Утро или вечер',letter:'Говорят, вечером видео заходит лучше. Докажите цифрами, или пусть не мяукают.',
+        learn:['СУММЕСЛИМН','Складывает по нескольким условиям сразу. Здесь столбец с числами стоит первым.','SUMIFS'],
+        text:'Сравни заявки с видео вечером и утром.',
+        sheet:beside([['Формат','Время','Заявки'],...posts.map(r=>[r[0],r[1],r[4]])],['Видео','Заявки'],['Вечер',''],['Утро','']),target:'F2:F3',
+        line:'=СУММЕСЛИМН([C$2:C$9|A$2:A$9|B$2:B$9];A$2:A$9;["Видео"|E2|"Вечер"];[B$2:B$9|B2:B9|A$2:A$9];[E2|E$2|"Видео"])',
+        asks:['Что сложить','Какой формат','Где искать время','Какое время'],
+        replies:[{'A$2:A$9':'Первым стоит столбец с числами. Заявки в C.','B$2:B$9':'Время не сложить. Заявки в столбце C.'},
+          {E2:'В E2 время, а столбец A про формат.','"Вечер"':'Это время. В столбце A ищем формат.'},
+          {'B2:B9':'Без доллара диапазон уедет вниз.','A$2:A$9':'Формат уже проверили. Время в столбце B.'},
+          {E$2:'Закреплённая E2 всегда ищет вечер.','"Видео"':'Формат уже проверили. Здесь нужно время.'}],
+        why:'Вечером 38 заявок, утром 12. И там, и там по два видео.',
+        next:{text:'Кот почти поверил. Что предложишь дальше?',
+          items:['Две недели ставить видео вечером и сравнить снова','Перенести на вечер вообще все посты','Снимать вдвое больше видео, время неважно'],
+          why:'Четыре видео это мало. Разница похожа на правду, но её стоит повторить.',
+          replies:['Проверили только видео. Про фото и тексты ответа нет.','Как раз важно: 38 против 12.']}}
+    ]},
+    // ---------- 3. The salon of Madame Funnel ----------
+    {title:'Сводная таблица',can:'подтягивать данные через ВПР и собирать сводную таблицу',tool:'Таблицы',file:'Гости',tasks:[
+      {title:'Откуда гости',letter:'Карты показали коды, а не дороги. Откуда пришёл каждый гость?',
+        learn:['ВПР','Ищет значение в первом столбце справочника и берёт ячейку из той же строки. Ноль в конце просит точное совпадение.','VLOOKUP'],
+        text:'Найди источник каждого гостя по его коду.',
+        sheet:beside([['Гость','Код','Источник'],['Анна','K3',''],['Борис','K1',''],['Вера','K2',''],['Глеб','K4',''],['Дина','K1',''],['Егор','K3','']],
+          ['Код','Источник'],['K1','Поиск'],['K2','Соцсети'],['K3','Письма'],['K4','Карты']),target:'C2:C7',
+        line:'=ВПР([B2|A2|F2];[E$2:F$5|E2:F5|B$2:C$7];[2|1|3];0)',asks:['Что ищем','Где ищем','Какой столбец взять'],
+        replies:[{A2:'В справочнике нет имён. Ищи по коду.',F2:'Это уже ответ. Искать нужно код гостя.'},
+          {'E2:F5':'Справочник уехал вниз и потерял первые строки. Закрепи его.','B$2:C$7':'Это сами гости. Справочник стоит в E и F.'},
+          {'1':'Первый столбец это сам код. Источник во втором.','3':'В справочнике только два столбца.'}],
+        why:'Каждый код нашёл свою строку. Придёт новый гость, протянешь формулу ещё на строку.'},
+      {title:'Незнакомый код',letter:'Один код картам неизвестен. Не выдумывайте, скажите честно.',
+        learn:['ЕСЛИОШИБКА','Если внутри ошибка, пишет твой текст вместо неё. Остальные строки не трогает.','IFERROR'],
+        text:'Вместо ошибки у незнакомого кода напиши «Нет в списке».',
+        sheet:beside([['Гость','Код','Источник'],['Анна','K2',''],['Борис','K3',''],['Вера','K5',''],['Глеб','K1',''],['Дина','K4','']],
+          ['Код','Источник'],['K1','Поиск'],['K2','Соцсети'],['K4','Карты'],['K5','Письма']),target:'C2:C6',
+        line:'=[ЕСЛИОШИБКА|ЕСЛИ](ВПР(B2;E$2:F$5;2;[0|1]);["Нет в списке"|"Поиск"|0])',asks:['Какая функция ловит ошибку','Поиск: 0 точный, 1 примерный','Что написать вместо ошибки'],
+        replies:[{ЕСЛИ:'ЕСЛИ ждёт условие: верно или неверно. Ошибки ловит другая функция.'},
+          {'1':'Примерный поиск взял соседний код и выдал чужой источник за правду.'},
+          {'"Поиск"':'Это догадка. Завтра в неё поверят.','0':'Ноль похож на число. Напиши словами, что кода нет.'}],
+        why:'Кода K3 в справочнике нет. Пустое место заметят и исправят, а неверный источник тихо испортит отчёт.'},
+      {title:'Первая сводная',letter:'Восемь заявок, три дороги. Какая принесла больше золота?',
+        learn:['Сводная таблица','Сама собирает одинаковые строки и считает итоги. Ты решаешь, что поставить в строки и что посчитать.',''],
+        text:'Собери сводную: сколько денег принёс каждый источник.',
+        kind:'pivot',sheet:[['Источник','Товар','Сумма'],['Поиск','Гадание',3000],['Соцсети','Амулет',1200],['Письма','Гадание',3000],['Соцсети','Амулет',1200],
+          ['Поиск','Амулет',1200],['Соцсети','Свечи',600],['Поиск','Гадание',3000],['Соцсети','Свечи',600]],
+        line:'Строки: [Источник|Товар|Сумма]\nЗначения: [Сумма|Источник]\nСчитать: [Сумма|Количество|Среднее]',asks:['Что поставить в строки','Какой столбец считать','Как считать'],
+        replies:[{Товар:'Так видно деньги по товарам. Спросили про источники.',Сумма:'По суммам не видно, откуда пришли деньги.'},
+          {Источник:'Слова не сложить. Считаем столбец с деньгами.'},
+          {Количество:'Это число заявок. А деньги?',Среднее:'Это средняя заявка. Нужны все деньги источника.'}],
+        why:'Поиск принёс 7 200 ₽ тремя заявками, соцсети 3 600 ₽ четырьмя. Письма отстали: одна заявка на 3 000 ₽.'},
+      {title:'Где теряем гостей',letter:'Соцсети приводят толпу, а покупают единицы. На каком шаге они уходят?',
+        learn:['Столбцы сводной','Второй признак ставят в столбцы. Выходит сетка: источник против шага.',''],
+        text:'Собери сетку: источник против шага, на котором гость остановился.',
+        kind:'pivot',sheet:[['Номер','Источник','Шаг'],[1,'Соцсети','1 форма'],[2,'Поиск','3 заказ'],[3,'Соцсети','1 форма'],[4,'Поиск','2 оплата'],[5,'Соцсети','3 заказ'],
+          [6,'Соцсети','2 оплата'],[7,'Поиск','3 заказ'],[8,'Соцсети','1 форма'],[9,'Поиск','1 форма']],
+        line:'Строки: [Источник|Номер]\nСтолбцы: [Шаг|Источник|Номер]\nЗначения: Номер\nСчитать: [Количество|Сумма|Среднее]',asks:['Что поставить в строки','Что поставить в столбцы','Как считать'],
+        replies:[{'Номер':'У каждого гостя свой номер, и строк выйдет девять.'},
+          {Источник:'Источник уже стоит в строках. Не хватает шага.','Номер':'Номер у каждого свой. Сетка расползётся.'},
+          {Сумма:'Сложились номера гостей. Людей считают количеством.',Среднее:'Средний номер гостя ни о чём не говорит.'}],
+        why:'Из пяти гостей соцсетей трое ушли с формы. У поиска до заказа дошли двое из четырёх.',
+        next:{text:'Мадам спрашивает, что чинить первым.',
+          items:['Форму: открою её с телефона, как гость из соцсетей','Оплату, без неё не бывает денег','Соцсети: отключить, оттуда редко покупают'],
+          why:'Больше всего людей теряется на форме. Из соцсетей обычно приходят с телефона, с него и начнём.',
+          replies:['На оплате остановились двое, на форме четверо.','Рано. Починим форму, и покупать станут чаще.']}},
+      {title:'Один крупный заказ',letter:'Амулеты впереди всех по выручке! Заказываем вагон?',
+        learn:['Второй взгляд','Рядом с суммой смотри количество. Сумма не говорит, на скольких покупателях она держится.',''],
+        text:'Проверь, сколько заказов стоит за выручкой каждого товара.',
+        kind:'pivot',sheet:[['День','Товар','Сумма'],['Пн','Амулет',900],['Вт','Гадание',3000],['Вт','Свечи',600],['Ср','Гадание',3000],['Чт','Амулет',12000],['Чт','Гадание',3000],['Пт','Гадание',3000],['Пт','Свечи',600]],
+        line:'Строки: [Товар|День|Сумма]\nЗначения: Сумма\nСчитать: [Количество|Сумма|Среднее]',asks:['Что поставить в строки','Как считать'],
+        replies:[{День:'Так видно дни. Спросили про товары.',Сумма:'По суммам не видно, что именно купили.'},
+          {Сумма:'Выручку мы уже знаем. Сколько заказов её сделали?',Среднее:'Средний чек подскажет, но число заказов скажет прямо.'}],
+        why:'Амулеты: 12 900 ₽ и всего два заказа, один из них на 12 000 ₽. Гадание: 12 000 ₽ и четыре заказа.',
+        next:{text:'Мадам уже звонит на склад. Что скажешь?',
+          items:['Спрос держится на одном покупателе. Спросим, вернётся ли он','Берём вагон, амулеты первые по выручке','Убираем амулеты, их берут редко'],
+          why:'Сумма прячет, из чего она сложена. Гадание покупают четверо, а у амулетов почти все деньги от одного человека.',
+          replies:['Первые из-за одного заказа. Второго такого может не быть.','Рано. Один покупатель уже оставил 12 000 ₽.']}}
+    ]}
+  ];
+})();
+if(typeof module!=='undefined')module.exports=WorkSheets;
+
+</script>
+<script>
+'use strict';
+
+// Work on the computer of the next three companies: the database. The names of tables and
+// columns are English, as they are at work, and 'names' translates them for the header.
+const WorkQueries=(()=>{
+  const table=(columns,...rows)=>({columns:columns.split(' '),rows});
+  const names={id:'номер',day:'день',channel:'канал',amount:'сумма',status:'статус',user_id:'гость',source:'источник',kind:'вид',cost:'расход',orders:'заказы',
+    name:'имя',client_id:'клиент',profit:'прибыль',clients:'клиенты',visits:'визиты',money:'деньги',people:'люди',label:'метка',cpa:'цена заказа',cac:'цена клиента',ltv:'ценность',plan:'решение'};
+  const orders=table('id day channel amount status',
+    [1,'2026-03-01','search',2400,'paid'],[2,'2026-03-01','social',900,'cancelled'],[3,'2026-03-02','email',1500,'paid'],[4,'2026-03-02','search',3200,'paid'],
+    [5,'2026-03-03','social',1800,'paid'],[6,'2026-03-03','search',700,'cancelled'],[7,'2026-03-04','email',2600,'paid'],[8,'2026-03-04','social',4100,'paid']);
+  const visits=table('id user_id source amount',
+    [1,11,'search',null],[2,12,'social',null],[3,11,'search',1200],[4,13,'social',null],[5,12,'social',900],[6,14,'search',2000],[7,13,'social',null],[8,12,'social',null]);
+  const clients=table('id name channel',[1,'Анна','search'],[2,'Борис','social'],[3,'Вера','search'],[4,'Глеб','social'],[5,'Дина','email']);
+  const deals=table('id client_id profit',[1,1,4000],[2,3,2000],[3,1,3000],[4,2,1500],[5,5,2500]);
+  return [
+    // ---------- 4. Data Holding ----------
+    {title:'Запрос SQL',can:'доставать из базы нужные строки и столбцы запросом SQL',tool:'SQL',file:'orders',tasks:[
+      {title:'Первый запрос',letter:'Заказы лежат в базе. Принесите канал и сумму каждого, остальное не нужно.',
+        learn:['SELECT и FROM','SELECT называет столбцы, FROM называет таблицу. Это SQL, язык баз данных. С лидом из воронки у него общие только буквы.',''],
+        text:'Достань из таблицы orders канал и сумму.',base:{orders},names,
+        line:'SELECT [channel, amount|*|channel]\nFROM [orders|channel|amount]',asks:['Какие столбцы','Из какой таблицы'],
+        replies:[{'*':'Звёздочка берёт все столбцы. Просили только два.',channel:'Не хватает суммы, она в столбце amount.'},
+          {channel:'Это столбец. Таблица называется orders.',amount:'Это столбец. Таблица называется orders.'}],
+        why:'Восемь заказов, два столбца. Запрос ничего не меняет в базе, смотреть можно смело.'},
+      {title:'Только оплаченные',letter:'Отменённые заказы портят картину. Уберите их.',
+        learn:['WHERE','Оставляет строки, где условие верно. Слова пишут в одиночных кавычках.',''],
+        text:'Оставь только оплаченные заказы.',base:{orders},names,
+        line:'SELECT channel, amount\nFROM orders\nWHERE [status|channel|paid] = [\'paid\'|paid|\'cancelled\']',asks:['Какой столбец проверить','Чему он равен'],
+        replies:[{channel:'В channel канал. Про оплату говорит status.',paid:'Это значение, а не столбец. Столбец называется status.'},
+          {paid:'Без кавычек база ищет столбец с именем paid.',"'cancelled'":'Так останутся как раз отменённые.'}],
+        why:'Осталось шесть заказов из восьми. Отменённые пропали из ответа, но не из базы.'},
+      {title:'Крупные из поиска',letter:'Покажите оплаченные заказы из поиска от 2 400 ₽. Других не показывайте.',
+        learn:['AND и OR','AND требует, чтобы верны были оба условия. OR хватает любого из них.',''],
+        text:'Найди оплаченные заказы из поиска от 2 400 ₽.',base:{orders},names,
+        line:"SELECT id, amount\nFROM orders\nWHERE status = 'paid'\n  [AND|OR] channel = 'search'\n  [AND|OR] amount [>=|>|<] 2400",asks:['Как связать условия','Как связать условия','Как сравнить сумму'],
+        replies:[{OR:'OR пустил и чужие каналы. Верным должно быть всё сразу.'},{OR:'OR пустил и лишние заказы. Верным должно быть всё сразу.'},
+          {'>':'«От 2 400» включает и ровно 2 400.','<':'Это заказы дешевле порога.'}],
+        why:'Таких заказов два: на 2 400 и 3 200 ₽. Третий заказ из поиска отменили, да и порога он не достал.'},
+      {title:'Тройка лучших',letter:'Три самых крупных оплаченных заказа. По убыванию, пожалуйста.',
+        learn:['ORDER BY и LIMIT','ORDER BY сортирует, DESC ставит большие первыми. LIMIT оставляет столько строк, сколько попросишь.',''],
+        text:'Покажи три самых крупных оплаченных заказа.',base:{orders},names,
+        line:"SELECT channel, amount\nFROM orders\nWHERE status = 'paid'\nORDER BY [amount|channel|id] [DESC|ASC]\nLIMIT [3|1|8]",asks:['По чему сортировать','В каком порядке','Сколько строк оставить'],
+        replies:[{channel:'Это порядок по алфавиту. Сортируй по сумме.',id:'Это порядок по номеру заказа.'},{ASC:'ASC ставит первыми самые мелкие.'},
+          {'1':'Просили три заказа, а не один.','8':'Так вернутся все оплаченные. Просили три.'}],
+        why:'Соцсети 4 100 ₽, поиск 3 200 ₽, почта 2 600 ₽. Без ORDER BY база вернула бы любые три строки.'},
+      {title:'Отчёт за три дня',letter:'С 1 по 3 марта, поиск и почта, только оплаченные, крупные сверху. Соберите запрос целиком.',
+        learn:['IN и BETWEEN','IN ищет значение в списке. BETWEEN берёт промежуток вместе с краями.',''],
+        text:'Оплаченные заказы из поиска и почты с 1 по 3 марта, крупные сверху.',base:{orders},names,
+        line:"SELECT day, channel, amount\nFROM orders\nWHERE status = 'paid'\n  AND channel [IN|=|BETWEEN] ('search', 'email')\n  AND day [BETWEEN|=|IN] '2026-03-01'\n      AND '2026-03-03'\n[ORDER BY|GROUP BY|LIMIT] amount [DESC|ASC]",
+        asks:['Канал из списка','День из промежутка','Порядок строк','Крупные сверху'],
+        replies:[{'=':'Равно сравнивает с одним значением, а тут список.',BETWEEN:'BETWEEN берёт промежуток. Для списка есть другое слово.'},
+          {'=':'Равно возьмёт один день, а их три.',IN:'IN ждёт список в скобках. Для промежутка есть другое слово.'},
+          {'GROUP BY':'Это группировка. Нужна сортировка.',LIMIT:'LIMIT ждёт число строк. Нужна сортировка.'},{ASC:'ASC ставит первыми мелкие.'}],
+        why:'Три заказа: 3 200, 2 400 и 1 500 ₽. Запрос можно сохранить и завтра поменять только даты.',
+        next:{text:'Поиск принёс 5 600 ₽, почта 1 500 ₽. Директор спрашивает, закрывать ли почту.',
+          items:['Рано: тут нет расходов, сравним отдачу каналов','Да, она принесла почти вчетверо меньше','Нет, к почте все привыкли'],
+          why:'Выручка без расходов не говорит, какой канал выгоднее. Для ROAS нужна ещё одна таблица.',
+          replies:['Принесла меньше. А сколько стоила?','Привычка не довод. Нужны расходы.']}}
+    ]},
+    // ---------- 5. Bull Traffic ----------
+    {title:'Группы в SQL',can:'считать итоги по группам и чистить грязные данные',tool:'SQL',file:'visits',tasks:[
+      {title:'Визиты и заказы',letter:'Торги через минуту! Сколько визитов, сколько заказов, сколько денег?',
+        learn:['COUNT и SUM','COUNT(*) считает все строки. COUNT(amount) пропускает пустые, то есть визиты без покупки.',''],
+        text:'Посчитай визиты, заказы и деньги одним запросом.',base:{visits},names,
+        line:'SELECT\n  COUNT([*|amount|visits]) AS visits,\n  COUNT([amount|*|orders]) AS orders,\n  SUM([amount|id|*]) AS money\nFROM visits',asks:['Что считать визитом','Что считать заказом','Что сложить'],
+        replies:[{amount:'Пустые суммы пропали из счёта. Все строки считает звёздочка.',visits:'visits это имя таблицы, внутрь COUNT его не ставят.'},
+          {'*':'Так посчитаются и те, кто ничего не купил.',orders:'Такого столбца нет. Заказ виден по заполненной сумме.'},
+          {id:'Сложились номера строк. Деньги в amount.','*':'Сложить можно только столбец с числами.'}],
+        why:'Восемь визитов, три заказа, 4 100 ₽. Из этих же чисел выходит CR: 3 / 8 = 37,5%.'},
+      {title:'По каждому источнику',letter:'Теперь отдельно по источникам. Живее, рынок не ждёт!',
+        learn:['GROUP BY','Собирает строки с одинаковым значением в одну. Итоги считаются внутри каждой группы.',''],
+        text:'Посчитай визиты и деньги по каждому источнику.',base:{visits},names,
+        line:'SELECT [source|user_id|amount],\n  COUNT(*) AS visits,\n  [SUM(amount)|amount|COUNT(amount)] AS money\nFROM visits\nGROUP BY [source|user_id|id]',asks:['Первый столбец ответа','Деньги группы','По чему собрать группы'],
+        replies:[{user_id:'Спросили про источники, а не про людей.',amount:'Сумма у каждого заказа своя. Группу называет источник.'},
+          {amount:'В группе много сумм. Скажи, что с ними сделать.','COUNT(amount)':'Это число заказов. Нужны деньги.'},
+          {user_id:'Группы и первый столбец должны совпадать.',id:'Так каждый визит сам себе группа.'}],
+        why:'Соцсети: пять визитов и 900 ₽. Поиск: три визита и 3 200 ₽.'},
+      {title:'Люди, а не визиты',letter:'Один и тот же гость зашёл трижды! Сколько там живых людей?',
+        learn:['DISTINCT','COUNT(DISTINCT user_id) считает каждого человека один раз, сколько бы он ни заходил.',''],
+        text:'Посчитай людей в каждом источнике, а не визиты.',base:{visits},names,
+        line:'SELECT source,\n  COUNT(*) AS visits,\n  [COUNT|SUM|MAX]([DISTINCT user_id|user_id|*]) AS people\nFROM visits\nGROUP BY source',asks:['Что сделать','Кого считать'],
+        replies:[{SUM:'Номера людей не складывают. Их считают.',MAX:'Это самый большой номер, а не число людей.'},
+          {user_id:'Гость с тремя визитами посчитан трижды.','*':'Это снова визиты.'}],
+        why:'Пять визитов из соцсетей сделали два человека. CR от визитов и от людей разный, в отчёте пишут, от чего считали.'},
+      {title:'Грязные метки',letter:'Отчёт кричит про пять источников! Откуда пять, если платим мы за два?',
+        learn:['Чистые данные','Для базы Blog, blog и BLOG это три разных слова. LOWER пишет всё строчными, и метки совпадают.',''],
+        text:'Посчитай настоящие заказы по источникам: без повторов и без теста.',
+        base:{orders:table('id source amount kind',[101,'BLOG',1200,'client'],[101,'BLOG',1200,'client'],[102,'blog',900,'client'],[103,'Email',1500,'client'],[104,'email',700,'client'],[105,'blog',1,'test'],[106,'Blog',2000,'client'])},names,
+        line:"SELECT [LOWER(source)|source|id] AS label,\n  COUNT([DISTINCT id|id|*]) AS orders\nFROM orders\nWHERE kind [<>|=] 'test'\nGROUP BY [LOWER(source)|source|id]",asks:['Метка в отчёте','Как считать заказы','Что делать с тестом','По чему собрать группы'],
+        replies:[{source:'Метка ещё грязная. Приведи её к одному виду.',id:'Нужна метка источника, а не номер заказа.'},
+          {id:'Заказ 101 записан дважды и дважды посчитан.','*':'Заказ 101 записан дважды и дважды посчитан.'},
+          {'=':'Остался только тестовый заказ. Его как раз убираем.'},{source:'Для базы это разные слова, и группы разъехались.',id:'Так каждый заказ сам себе группа.'}],
+        why:'Источников два: blog, три заказа, и email, два. До чистки в отчёте было пять меток и лишние заказы.'},
+      {title:'Кто дошёл до торгов',letter:'С мелочью не торгуюсь! Цена заказа там, где заказов хотя бы десять. Дешёвые сверху!',
+        learn:['HAVING','WHERE отбирает строки до группировки. HAVING отбирает уже готовые группы.',''],
+        text:'Посчитай цену заказа там, где заказов от десяти.',
+        base:{ads:table('source day cost orders',['search',1,6000,6],['search',2,4000,4],['social',1,3000,5],['social',2,6000,10],['blog',1,500,1],['email',1,600,8],['email',2,600,4])},names,
+        line:'SELECT source,\n  [SUM(cost) / SUM(orders)|SUM(cost / orders)|AVG(cost)] AS cpa\nFROM ads\nGROUP BY source\n[HAVING|WHERE|LIMIT] SUM(orders) >= 10\nORDER BY cpa [ASC|DESC]',asks:['Цена заказа в группе','Как отобрать группы','Дешёвые сверху'],
+        replies:[{'SUM(cost / orders)':'Сложились цены за разные дни. Сначала суммы, потом деление.','AVG(cost)':'Это средний расход за день, а не цена заказа.'},
+          {WHERE:'WHERE стоит до группировки и итогов ещё не видит.',LIMIT:'LIMIT только обрезает список по числу строк.'},{DESC:'Так сверху окажутся самые дорогие.'}],
+        why:'Почта 100 ₽ за заказ, соцсети 600 ₽, поиск 1 000 ₽. Блог выпал: по одному заказу судить рано.',
+        next:{text:'«Почта в десять раз дешевле поиска! Все деньги туда!» Что ответишь быку?',
+          items:['Почта пишет тем, кого привели другие. Без них база кончится','Верно, переводим в почту весь бюджет','Отключим только поиск, он самый дорогой'],
+          why:'Письма получают люди, которые уже оставили адрес. Новых приводят поиск и соцсети.',
+          replies:['Писем больше, чем адресов в базе, не отправить.','Поиск приводит новых. Сперва узнай, сколько они купят потом.']}}
+    ]},
+    // ---------- 6. The bank of Count Profit ----------
+    {title:'Связь таблиц',can:'соединять таблицы через JOIN и считать CAC и LTV по каналам',tool:'SQL',file:'orders',tasks:[
+      {title:'Чей это заказ',letter:'В заказах только номера клиентов. Имена в другой книге. Сведите их вместе.',
+        learn:['JOIN','Приклеивает к строке одной таблицы подходящую строку другой. ON говорит, что должно совпасть.',''],
+        text:'Подпиши каждый заказ именем клиента.',base:{orders:deals,clients},names,
+        line:'SELECT clients.name, orders.profit\nFROM orders\nJOIN clients\n  ON orders.[client_id|id|profit]\n   = clients.[id|name|channel]',asks:['Что взять из заказа','С чем сравнить у клиента'],
+        replies:[{id:'Совпали номер заказа и номер клиента. Ошибки нет, а заказы достались чужим.',profit:'Сумма с номером клиента не связана.'},
+          {name:'В заказе записан номер клиента, а не имя.',channel:'Номер с каналом не совпадёт.'}],
+        why:'Пять заказов, и у каждого своё имя. Анна купила дважды, поэтому стоит в списке два раза.'},
+      {title:'Прибыль по каналам',letter:'Какой канал кормит банк? Считайте прибыль, а не заказы.',
+        learn:['Короткие имена','Таблице дают прозвище: orders o. Дальше пишут o.profit, и запрос читать легче.',''],
+        text:'Посчитай прибыль каждого канала.',base:{orders:deals,clients},names,
+        line:'SELECT c.[channel|name|id],\n  SUM([o.profit|c.id|o.id]) AS profit\nFROM orders o\nJOIN clients c\n  ON o.client_id = c.id\nGROUP BY [c.channel|c.name|o.id]',asks:['Первый столбец ответа','Что сложить','По чему собрать группы'],
+        replies:[{name:'Это имена. Граф спросил про каналы.',id:'Это номера клиентов. Граф спросил про каналы.'},
+          {'c.id':'Сложились номера клиентов. Прибыль в заказах.','o.id':'Сложились номера заказов. Нужен столбец profit.'},
+          {'c.name':'Группы должны собираться по каналу.','o.id':'Так каждый заказ сам себе группа.'}],
+        why:'Поиск 9 000 ₽, почта 2 500 ₽, соцсети 1 500 ₽. Канал клиента и деньги заказа впервые стоят рядом.'},
+      {title:'Кто не купил',letter:'Кто из клиентов до сих пор ничего не заказал? Напомним о себе. Вежливо.',
+        learn:['LEFT JOIN','Оставляет всех из первой таблицы. Если пары нет, во второй части будет пусто, это NULL.',''],
+        text:'Найди клиентов без единого заказа.',base:{clients,orders:deals},names,
+        line:'SELECT c.name, c.channel\nFROM clients c\n[LEFT JOIN|JOIN] orders o\n  ON o.client_id = c.id\nWHERE o.id [IS NULL|= NULL|= 0]',asks:['Как соединить таблицы','Как проверить пустоту'],
+        replies:[{JOIN:'Обычный JOIN уже выбросил тех, у кого нет заказов.'},
+          {'= NULL':'С пустотой не сравнивают через равно: ответа не будет никогда.','= 0':'Пусто и ноль не одно и то же.'}],
+        why:'Глеб записался и пропал. Такой список отдают на письмо с приглашением.'},
+      {title:'Цена клиента',letter:'Сколько мы платим за одного клиента в каждом канале? И без умножения из воздуха.',
+        learn:['Осторожно, повторы','После JOIN расход канала повторится у каждого его клиента. Сложишь его, и деньги удвоятся.',''],
+        text:'Посчитай CAC по каналам: расход на число клиентов.',
+        base:{costs:table('channel cost',['search',6000],['social',5000],['email',500]),clients},names,
+        line:'SELECT k.channel,\n  [k.cost|SUM(k.cost)|COUNT(k.cost)]\n  / COUNT([c.id|DISTINCT c.channel]) AS cac\nFROM costs k\nJOIN clients c\n  ON c.channel = k.channel\nGROUP BY k.channel, [k.cost|c.id|c.name]',asks:['Расход канала','На кого делим','Что ещё в группе'],
+        replies:[{'SUM(k.cost)':'Расход повторился у каждого клиента и сложился несколько раз.','COUNT(k.cost)':'Это число строк, а не деньги.'},
+          {'DISTINCT c.channel':'Канал в группе один. Считать нужно клиентов.'},{'c.id':'Так каждый клиент сам себе группа.','c.name':'Так каждый клиент сам себе группа.'}],
+        why:'Поиск 3 000 ₽ за клиента, соцсети 2 500 ₽, почта 500 ₽. Глеб ничего не купил, но за него тоже заплачено.'},
+      {title:'Кого растить',letter:'Сведём счёты. Канал растим, если клиент приносит хотя бы втрое больше своей цены.',
+        learn:['CASE','Ставит подпись по условию, как ЕСЛИ в таблице. WHEN значит когда, THEN тогда, ELSE иначе.',''],
+        text:'Подпиши каналы: растить от трёх к одному, остальные проверить.',
+        base:{channels:table('channel clients cost profit',['search',40,120000,480000],['social',50,125000,250000],['email',10,5000,60000],['blog',20,80000,240000])},names,
+        line:"SELECT channel,\n  cost / clients AS cac,\n  [profit / clients|profit|clients / profit] AS ltv,\n  CASE WHEN profit [>=|<|=] [3|30|0.3] * cost\n    THEN 'растить'\n    ELSE 'проверить' END AS plan\nFROM channels",asks:['Прибыль на клиента','Как сравнить','Во сколько раз больше'],
+        replies:[{profit:'Это прибыль всего канала. Нужна прибыль на клиента.','clients / profit':'Перевёрнуто. Сверху прибыль, снизу клиенты.'},
+          {'<':'Подписи поменялись местами.','=':'Растить от трёх к одному, а не ровно при трёх.'},{'30':'Тридцать к одному не даёт ни один канал.','0.3':'Так пройдёт и канал, который приносит меньше, чем стоит.'}],
+        why:'У соцсетей LTV 5 000 ₽ при CAC 2 500 ₽, всего вдвое. Поиск, почта и блог держат три к одному и выше.',
+        next:{text:'Граф хочет закрыть соцсети сегодня же. Что скажешь?',
+          items:['Канал в плюсе. Держим расход и ищем, где теряется прибыль','Закрываем, вдвое это уже убыток','Добавим им денег, пусть догоняют'],
+          why:'Соцсети приносят вдвое больше, чем стоят. Запас мал, поэтому сначала чинят, а потом растят.',
+          replies:['Убыток начинается ниже одного к одному. Здесь два к одному.','Лишний расход поднимет CAC, а LTV останется прежним.']}}
+    ]}
+  ];
+})();
+if(typeof module!=='undefined')module.exports=WorkQueries;
+
+</script>
+<script>
+'use strict';
+
+// Work on the computer of NEXUS: a report for people who decide. The plan of the page has
+// gaps like a formula, and the page is drawn from the data as the player has planned it.
+const WorkReports=(()=>{
+  // Months, then the profit of search, e-mail and social networks and their sum, in thousands.
+  const half=[['Янв',18,12,10,40],['Фев',20,13,11,44],['Мар',19,14,10,43],['Апр',22,18,12,52],['Май',24,21,13,58],['Июн',26,26,14,66]],months=half.map(r=>r[0]);
+  const bars=(labels,series,unit)=>({kind:'bars',labels,series,unit,legend:series.length>1});
+  return [
+    {title:'Отчёт',can:'выбирать график под вопрос, писать вывод в заголовке и проверять отчёт, который собрал ИИ',tool:'Отчёт',file:'Отчёт',tasks:[
+      {title:'График под вопрос',letter:'Бип. Совет спрашивает, как менялась прибыль за полгода. Покажите одним графиком.',
+        learn:['Какой график выбрать','Как менялось: линия. Кто больше: столбцы. Из чего состоит: доли целого.',''],
+        text:'Покажи, как менялась прибыль по месяцам.',kind:'report',
+        sheet:[['Месяц','Поиск','Почта','Соцсети','Всего'],...half],
+        page:({График:kind,Показать:what,Единицы:unit})=>({head:'Прибыль за полгода',chart:kind==='столбцы по каналам'?
+          bars(['Поиск','Почта','Соцсети'],[['Прибыль',[129,104,70]]],unit):
+          {kind:kind==='круг'?'pie':'line',labels:months,series:[['Прибыль',what==='прибыль с начала года'?[40,84,127,179,237,303]:half.map(r=>r[4])]],unit}}),
+        line:'График: [линия|круг|столбцы по каналам]\nПоказать: [прибыль за месяц|прибыль с начала года]\nЕдиницы: [тыс. ₽|не подписаны]',asks:['Какой вид графика','Что показать','Единицы на графике'],
+        replies:[{'круг':'Круг показывает доли. По шести кускам не видно, что росло.','столбцы по каналам':'Так видно, кто больше, а спросили, как менялось.'},
+          {'прибыль с начала года':'Сумма с начала года растёт всегда. Просадка в марте в ней пропала.'},{'не подписаны':'Сорок чего? Читатель гадать не должен.'}],
+        why:'Прибыль выросла с 40 до 66 тысяч, а в марте был маленький шаг назад. На линии видно и то, и другое.'},
+      {title:'Честная шкала',letter:'Отдел продаж прислал график, где мы выросли втрое. Мой датчик правды мигает.',
+        learn:['Шкала с нуля','У столбцов сравнивают высоту. Если шкала начинается выше нуля, разница кажется больше, чем есть.',''],
+        text:'Собери честный график прибыли за год.',kind:'report',
+        sheet:[['Квартал','Прибыль'],['1 кв.',500],['2 кв.',510],['3 кв.',525],['4 кв.',540]],
+        page:({Шкала:scale,Порядок:order,Заголовок:head})=>{
+          const rows=[['1 кв.',500],['2 кв.',510],['3 кв.',525],['4 кв.',540]];
+          if(order==='по убыванию')rows.reverse();
+          return {head,chart:{...bars(rows.map(r=>r[0]),[['Прибыль',rows.map(r=>r[1])]],'тыс. ₽'),from:scale==='с 480'?480:0}};
+        },
+        line:'Шкала: [с нуля|с 480]\nПорядок: [по времени|по убыванию]\nЗаголовок: [За год прибыль выросла на 8%|Прибыль выросла втрое|Прибыль по кварталам]',asks:['Откуда начать шкалу','Порядок столбцов','Заголовок'],
+        replies:[{'с 480':'Четвёртый столбец втрое выше первого, а прибыль больше только на 8%.'},{'по убыванию':'Время идёт слева направо. Переставишь кварталы, и рост станет падением.'},
+          {'Прибыль выросла втрое':'540 / 500 = 1,08. Это 8%, а не втрое.','Прибыль по кварталам':'Это название таблицы. Скажи, что в ней случилось.'}],
+        why:'540 / 500 = 1,08, то есть плюс 8%. График стал скромнее, зато ему можно верить.'},
+      {title:'Заголовок с выводом',letter:'Директора читают только заголовки. Мой процессор тоже экономит энергию.',
+        learn:['Вывод в заголовке','В заголовке пишут не тему, а что случилось и сколько. График под ним это доказывает.',''],
+        text:'Покажи, какой канал отдаёт больше, чем берёт.',kind:'report',
+        sheet:[['Канал','Бюджет, %','Прибыль, %'],['Поиск',60,45],['Почта',10,35],['Соцсети',30,20]],
+        page:({График:kind,Подписи:names,Заголовок:head})=>({head,chart:{...bars(['Поиск','Почта','Соцсети'],[['Бюджет',[60,10,30]],['Прибыль',[45,35,20]]],'%'),
+          kind:kind==='линия'?'line':kind==='два круга'?'pie':'bars',legend:names!=='без подписей'}}),
+        line:'График: [пары столбцов|линия|два круга]\nПодписи: [Бюджет и прибыль|без подписей]\nЗаголовок: [Почта даёт 35% прибыли за 10% бюджета|Бюджет и прибыль по каналам|Почта лучше всех]',asks:['Какой вид графика','Подписать ли цвета','Заголовок'],
+        replies:[{'линия':'Линия говорит о времени. Между поиском и почтой никакого пути нет.','два круга':'Сравнить куски двух кругов на глаз трудно. Поставь столбцы рядом.'},
+          {'без подписей':'Где бюджет, а где прибыль? Без подписи не угадать.'},{'Бюджет и прибыль по каналам':'Это тема. А что видно из цифр?','Почта лучше всех':'Чем лучше и насколько? Добавь цифры.'}],
+        why:'Заголовок сразу говорит главное, а столбцы рядом доказывают его за две секунды.'},
+      {title:'Что написал ИИ',letter:'ИИ собрал выводы за секунду. Проверьте, бип. В прошлый раз он выдумал целый канал.',
+        learn:['Проверка за ИИ','ИИ пишет уверенно и там, где ошибся. Каждое число сверяют с таблицей.',''],
+        text:'Какой вывод ИИ не сходится с таблицей?',
+        table:{heads:['Реклама','Клиенты','Прибыль'],rows:[['Поиск','120','40','480'],['Соцсети','125','50','250'],['Почта','5','10','60']]},
+        items:['Клиент из поиска стоит дешевле, чем из соцсетей','Почта отдаёт больше всех: 12 ₽ на рубль рекламы','Соцсети привели больше всех клиентов'],
+        replies:['60 / 5 = 12. Здесь он прав.','50 против 40 и 10. Здесь он прав.'],
+        why:'Деньги в таблице в тысячах. Поиск: 120 / 40 = 3 тысячи за клиента, соцсети: 125 / 50 = 2,5. ИИ перепутал, зато уверенно.',
+        next:{text:'ИИ советует: «Закройте соцсети, и прибыль вырастет». Что ответишь?',
+          items:['Нет: сверх рекламы они приносят 125 тысяч','Да, у них самая слабая отдача','Спрошу у другого ИИ'],
+          why:'250 - 125 = 125 тысяч остаются и после рекламы. Закроем канал и потеряем их.',
+          replies:['Отдача ниже, но канал в плюсе. Без него денег станет меньше.','Второй ошибётся так же уверенно. Посчитай сам.']}},
+      {title:'Доклад совету',letter:'Одна страница: что случилось, почему этому верить и что делать. Совет через минуту. Бип.',
+        learn:['Страница для решения','Вывод, график, оговорка, совет. Оговорка говорит честно, чего цифры не знают.',''],
+        text:'Собери страницу про почту и поиск за полгода.',kind:'report',
+        sheet:[['Месяц','Поиск','Почта'],...half.map(r=>[r[0],r[1],r[2]])],
+        page:({Заголовок:head,График:kind,Оговорка:note,Совет:advice})=>({head,notes:[note,advice],chart:kind==='столбцы за январь'?bars(['Поиск','Почта'],[['Январь',[18,12]]],'тыс. ₽'):
+          {kind:kind==='два круга'?'pie':'line',labels:months,series:[['Поиск',half.map(r=>r[1])],['Почта',half.map(r=>r[2])]],unit:'тыс. ₽',legend:true}}),
+        line:'Заголовок: [Почта за полгода выросла вдвое и догнала поиск|Прибыль каналов за полгода|Почта спасла компанию]\nГрафик: [две линии|два круга|столбцы за январь]\nОговорка: [Адреса для почты собрали другие каналы|Цифры могут быть неточными|Оговорок нет]\nСовет: [Растить базу адресов, поиск не резать|Отключить поиск, почта справится|Подумать о развитии каналов]',
+        asks:['Что случилось','Какой график это докажет','Чего цифры не знают','Что делать'],
+        replies:[{'Прибыль каналов за полгода':'Это тема. Совет ждёт вывод.','Почта спасла компанию':'Громко. А в цифрах?'},
+          {'два круга':'Круги не покажут, как почта догоняла поиск.','столбцы за январь':'В январе почта ещё отставала. Нужны все полгода.'},
+          {'Цифры могут быть неточными':'Так можно сказать о любых цифрах. Что именно они скрывают?','Оговорок нет':'Письма получают те, кого привели другие. Это важно для решения.'},
+          {'Отключить поиск, почта справится':'Поиск приводит новые адреса. Без него почте некому писать.','Подумать о развитии каналов':'С таким советом никто ничего не сделает.'}],
+        why:'12 и 26 тысяч: почта выросла больше чем вдвое и сравнялась с поиском. Совет понял это за минуту и принял решение.'}
+    ]}
+  ];
+})();
+if(typeof module!=='undefined')module.exports=WorkReports;
+
+</script>
+<script>
+'use strict';
+
+// Short tasks on the seven tools with fresh numbers every time: a boss of the next company
+// asks for one, and the tea house brings them back. Two kinds for each tool.
+const WorkDrills=(()=>{
+  const node=typeof module!=='undefined';
+  const line=node?require('./line.js'):Line,format=(node?require('./formula.js'):Formula).format;
+  const take=(list,rand)=>list[Math.floor(rand()*list.length)];
+  function mix(list,rand){
+    const a=list.slice();
+    for(let i=a.length-1;i>0;i--){const k=Math.floor(rand()*(i+1));[a[i],a[k]]=[a[k],a[i]];}
+    return a;
+  }
+  const sum=list=>list.reduce((a,b)=>a+b,0),part=(v,all)=>format(Number((v/all*100).toFixed(1)))+'%';
+  const table=(columns,rows)=>({columns:columns.split(' '),rows});
+  const names={id:'номер',channel:'канал',amount:'сумма',status:'статус',source:'источник',user_id:'гость',client_id:'клиент',name:'имя',money:'деньги',people:'люди'};
+  const places=['Поиск','Соцсети','Карты','Баннеры','Письма','Блог'],channels=['search','social','email','blog'];
+  const beside=(rows,right)=>rows.map((r,i)=>[...r,'',...(right[i]||[])]);
+  const list=[
+    [ // Shares with a pinned cell, then a total rate.
+      rand=>{
+        const cost=mix(take([[30000,50000,20000],[24000,36000,60000],[45000,25000,30000],[16000,40000,24000]],rand),rand),who=mix(places,rand),all=sum(cost);
+        return {text:'Какую долю бюджета забирает каждая площадка? Формула одна на все строки.',
+          sheet:[['Площадка','Расход','Доля'],...cost.map((v,i)=>[who[i],v]),['Итого',all]],target:'C2:C4',formats:{C:'%'},
+          line:'=[B2|B$2]/[B$5|B5|B$4]',asks:['Что делим','На что делим'],hint:'Куда уедет ссылка на итог, когда формулу протянут вниз?',
+          replies:[{B$2:'Наверху у каждой строки свой расход.'},{B5:'Со второй строки ссылка уезжает на пустые ячейки.',B$4:'Это последняя площадка, а не итог.'}],
+          why:who[0]+': '+format(cost[0])+' / '+format(all)+' = '+part(cost[0],all)+'. Доллар держит итог на месте, пока формула едет вниз.'};
+      },
+      rand=>{
+        const rows=mix(take([[[1000,50],[4000,40],[5000,110]],[[500,40],[1500,30],[8000,80]],[[2000,100],[3000,60],[5000,40]],[[1000,60],[2000,20],[17000,220]]],rand),rand),who=mix(places,rand);
+        const views=sum(rows.map(r=>r[0])),clicks=sum(rows.map(r=>r[1])),mean=sum(rows.map(r=>r[1]/r[0]))/3;
+        return {text:'Какой общий CTR у трёх площадок?',
+          sheet:[['Площадка','Показы','Клики','CTR'],...rows.map((r,i)=>[who[i],...r,'=C'+(i+2)+'/B'+(i+2)]),['Итого','','','']],target:'D5',formats:{D:'%'},
+          line:'=[СУММ|СРЗНАЧ]([C2:C4|D2:D4])/[СУММ(B2:B4)|СЧЁТ(D2:D4)]',asks:['Что сделать','С какими ячейками','На что делим'],hint:'У каждого процента своё число показов.',
+          replies:[{СРЗНАЧ:'Среднее не видит, что показов у площадок разное число.'},{'D2:D4':'Проценты не складывают. Где исходные числа?'},{'СЧЁТ(D2:D4)':'Так все площадки весят одинаково.'}],
+          why:format(clicks)+' / '+format(views)+' = '+part(clicks,views)+'. Среднее из процентов дало бы '+part(mean,1)+', а это неправда.'};
+      }
+    ],[ // A sum by a condition, then a mark by a condition.
+      rand=>{
+        const kinds=mix(['Видео','Фото','Текст'],rand),nums=mix([4,6,7,9,12,15],rand),order=mix([0,0,1,1,2],rand),what=kinds[0],own=nums.filter((_,i)=>order[i]===0);
+        return {text:'Сколько заявок принёс формат «'+what+'»?',
+          sheet:[['Формат','Заявки'],...order.map((k,i)=>[kinds[k],nums[i]]),['Ответ:','']],target:'B7',
+          line:'=СУММЕСЛИ([A2:A6|B2:B6];["'+what+'"|'+what+'|"Заявки"];[B2:B6|A2:A6])',asks:['Где искать','Что искать','Что сложить'],hint:'Порядок такой: где искать, что искать, что сложить.',
+          replies:[{'B2:B6':'В B числа. Форматы стоят в A.'},{[what]:'Слово без кавычек таблица принимает за команду.','"Заявки"':'Заявки складывают, а искать надо формат.'},{'A2:A6':'Слова не сложить. Заявки в столбце B.'}],
+          why:own.join(' + ')+' = '+sum(own)+'. Остальные строки условие не прошли.'};
+      },
+      rand=>{
+        const edge=take([4,5,8],rand),reach=mix([1000,2000,3000,5000],rand),rates=mix([edge,edge+2,edge-2,edge-3],rand),who=mix(['Обзор','Опрос','Шутка','Совет','Отзыв'],rand);
+        const count=rates.filter(v=>v>=edge).length;
+        return {text:'Какие посты повторить, если нужен ER от '+edge+'%?',
+          sheet:[['Пост','Охват','Реакции','Повтор'],...reach.map((v,i)=>[who[i],v,v*rates[i]/100])],target:'D2:D5',
+          line:'=ЕСЛИ([C2/B2|B2/C2|C2][>=|>|<]['+edge+'%|'+edge+'];"Да";"Нет")',asks:['Что проверяем','Как сравниваем','С чем сравниваем'],hint:'ER это реакции, делённые на охват. «От» включает и саму границу.',
+          replies:[{'B2/C2':'Перевёрнуто. ER это реакции от охвата.',C2:'Это число реакций, а не доля.'},{'>':'«От '+edge+'%» включает и ровно '+edge+'%.','<':'Так в повтор уйдут слабые.'},{[edge]:'Без знака % это '+edge*100+'%.'}],
+          why:'Порог прошли '+count+' из 4. Пост ровно на '+edge+'% тоже подходит.'};
+      }
+    ],[ // A look-up, then a pivot table.
+      rand=>{
+        const from=mix(places,rand).slice(0,3),codes=['K1','K2','K3'],own=mix([0,0,1,2],rand);
+        return {text:'Из какого источника пришёл каждый гость? Справочник справа.',
+          sheet:beside([['Код','Источник'],...own.map(k=>[codes[k],''])],[['Код','Источник'],...codes.map((c,i)=>[c,from[i]])]),target:'B2:B5',
+          line:'=ВПР([A2|D2];[D$2:E$4|D2:E4];[2|1];0)',asks:['Что ищем','Где ищем','Какой столбец взять'],hint:'Справочник должен стоять на месте, пока формула едет вниз.',
+          replies:[{D2:'Это код из справочника. Ищем код гостя.'},{'D2:E4':'Справочник уехал вниз и потерял первые строки.'},{'1':'Первый столбец это сам код.'}],
+          why:'Формула взяла код гостя, нашла его в D и вернула соседнюю ячейку из E.'};
+      },
+      rand=>{
+        const [a,b]=mix(places,rand),goods=mix(['Чай','Сервиз','Десерт'],rand),rows=mix([[a,goods[0],1200],[a,goods[1],3000],[b,goods[0],1200],[b,goods[0],1200],[b,goods[1],3000],[a,goods[0],1200]],rand);
+        const [way,ask,bad]=take([['Количество','Сколько заказов пришло из каждого источника?',{Сумма:'Это деньги. А заказов сколько?',Среднее:'Это средний чек. А заказов сколько?'}],
+          ['Сумма','Сколько денег принёс каждый источник?',{Количество:'Это число заказов. А денег?',Среднее:'Это средний чек. А всего?'}],
+          ['Среднее','Какой средний чек у каждого источника?',{Сумма:'Это вся выручка. А на один заказ?',Количество:'Это число заказов. А чек?'}]],rand);
+        return {text:ask,kind:'pivot',sheet:[['Источник','Товар','Сумма'],...rows],
+          line:'Строки: [Источник|Товар]\nЗначения: Сумма\nСчитать: ['+way+'|'+Object.keys(bad).join('|')+']',asks:['Что поставить в строки','Как считать'],hint:'Сначала реши, что станет строкой, потом что с ней посчитать.',
+          replies:[{Товар:'Это итоги по товарам. Спросили про источники.'},bad],
+          why:'Источник встал в строки, а столбец с деньгами посчитан как «'+way.toLowerCase()+'».'};
+      }
+    ],[ // Conditions, then the order of rows.
+      rand=>{
+        const own=take(channels,rand),others=channels.filter(c=>c!==own),edge=take([1500,2000,2500],rand);
+        const rows=mix([[own,edge,'paid'],[own,edge+700,'paid'],[own,edge-600,'paid'],[take(others,rand),edge+900,'paid'],[own,edge+400,'cancelled']],rand).map((r,i)=>[i+1,...r]);
+        return {text:'Какие заказы из '+own+' от '+format(edge)+' ₽ оплачены?',base:{orders:table('id channel amount status',rows)},names,
+          line:"SELECT id, amount FROM orders\nWHERE status = 'paid'\n  [AND|OR] channel = '"+own+"'\n  AND amount [>=|>|<] "+edge,asks:['Как связать условия','Как сравнить сумму'],hint:'Верными должны быть все условия сразу. «От» включает саму границу.',
+          replies:[{OR:'OR пустил чужие заказы. Нужны все условия сразу.'},{'>':'«От» включает и ровно '+format(edge)+'.','<':'Это заказы дешевле порога.'}],
+          why:'Подошли два заказа: на '+format(edge)+' и '+format(edge+700)+' ₽. Остальным не хватило суммы, канала или оплаты.'};
+      },
+      rand=>{
+        const big=rand()<.5,sums=mix([900,1400,2300,3100,4200],rand),n=take([2,3],rand);
+        const best=sums.slice().sort((a,b)=>big?b-a:a-b).slice(0,n);
+        return {text:'Какие '+(n===2?'два':'три')+' заказа самые '+(big?'крупные':'мелкие')+'?',base:{orders:table('id channel amount',sums.map((v,i)=>[i+1,take(channels,rand),v]))},names,
+          line:'SELECT channel, amount\nFROM orders\nORDER BY [amount|id] ['+(big?'DESC|ASC':'ASC|DESC')+']\nLIMIT ['+n+'|1|5]',asks:['По чему сортировать','В каком порядке','Сколько строк'],hint:'DESC ставит первыми большие, ASC маленькие.',
+          replies:[{id:'Это порядок по номеру, а не по сумме.'},big?{ASC:'ASC начинает с мелких.'}:{DESC:'DESC начинает с крупных.'},{'1':'Просили не один заказ.','5':'Так вернутся все пять.'}],
+          why:'Ответ: '+best.map(v=>format(v)).join(', ')+' ₽. Сортировка ставит их первыми, LIMIT отрезает остальное.'};
+      }
+    ],[ // Groups, then people instead of visits.
+      rand=>{
+        const [a,b]=mix(channels,rand),sums=mix([400,700,900,1300,1600],rand),own=[a,b,a,b,a],order=mix([0,1,2,3,4],rand);
+        const total=c=>sum(sums.filter((_,i)=>own[i]===c));
+        return {text:'Сколько денег принёс каждый источник?',base:{orders:table('id source amount',order.map((k,i)=>[i+1,own[k],sums[k]]))},names,
+          line:'SELECT [source|id],\n  [SUM(amount)|COUNT(amount)|amount] AS money\nFROM orders\nGROUP BY [source|id]',asks:['Первый столбец ответа','Деньги группы','По чему собрать группы'],hint:'Группу называет источник, а внутри неё складывают суммы.',
+          replies:[{id:'Это номера заказов. Спросили про источники.'},{'COUNT(amount)':'Это число заказов, а не деньги.',amount:'В группе много сумм. Что с ними сделать?'},{id:'Так каждый заказ сам себе группа.'}],
+          why:a+' '+format(total(a))+' ₽, '+b+' '+format(total(b))+' ₽. Каждый источник стал одной строкой.'};
+      },
+      rand=>{
+        const [a,b]=mix(channels,rand),rows=mix([[21,a],[21,a],[22,a],[23,b],[23,b]],rand).map((r,i)=>[i+1,...r]);
+        return {text:'Сколько разных людей дал каждый источник?',base:{visits:table('id user_id source',rows)},names,
+          line:'SELECT source,\n  COUNT([DISTINCT user_id|user_id|*]) AS people\nFROM visits\n[GROUP BY|ORDER BY] source',asks:['Кого считать','Как собрать источники'],hint:'Один человек мог зайти несколько раз.',
+          replies:[{user_id:'Кто зашёл дважды, посчитан дважды.','*':'Это визиты, а не люди.'},{'ORDER BY':'Это сортировка. Нужны группы.'}],
+          why:a+': визитов три, а людей двое. '+b+': оба визита сделал один человек.'};
+      }
+    ],[ // Two tables, then those without a pair.
+      rand=>{
+        const who=mix(['Анна','Борис','Вера','Глеб','Дина','Егор'],rand).slice(0,3),from=mix(channels,rand),links=mix([1,2,3,take([1,2,3],rand)],rand);
+        return {text:'Из какого канала каждый заказ?',
+          base:{orders:table('id client_id amount',links.map((c,i)=>[i+1,c,take([900,1200,1800,2500],rand)])),clients:table('id name channel',who.map((name,i)=>[i+1,name,from[i]]))},names,
+          line:'SELECT o.id, c.channel\nFROM orders o\nJOIN clients c\n  ON o.[client_id|id|amount] = c.[id|name]',asks:['Что взять из заказа','С чем сравнить у клиента'],hint:'Где в заказе записано, чей он?',
+          replies:[{id:'Номер заказа и номер клиента это разные номера.',amount:'Сумма ничего не знает о клиенте.'},{name:'В заказе номер клиента, а не имя.'}],
+          why:'В заказе лежит client_id. По нему находим строку клиента и берём канал оттуда.'};
+      },
+      rand=>{
+        const who=mix(['Анна','Борис','Вера','Глеб','Дина','Егор'],rand).slice(0,4),idle=1+Math.floor(rand()*4),others=[1,2,3,4].filter(k=>k!==idle);
+        return {text:'Кто из клиентов ещё ничего не заказал?',
+          base:{clients:table('id name',who.map((name,i)=>[i+1,name])),orders:table('id client_id',mix([...others,take(others,rand)],rand).map((c,i)=>[i+1,c]))},names,
+          line:'SELECT c.name FROM clients c\n[LEFT JOIN|JOIN] orders o\n  ON o.client_id = c.id\nWHERE o.id [IS NULL|= NULL|= 0]',asks:['Как соединить таблицы','Как проверить пустоту'],hint:'Нужны все клиенты, даже без пары. Потом оставь тех, у кого пусто.',
+          replies:[{JOIN:'Обычный JOIN уже выбросил тех, кого ищем.'},{'= NULL':'С пустотой через равно не сравнивают.','= 0':'Пусто и ноль не одно и то же.'}],
+          why:who[idle-1]+': пары в orders нет, поэтому справа стоит NULL.'};
+      }
+    ],[ // A page of a report, then a check of someone else's conclusions.
+      rand=>{
+        const [first,last,rise]=take([[40,50,25],[50,60,20],[60,90,50],[80,100,25],[50,65,30]],rand),mid=Math.round((first+last)/2),values=[first,mid,mid-2,last],labels=['Янв','Фев','Мар','Апр'];
+        return {text:'Как менялись заявки с января по апрель?',kind:'report',sheet:[['Месяц','Заявки'],...labels.map((m,i)=>[m,values[i]])],
+          page:({График:kind,Заголовок:head})=>({head,chart:{kind:kind==='круг'?'pie':'line',labels,series:[['Заявки',values]],unit:'зая.'}}),
+          line:'График: [линия|круг]\nЗаголовок: [Заявок стало больше на '+rise+'%|Заявок стало больше на '+(last-first===rise?rise*2:last-first)+'%|Заявки по месяцам]',asks:['Какой вид графика','Заголовок'],hint:'Рост считают от начала: раздели прибавку на январь.',
+          replies:[{'круг':'Круг показывает доли, а спросили, как менялось.'},{['Заявок стало больше на '+(last-first===rise?rise*2:last-first)+'%']:'Прибавку надо разделить на январь.','Заявки по месяцам':'Это тема, а не вывод.'}],
+          why:'('+last+' - '+first+') / '+first+' = '+rise+'%. Линия показывает движение, заголовок говорит, насколько.'};
+      },
+      rand=>{
+        // Costs, clients and profit in thousands. The first channel has the dearer client.
+        const [[c1,n1,p1],[c2,n2,p2]]=take([[[120,40,480],[125,50,250]],[[90,30,180],[80,40,240]],[[60,15,300],[75,25,150]],[[150,50,300],[100,40,400]]],rand),[a,b]=mix(places,rand);
+        const more=n1>n2?a:b,better=p1/c1>p2/c2?a:b,ratio=Math.max(p1/c1,p2/c2),swap=rand()<.5,rows=[[a,c1,n1,p1],[b,c2,n2,p2]];
+        return {text:'Какой вывод ИИ не сходится с таблицей?',table:{heads:['Реклама','Клиенты','Прибыль'],rows:(swap?rows.reverse():rows).map(r=>r.map(String))},
+          items:['Самые дешёвые клиенты: '+a,'Больше всего клиентов: '+more,'Лучшая отдача: '+better+', '+format(ratio)+' ₽ на рубль'],hint:'Раздели рекламу на клиентов для обеих строк.',
+          replies:['Проверь столбец «Клиенты». Здесь ИИ прав.','Раздели прибыль на рекламу. Здесь ИИ прав.'],
+          why:a+': '+c1+' / '+n1+' = '+format(c1/n1)+' тысячи за клиента. '+b+': '+c2+' / '+n2+' = '+format(c2/n2)+'. ИИ перепутал.'};
+      }
+    ]
+  ];
+  // Random numbers may let a wrong line hit the right answer. Such a task is dealt again.
+  function build(level,k,rand=Math.random,previous){
+    for(let i=0;;i++){
+      const q=list[level][k](rand);
+      if(!q.line){const {items}=q;return {...q,items:mix(items,rand),answer:items[0],replies:{[items[1]]:q.replies[0],[items[2]]:q.replies[1]}};}
+      if(i>40||line.ways(q).length===1&&JSON.stringify([q.sheet,q.base])!==JSON.stringify([previous?.sheet,previous?.base]))return q;
+    }
+  }
+  return {list,build};
+})();
+if(typeof module!=='undefined')module.exports=WorkDrills;
+
+</script>
+<script>
+'use strict';
+
+// Seven tools a marketer works with every day, one for each company: spreadsheets, then a
+// database, then a report. Each has a shift of five letters and short tasks for later.
+const Tools=(()=>{
+  const node=typeof module!=='undefined';
+  const files=node?['sheets','queries','reports'].map(name=>require('./work-'+name+'.js')):[WorkSheets,WorkQueries,WorkReports];
+  const drills=node?require('./work-drills.js'):WorkDrills;
+  const list=files.flat().map((shift,level)=>({...shift,level}));
+  // The answers of a task stand in a random order, the first one in the file is right.
+  function shuffled(items,rand){
+    const a=items.slice();
+    for(let i=a.length-1;i>0;i--){const k=Math.floor(rand()*(i+1));[a[i],a[k]]=[a[k],a[i]];}
+    return a;
+  }
+  const choice=({items,replies,...rest},rand)=>({...rest,items:shuffled(items,rand),answer:items[0],replies:{[items[1]]:replies[0],[items[2]]:replies[1]}});
+  // One letter of a shift as a task for the desk. The tip repeats what the letter has taught.
+  function task(level,i,rand=Math.random){
+    const q=list[level].tasks[i],hint=q.learn[1];
+    return q.line?{...q,hint}:{...choice(q,rand),hint};
+  }
+  // The question after the numbers: what to do with them.
+  const verdict=(level,i,rand=Math.random)=>{const {next,table}=list[level].tasks[i];return next&&{...choice(next,rand),...table&&{table}};};
+  const drill=(level,k,rand,previous)=>drills.build(level,k,rand,previous);
+  // What the résumé says about the finished shifts.
+  const skills=['суммы и доли','СЧЁТЕСЛИ, СУММЕСЛИ, ЕСЛИ','ВПР и сводные таблицы','выборка и сортировка','группировка и чистка данных','JOIN, CAC и LTV по каналам','график, вывод и совет, проверка после ИИ'];
+  function resume(levels){
+    const line=(name,from,to)=>{const own=levels.filter(l=>l>=from&&l<=to).map(l=>skills[l]);return own.length?[name+': '+own.join(', ')]:[];};
+    return [...line('Google Таблицы и Excel',0,2),...line('SQL',3,5),...line('Отчёты',6,6)];
+  }
+  return {list,task,verdict,drill,resume};
+})();
+if(typeof module!=='undefined')module.exports=Tools;
+
+</script>
+
+  <script>
+'use strict';
+
 // The last part of every lesson: the player's own task. There are two for each of the
 // twenty-one skills. The first is solved together with Li, the second alone. Every set of
 // numbers ends in a round answer, and a common mistake gets a reply of its own.
@@ -3109,12 +4276,13 @@ if(typeof module!=='undefined')module.exports=ExamCases;
 <script>
 'use strict';
 
-// Twenty-one skills, one for every lesson. A mark is never given for time in the game:
-// first the words are learned, then the player's own task is solved, then a boss has
-// seen it at an interview, and at last it is still there weeks later.
+// Twenty-one skills, one for every lesson, and seven tools, one for every workplace. A mark
+// is never given for time in the game: first the words are learned, then the player's own
+// task is solved, then a boss has seen it at an interview, and at last it is still there
+// weeks later. A tool starts with a letter at work instead of a lesson.
 const Skills=(()=>{
   const node=typeof module!=='undefined';
-  const progress=node?require('./progress.js'):Progress;
+  const progress=node?require('./progress.js'):Progress,kit=node?require('./tools.js'):Tools;
   // The title of a skill and what its owner is able to do.
   const list=[
     ['Цена шага','считать, во что обходится показ, клик, заявка и гость'],
@@ -3139,6 +4307,8 @@ const Skills=(()=>{
     ['Цена гипотезы','сравнивать идеи по шансу, выигрышу и цене проверки'],
     ['Бюджет и риск','делить бюджет между каналами и держать запас']
   ].map(([title,can],n)=>({n,title,can,level:Math.floor(n/3),lesson:n%3}));
+  const tool=level=>list.length+level;
+  const tools=kit.list.map(({title,can,tool:name},level)=>({n:tool(level),title,can,level,tool:name})),all=[...list,...tools];
   const marks=['Впереди','Знакомо','Получается','Доказано','Закреплено'];
   const at=(level,lesson)=>3*level+lesson;
   // The skill a term belongs to, in the order of the course.
@@ -3151,9 +4321,9 @@ const Skills=(()=>{
     const {words,own,proven,box}=save.skills[n];
     return proven?box>=2?4:3:own?2:words?1:0;
   }
-  const count=(save,least)=>list.filter(({n})=>mark(save,n)>=least).length;
+  const count=(save,least)=>all.filter(({n})=>mark(save,n)>=least).length;
   // How much of the way to a first job is done, in per cent.
-  const ready=save=>Math.floor(list.reduce((sum,{n})=>sum+mark(save,n),0)/list.length/4*100);
+  const ready=save=>Math.floor(all.reduce((sum,{n})=>sum+mark(save,n),0)/all.length/4*100);
   // The part of a lesson the player is at.
   const station=(save,n)=>!save.skills[n].words?'words':!save.lessons[progress.ids[list[n].level]][list[n].lesson]?'task':'';
   const state=(save,level)=>progress.status(save,progress.ids[level]);
@@ -3167,17 +4337,25 @@ const Skills=(()=>{
     const goal=progress.ids.indexOf(save.current),[debt]=debts(save,goal),own=lesson(save,goal);
     return debt??(own<0&&state(save,goal)==='passed'?first(list):own);
   }
-  // Skills of earlier companies that no boss has seen at work. The next one asks for them.
-  const unproven=(save,level)=>list.filter(({n,level:l})=>l<level&&save.skills[n].own&&!save.skills[n].proven).map(({n})=>n).slice(0,2);
-  // What to do with a skill next: a lesson, an interview, a repetition or nothing yet.
+  // What no boss has seen at work yet: one tool first, then the skills of earlier companies.
+  // The next interview asks for two of them. A rematch may ask for the tool of its own office.
+  function unproven(save,level){
+    const [first,...rest]=tools.filter(({n,level:l})=>l<=level&&save.skills[n].own&&!save.skills[n].proven);
+    const old=list.filter(({n,level:l})=>l<level&&save.skills[n].own&&!save.skills[n].proven);
+    return [first,...old,...rest].filter(Boolean).slice(0,2).map(({n})=>n);
+  }
+  // What to do with a skill next: a lesson, a workplace, an interview, a repetition or nothing yet.
   function advice(save,n){
-    const now=state(save,list[n].level);
-    if(now==='locked')return 'locked';
-    if(station(save,n))return 'lesson';
+    const now=state(save,all[n].level);
+    if(n>=list.length){
+      if(now!=='passed')return 'locked';
+      if(!save.skills[n].own)return 'work';
+    }else if(now==='locked')return 'locked';
+    else if(station(save,n))return 'lesson';
     if(!save.skills[n].proven)return now==='lessons'?'chapter':'interview';
     return save.skills[n].box>=2?'done':'review';
   }
-  return {list,marks,at,home,mark,count,ready,station,debts,lesson,unproven,advice};
+  return {list,tools,all,tool,marks,at,home,mark,count,ready,station,debts,lesson,unproven,advice};
 })();
 if(typeof module!=='undefined')module.exports=Skills;
 
@@ -3214,7 +4392,8 @@ const Review=(()=>{
   // The trial links have a repetition to look at: something for today, the rest for later.
   function sample(save,staff,day){
     adopt(save,staff,day);
-    save.skills.forEach((row,n)=>{if(row.proven)row.due=n<2?day:day+n;});
+    // One of them is a tool from the first workplace.
+    save.skills.forEach((row,n)=>{if(row.proven)row.due=[0,21].includes(n)?day:day+n;});
   }
   function answer(save,key,right,day){
     if(typeof key==='number'){
@@ -3385,12 +4564,13 @@ const Exam=(()=>{
   const node=typeof module!=='undefined';
   const rules=node?require('./round.js'):{Interview,makeQuestion,shuffle,limit};
   const Paper=node?require('./sheet.js'):Sheet,sums=node?require('./exam-tasks.js'):ExamTasks,studies=node?require('./exam-cases.js'):ExamCases;
+  const kit=node?require('./tools.js'):Tools,lessons=21;
   const parts=['Слова','Расчёт','Кейс'];
   // A slip costs more than a letter, and a first right answer gives some patience back.
   const slip=2,points=[300,150];
   return class Exam extends rules.Interview{
-    // 'seen' holds the marks of the cases met before, 'past' the skills no boss has seen
-    // yet, 'early' is the invitation of the first day, when only one lesson has been learned.
+    // 'seen' holds the marks of the cases met before, 'past' the skills and tools no boss has
+    // seen yet, 'early' is the invitation of the first day, when only one lesson has been learned.
     constructor(staff,level,{touch=false,random=Math.random,early=false,seen=[],past=[]}={}){
       const company=staff[level],{shuffle,makeQuestion}=rules;
       const codes=early?company.lessons[0]:company.lessons.flatMap(row=>shuffle(row,random).slice(0,2));
@@ -3435,7 +4615,10 @@ const Exam=(()=>{
     deal(){
       const {random}=this;
       let task;
-      if(this.part===1)task=sums.build(this.skill,(this.shift+this.step)%2,random);
+      if(this.part===1){
+        const {skill}=this,k=(this.shift+this.step)%2;
+        task=skill<lessons?sums.build(skill,k,random):kit.drill(skill-lessons,k,random);
+      }
       else{
         const {text,items,why,replies}=this.study.asks[this.step];
         task={text,why,items:rules.shuffle(items,random),answer:items[0],replies:{[items[1]]:replies[0],[items[2]]:replies[1]},table:this.study.table};
@@ -3677,6 +4860,7 @@ const glyphs = {
   '(':[2,4,8,8,8,4,2], ')':[8,4,2,2,2,4,8],
   '#':[10,10,31,10,31,10,10],
   '$':[4,15,20,14,5,30,4],
+  '\'':[4,4,8,0,0,0,0],'"':[10,10,20,0,0,0,0],'*':[0,21,14,31,14,21,0],'_':[0,0,0,0,0,0,31],';':[0,4,4,0,4,4,8],
   '=':[0,0,31,0,31,0,0],':':[0,4,4,0,4,4,0], '—':[0,0,0,31,0,0,0],
   '«':[0,0,9,18,9,0,0],'»':[0,0,18,9,18,0,0],'<':[2,4,8,16,8,4,2],'>':[8,4,2,1,2,4,8],
   ' ':[0], '.':[0,0,0,0,0,0,4], ',':[0,0,0,0,0,4,4,8], '!':[4,4,4,4,4,0,4],
@@ -3811,9 +4995,9 @@ const markers={
   paper:{term:'#b02a37',number:'#1b5f96',stroke:'#ffd98c'},
   dark:{term:gold,number:'#91dffa'}
 };
-// A quarter such as «Q2 22» is a date, so it takes the colour of numbers.
-const markWord=/(?<![\w:])(?!Q[1-4]\b)(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
-const markNumber=/(?<![\w:,])(?:Q[1-4](?: \d\d)?|\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽$€])?)(?![\w:])/g;
+// A quarter such as «Q2 22» is a date and D6 is a cell, so they take the colour of numbers.
+const markWord=/(?<![\w:])(?![A-Z]\$?\d{1,2}(?![\w$]))(?:e?[A-Z][A-Z0-9]*[A-Z0-9]|[A-Z][a-z]{1,2}[A-Z])(?!\w)/g;
+const markNumber=/(?<![\w:,])(?:Q[1-4](?: \d\d)?|[A-Z]\$?\d{1,2}(?::[A-Z]\$?\d{1,2})?|\d+(?:[ \u00a0]\d{3}(?!\d))*(?:,\d+)?(?:[ \u00a0]?[%₽$€])?)(?![\w:])/g;
 function markText(msg){
   const list=[];
   for(const [kind,re] of [['term',markWord],['number',markNumber]])
@@ -9977,14 +11161,16 @@ function mapInfo(save,n){
   const best=n?save.interviews[job.id].bestAccuracy:0;
   const status={mentor:'Наставник',locked:'Закрыто',lessons:'Обучение',interview:'Открыто',passed:'Пройдено'}[state];
   const course=job||study,repeat=n||typeof Homework==='undefined'?0:Homework.waiting();
+  // Letters on the computer of an office that has already hired the player.
+  const mail=state==='passed'?save.work[n-1].filter(mark=>!mark).length:0;
   const skill={name:course.topic,...Progress.skill(save,course.id)};
   const description=state==='locked'?'Сначала нужна победа · '+companies[n-2].company:
     state==='lessons'?'Один урок даёт один уровень навыка':
     state==='mentor'?repeat?'Пора повторить · '+repeat:'Уроки и репетиция без таймера':
-    state==='interview'?'Можно идти на собеседование':best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
+    state==='interview'?'Можно идти на собеседование':mail?'Новых писем на компьютере: '+mail:best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
   const grade=job?.role||'',boss=cityBosses[n];
   const action=state==='locked'?'К офису '+(n-1):state==='mentor'?'К урокам':state==='lessons'?'К наставнику':state==='passed'?'Рабочее место':'В офис';
-  return {state,title,grade,status,description,action,best,skill,boss,repeat};
+  return {state,title,grade,status,description,action,best,skill,boss,repeat,mail};
 }
 function enterCompany(job){
   const state=Progress.status(save,job.id);
@@ -10112,7 +11298,7 @@ function bindPracticeBadge(button,b,badge){
   if(tab.dataset.pos!==css){tab.style.cssText=css;tab.dataset.pos=css;}
   tab.hidden=false;
 }
-function mapMarker(n,b,state,s,badge,repeat){
+function mapMarker(n,b,{state,repeat,mail},s,badge){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
@@ -10122,6 +11308,7 @@ function mapMarker(n,b,state,s,badge,repeat){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
+    if(mail){Learn.mail(x+w+11,y+6,gold);Learn.count(x+w+23,y,mail);}
   }
   if(badge){drawPracticeBadge(b,badge,on,locked,n&&ModeRules.news(save,n),repeat);return;}
   if(on&&n!==Guide.lit){
@@ -10235,7 +11422,7 @@ function cityUI(){
     const info=mapInfo(save,n);
     // The tea house gets its sign only when there is something to repeat.
     const training=trainingRoom(n),badge=training||info.repeat?practiceBadge(n,b,view.scale,W,layout.dock):null;
-    mapMarker(n,b,info.state,view.scale,badge,info.repeat);
+    mapMarker(n,b,info,view.scale,badge);
     const accessible=info.state==='ferry'?[info.title,info.description]:training?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
     if(training||!n)bindPracticeBadge(controls.get('place'+n),b,badge);
@@ -12970,6 +14157,22 @@ const Learn=(()=>{
   function count(x,y,n){
     oval(x,y,7,7,edge);oval(x,y,6,6,'#e8614a');label(n>9?'9+':String(n),x,y-3,paper,1,'center',n>9?0:.5);
   }
+  // A letter, closed or already opened, and the computer it has come to.
+  function mail(x,y,c=gold,opened=false){
+    at(x,y,()=>{
+      if(opened){
+        poly(edge,-9,-2,0,-9,9,-2,9,8,-9,8);poly(c,-8,-1,0,-8,8,-1,8,7,-8,7);
+        rect(-5,-4,10,8,paper);for(let i=0;i<3;i++)rect(-3,-2+i*2,6-i%2*2,1,'#c79179');
+        poly(c,-8,0,0,5,8,0,8,7,-8,7);
+      }else{
+        box(-9,-6,18,13,2,edge);box(-8,-5,16,11,1,c);path('#5a3745',1,-7,-4,0,2,7,-4);
+      }
+    });
+  }
+  function laptop(x,y,c=paper){
+    box(x-7,y-6,14,10,2,c);rect(x-5,y-4,10,6,'#1d2140');rect(x-3,y-2,4,1,c);rect(x-3,y,6,1,c);
+    rect(x-9,y+4,18,2,c);
+  }
   function keyCap(id,caption,x,y,w,h,pressed=false,bad=false,special=false){
     const on=hover===id,c=pressed?(bad?coral:jade):on?'#645774':special?'#564257':'#413856';
     const shift=pressed?2:0;
@@ -13015,7 +14218,7 @@ const Learn=(()=>{
     target(id,words,x,y,w,h);
   }
   return {base,edge,plum,slate,text,jade,coral,sky,page,berry,frame,note,book,cup,star,tick,leaf,
-    button,arrow,bar,row,title,pill,hills,count,keyCap,sheet,choice};
+    button,arrow,bar,row,title,pill,hills,count,mail,laptop,keyCap,sheet,choice};
 })();
 
 if(typeof module!=='undefined')module.exports=Learn;
@@ -13385,7 +14588,7 @@ function resultCard(W,y,game) {
   }else{
     const {part,skill,score}=game;
     label((part?Exam.parts[part]:game.question.code)+' · '+score+' очков',mid,y+6,gold,1,'center',.5);
-    centerText(part?'Умение «'+Skills.list[skill].title+'» стоит подтянуть':game.solution,mid,y+15,w-25,26);
+    centerText(part?'Умение «'+Skills.all[skill].title+'» стоит подтянуть':game.solution,mid,y+15,w-25,26);
     const third=Math.floor((w-26)/3);
     Learn.button('menu','Карта',x+8,y+43,third-7);
     Learn.button('review','К наставнику',x+third+5,y+43,third+10,25,true);
@@ -15905,11 +17108,543 @@ function studyAnnouncement(){
 <script>
 'use strict';
 
+// The screen of a computer at work. A task there is a line with gaps: a formula over a
+// spreadsheet, a query to a database, a pivot table or the plan of a page. The bench shows
+// the data, the line, the words for the open gap and what the filled line gives.
+const Bench=(()=>{
+  // Every gap has its own colour, and the cells it takes are outlined in the same one.
+  const tones=[['#cdb0ff','#7a4fc4'],['#ffb86b','#bf6510'],['#ff9fd0','#b53c86'],['#7fdcec','#14808f']];
+  const light=i=>tones[i%4][0],deep=i=>tones[i%4][1];
+  const blue='#2c5a9c',brown='#87606a',screen='#15172f',frame='#5b6192';
+  // From the roomiest look to the tightest: letters of the text and of the line, the height
+  // of a chip and of the button. In the last ones the button joins the caption. A bare desk
+  // has no name over a single table, and a form gives way to the numbers of its gaps.
+  const looks=[[1.5,1.5,34,34],[1.5,1.5,30,30],[1.5,1.25,28,30],[1.25,1.25,26,28],[1.25,1,24,26],[1.25,1,21,0],[1,1,19,0,true],[1,1,17,0,true],[1,1,17,0,true,true]]
+    .map(([note,code,chip,foot,tight=false,bare=false])=>({note,code,chip,foot,tight,bare}));
+  // Letters of the data, from large to small. The last size stands closer together.
+  const sizes=[[1.5],[1.25],[1],[1,true]];
+
+  // ---------- What there is to look at ----------
+  const number=v=>Formula.format(Number(v.toFixed(2)));
+  // A spreadsheet shows a value the way the cell is formatted, a database the way it is stored.
+  const shown=(v,percent)=>v===null||v===undefined?'':v.error||(typeof v!=='number'?String(v):percent?number(100*v)+'%':number(v));
+  const stored=v=>v===null?'NULL':typeof v==='number'?String(Number(v.toFixed(4))):v;
+  function table(name,heads,rows,{notes,foot,show=shown}={}){
+    const cells=rows.map(r=>r.map(v=>({text:show(v),number:typeof v==='number',dim:v===null})));
+    return {name,heads,notes,cells,foot:foot?.map(v=>({text:show(v),number:typeof v==='number',bold:true})),
+      right:heads.map((_,i)=>cells.some(r=>r[i]?.number))};
+  }
+  // A spreadsheet with its letters and numbers. The cells to fill are marked with their order.
+  function grid(q){
+    const [from,to=from]=q.target.split(':').map(Cells.spot),cells=q.sheet.map((row,r)=>row.map((v,c)=>{
+      const value=typeof v==='string'&&v[0]==='='?Cells.value(v,q.sheet,Cells.name(r,c)):v;
+      return {text:shown(value,q.formats?.[String.fromCharCode(65+c)]==='%'),number:typeof value==='number',bold:!r};
+    }));
+    const width=Math.max(...cells.map(r=>r.length));
+    for(const [r,row] of cells.entries())while(row.length<width)row.push({text:'',bold:!r});
+    for(let r=from[0];r<=to[0];r++)cells[r][from[1]].order=r-from[0];
+    const own=q.formats?.[String.fromCharCode(65+from[1])]==='%',right=Line.run(q,Line.right(q.line)).cells;
+    return {letters:true,cells,heads:cells[0],own,answers:right,column:from[1],
+      right:cells[0].map((_,i)=>cells.slice(1).some(r=>r[i].number)||i===from[1]&&!cells.some((r,k)=>k&&r[i].text)&&right.some(v=>typeof v==='number'))};
+  }
+  const memo=new WeakMap();
+  function sources(q){
+    if(!memo.has(q))memo.set(q,q.base?Object.entries(q.base).map(([name,t])=>table(name,t.columns,t.rows,{notes:t.columns.map(c=>q.names?.[c]||''),show:stored})):
+      q.target?[grid(q)]:[table('Данные',q.sheet[0],q.sheet.slice(1))]);
+    return memo.get(q);
+  }
+  function views(s){
+    const q=s.task,r=s.result,list=sources(q).slice();
+    if(q.kind==='report')list.push({name:'Страница',page:true,notes:q.line.includes('Совет: ')});
+    else if(r&&!q.target)list.push(r.error?{name:'Ответ',error:r.error}:
+      q.base?table('Ответ',r.heads,r.rows,{notes:r.heads.map(c=>q.names?.[c]||''),show:stored}):table('Сводная',r.heads,r.rows,{foot:r.total}));
+    return list;
+  }
+  // The parts of a formula that point at cells, without the words in quotes.
+  const areas=text=>(text.replace(/"[^"]*"/g,'').match(/\$?[A-Z]\$?\d+(?::\$?[A-Z]\$?\d+)?/g)||[]).map(a=>a.split(':').map(Cells.spot)).map(([a,b=a])=>[a,b]);
+
+  // ---------- Tables ----------
+  const height=(s,tight)=>round(7*s)+(tight?2:s>1?6:4);
+  function measured(v,s,tight){
+    const pad=tight?6:s>1?12:9,dy=height(s,tight),n=v.heads.length,texts=v.foot?[...v.cells,v.foot]:v.cells;
+    const widths=v.heads.map((head,i)=>{
+      const own=Math.max(v.letters?0:measure(head,s,.5),v.notes?measure(v.notes[i],1,0):0,...texts.map(r=>measure(r[i].text,s,r[i].bold?.5:.25)),
+        i===v.column?Math.max(...v.answers.map(a=>measure(shown(a,v.own),s,.25)),18*s):0);
+      return own>0?own+pad:9;
+    });
+    const gutter=v.letters?17:0,rows=texts.length+(v.letters?0:1);
+    const top=v.letters?tight?9:11:v.notes?tight?7:9:0;
+    return {widths,gutter,dy,rows,top,w:gutter+sum(widths)+2,h:top+rows*dy+3,n};
+  }
+  const sum=list=>list.reduce((a,b)=>a+b,0);
+  function paint(v,x,y,w,h,s,tight,run,lines=[]){
+    const m=measured(v,s,tight),more=Math.max(0,Math.min(24,(w-m.w)/m.n)),wide=m.widths.map(a=>a+more);
+    const dy=Math.max(m.dy,Math.min(m.dy+5,Math.floor((h-m.top-3)/m.rows))),W=round(m.gutter+sum(wide)+2),T=m.top+m.rows*dy+3;
+    const left=v.letters?x+round((w-W)/2):x,top=y,start=left+1+m.gutter,at=i=>round(start+sum(wide.slice(0,i)));
+    if(v.letters)box(left-1,top,W+2,T+2,3,Learn.edge);
+    box(left,top,W,T,2,Learn.page);
+    const base=top+1+m.top,mid=k=>base+k*dy+round((dy-7*s)/2);
+    if(v.letters){
+      rect(left+1,top+1,W-2,m.top,'#ecd3a4');rect(left+1,top+1,m.gutter,T-3,'#ecd3a4');
+      v.heads.forEach((_,i)=>label(String.fromCharCode(65+i),(at(i)+at(i+1))/2,top+1+round((m.top-7)/2),brown,1,'center',.5));
+      for(let k=0;k<m.rows;k++)label(String(k+1),left+1+m.gutter/2,base+k*dy+round((dy-7)/2),brown,1,'center',.25);
+      for(let i=0;i<=m.n;i++)rect(at(i)-1,top+1,1,T-3,'#dcbf8b');
+      for(let k=0;k<=m.rows;k++)rect(left+1,base+k*dy-1,W-2,1,'#e6cd9c');
+    }else{
+      rect(left+1,top+1,W-2,m.top+dy-1,'#f3dcae');
+      v.heads.forEach((head,i)=>{
+        const right=v.right[i],a=right?at(i+1)-4:at(i)+5;
+        label(head,a,top+1+round((dy-7*s)/2),ink,s,right?'right':'left',.5);
+        if(v.notes)label(v.notes[i],a,top+dy-(tight?0:1),brown,1,right?'right':'left',0);
+      });
+      for(let k=2;k<=v.cells.length;k+=2)rect(left+1,base+k*dy,W-2,dy,'#f8e5bf');
+      if(v.foot)rect(left+1,base+(m.rows-1)*dy-1,W-2,1,'#c79c6b');
+    }
+    const first=v.letters?0:1;
+    [...v.cells,...v.foot?[v.foot]:[]].forEach((row,k)=>row.forEach((c,i)=>{
+      const a=at(i),u=at(i+1)-a-1,b=base+(k+first)*dy;
+      let {text}=c,color=c.dim?'#b59b86':c.number?blue:c.bold&&v.letters?brown:ink,right=v.letters&&k?c.number:v.right[i];
+      if(c.order!==undefined){
+        const got=run?.cells?.[c.order],good=run&&Line.same({cells:[got]},{cells:[v.answers[c.order]]});
+        rect(a,b,u,dy-1,!run?'#ffe08a':good?'#c6efd2':'#ffd0c0');
+        if(run){text=shown(got,v.own);color=good?'#1f6156':'#a3303c';right=typeof got==='number';}
+      }
+      if(!text)return;
+      const own=c.order!==undefined?.5:c.bold?.5:.25;
+      label(text,right?a+u-3:a+4,mid(k+first),color,s,right?'right':'left',measure(text,s,own)<=u-4?own:0);
+    }));
+    // Outlines of the ranges stand one inside another when they share a corner.
+    lines.forEach(({from:[r,c],to:[R,C],color},i)=>{
+      const clash=lines.slice(0,i).filter(l=>l.from[1]===c&&l.from[0]===r).length,d=clash;
+      if(R>=m.rows||C>=m.n)return;
+      const a=at(c)-1+d,b=base+r*dy-1+d,u=at(C+1)-at(c)+1-2*d,z=(R-r+1)*dy+1-2*d;
+      rect(a,b,u,2,color);rect(a,b+z-2,u,2,color);rect(a,b,2,z,color);rect(a+u-2,b,2,z,color);
+    });
+  }
+  // What the base says instead of a table.
+  function fault(text,x,y,w,h){
+    box(x,y,w,h,4,'#70364a');box(x+1,y+1,w-2,h-2,3,'#33182b');
+    centerText(text,x+w/2,y+2,w-20,h-6,'#ffc2b0',1.5);
+  }
+
+  // ---------- A page of a report ----------
+  const colors=['#3b82b5','#9a62c4','#d9952b','#4f9c94','#c2608f','#6f76bd'];
+  function pie(cx,cy,r,values){
+    const all=sum(values),ends=values.map((_,i)=>sum(values.slice(0,i+1))/all*Math.PI*2);
+    for(let y=-r;y<=r;y++){
+      const reach=Math.floor(Math.sqrt(r*r-y*y));
+      let from=-reach,last=-1;
+      for(let x=-reach;x<=reach+1;x++){
+        const now=x>reach?-1:ends.findIndex(e=>(Math.atan2(x,-y)+Math.PI*2)%(Math.PI*2)<=e);
+        if(now===last)continue;
+        if(last>=0)rect(cx+from,cy+y,x-from,1,colors[last%6]);
+        from=x;last=now;
+      }
+    }
+  }
+  function chart({kind,labels,series,unit,legend,from=0},x,y,w,h){
+    const many=series.length>1,said=['тыс. ₽','%','зая.'].includes(unit);
+    let top=y;
+    // The names of the colours and the unit share the first row.
+    if(many||said){
+      let a=x+2;
+      if(many)series.forEach(([name],i)=>{
+        if(kind!=='pie')box(a,top+1,7,6,1,colors[i]);
+        const text=legend?name:'?';label(text,a+(kind==='pie'?0:10),top+1,legend?ink:'#a3303c',1,'left',.25);a+=measure(text,1,.25)+(kind==='pie'?10:18);
+      });
+      if(said)label(unit==='зая.'?'заявки':unit,x+w-2,top+1,brown,1,'right',.25);
+      top+=11;
+    }
+    if(kind==='pie'){
+      const r=Math.min(Math.floor((y+h-top)/2)-1,Math.floor(w/series.length/2)-26);
+      if(r>5)series.forEach(([,values],i)=>{
+        const cx=round(x+w*(i+.5)/series.length),cy=round(top+(y+h-top)/2);
+        pie(cx,cy,r,values);
+        // The names of the slices stand around the first circle only.
+        let a=0;
+        const all=sum(values);
+        values.forEach((v,k)=>{
+          const t=(a+v/2)/all*Math.PI*2;a+=v;
+          label(labels[k],cx+Math.sin(t)*(r+3)+(Math.sin(t)<0?-1:1),cy-Math.cos(t)*(r+2)-3,brown,1,Math.sin(t)<0?'right':'left',0);
+        });
+      });
+      return;
+    }
+    const base=y+h-11,n=labels.length,gutter=from?20:0,step=(w-gutter)/n,mid=i=>x+gutter+step*(i+.5),all=series.flatMap(([,v])=>v);
+    // Columns are honest only from zero. A line shows the change and may start higher.
+    const most=Math.max(...all),least=kind==='line'?Math.min(...all)*.7:from,room=Math.max(4,base-top-(kind==='line'&&many?5:12)),up=v=>round(Math.max(1,room*(v-least)/(most-least)));
+    rect(x+gutter,base,w-gutter,1,'#b98f6b');
+    if(from){label(String(from),x+gutter-3,base-6,'#a3303c',1,'right',.5);rect(x+gutter-1,top,1,base-top,'#b98f6b');}
+    labels.forEach((name,i)=>label(name,mid(i),base+4,brown,1,'center',measure(name,1,.25)<step-2?.25:0));
+    series.forEach(([,values],k)=>{
+      const c=colors[k];
+      if(kind==='line'){
+        values.slice(1).forEach((v,i)=>line(mid(i),base-up(values[i]),mid(i+1),base-up(v),c,2));
+        values.forEach((v,i)=>{
+          oval(round(mid(i)),base-up(v),3,3,c);
+          // In a hollow of the line its figure stands below.
+          if(!many)label(number(v),mid(i),base-up(v)+(values[i-1]>v&&values[i+1]>v&&up(v)>14?6:-12),blue,1,'center',.5);
+          // Two lines are signed at their ends, and only once where they meet.
+          else if((!i||i===n-1)&&!series.slice(0,k).some(([,other])=>Math.abs(up(other[i])-up(v))<8))label(number(v),mid(i)+(i?6:-6),base-up(v)-3,blue,1,i?'left':'right',.5);
+        });
+      }else{
+        const u=Math.min(26,Math.floor((step-6)/series.length)),a=v=>round(mid(v)-u*series.length/2+k*u);
+        values.forEach((v,i)=>{
+          box(a(i),base-up(v),u-1,up(v),1,c);
+          if(measure(number(v),1,.5)<=u+3)label(number(v),a(i)+(u-1)/2,base-up(v)-9,blue,1,'center',.5);
+        });
+      }
+    });
+  }
+  // The page as the player has planned it. What is not chosen yet stays an empty outline.
+  function page(s,x,y,w,h){
+    const q=s.task,plan=Line.fields(Line.write(q.line,s.picks)),{head,chart:c,notes}=q.page(plan);
+    box(x-1,y,w+2,h+1,3,Learn.edge);box(x,y,w,h-1,2,'#fffaf0');
+    const big=h>=120?1.5:1,rows=head?balanced(head,w-16,measure(head,big,.5)<=2*(w-24)?big:1,.5):[],size=rows.length&&measure(rows[0],big,.5)<=w-12&&rows.length*(7*big+3)<=h*.3?big:1;
+    const text=head?balanced(head,w-16,size,.5):[],dy=7*size+3;
+    if(head)text.forEach((row,i)=>label(row,x+8,y+7+i*dy,ink,size,'left',.5));
+    else rect(x+8,y+8,round(w*.6),6,'#eadfce');
+    const under=(notes||[]).map(note=>note?balanced(note,w-24,1,.25):['']),foot=under.reduce((a,r)=>a+r.length*10+3,0);
+    let v=y+h-6-foot;
+    const top=y+9+Math.max(1,text.length)*dy;
+    if('График' in plan&&!plan['График']){
+      for(let a=x+8;a<x+w-9;a+=6){rect(a,top+2,3,1,'#d8c4a8');rect(a,v-4,3,1,'#d8c4a8');}
+      for(let b=top+2;b<v-5;b+=6){rect(x+8,b,1,3,'#d8c4a8');rect(x+w-9,b,1,3,'#d8c4a8');}
+    }else chart(c,x+7,top,w-14,v-top-2);
+    under.forEach((lines,i)=>{
+      const c=i?colors[3]:colors[2];
+      rect(x+8,v+1,3,Math.max(1,lines.length)*10-3,lines[0]?c:'#eadfce');
+      if(lines[0])lines.forEach((row,k)=>label(row,x+15,v+1+k*10,ink,1,'left',.25));else rect(x+15,v+2,round(w*.5),4,'#eadfce');
+      v+=lines.length*10+3;
+    });
+  }
+
+  // ---------- The data on the desk ----------
+  // Two small tables stand side by side. An answer stands under them or behind a tab.
+  const tabs=15;
+  function groups(list,w,s,tight){
+    const data=list.filter(v=>v.cells&&!['Ответ','Сводная'].includes(v.name)),rest=list.filter(v=>!data.includes(v));
+    const together=data.length>1&&sum(data.map(v=>measured(v,s,tight).w+6))-6<=w;
+    return [...together?[data]:data.map(v=>[v]),...rest.map(v=>[v])];
+  }
+  const tall=(group,s,tight,bare)=>Math.max(...group.map(v=>v.page?bare?v.notes?98:56:v.notes?118:96:v.error?40:measured(v,s,tight).h+2));
+  const broad=(group,s,tight)=>sum(group.map(v=>v.page||v.error?120:measured(v,s,tight).w+6))-6;
+  // The smallest place the data of a task needs. The right answer has to fit there too,
+  // and at the end of a task it stands alone.
+  function need(q,w,[s,tight],{alone,bare}={}){
+    const probe={task:q,result:q.kind==='report'?null:Line.run(q,Line.right(q.line)),picks:[]},list=views(probe),all=groups(alone?list.slice(-1):list,w,s,tight);
+    const named=q.target||bare&&all.length===1&&all[0].length===1?0:tabs;
+    return {w:Math.max(...all.map(g=>broad(g,s,tight))),h:Math.max(...all.map(g=>tall(g,s,tight,bare)))+named};
+  }
+  function tab(id,text,x,y,on,c){
+    const u=round(measure(text,1,.5))+14;
+    box(x,y,u,tabs+2,3,Learn.edge);box(x+1,y+1,u-2,tabs+2,2,on?'#f3dcae':id&&hover===id?'#8a7599':'#5d4c70');
+    label(text,x+7,y+5,on?ink:c||Learn.text,1,'left',.5);
+    if(id)target(id,text,x,y,u,tabs);
+    return u;
+  }
+  function data(host,x,y,w,h,[size,tight],lines,bare){
+    const s=host.sheet,q=s.task,list=views(s);
+    if(q.target){
+      const v=list[0],T=Math.min(h,measured(v,size,tight).h+2+5*v.cells.length);
+      paint(v,x,y+Math.max(0,Math.floor((h-T)/2)),w,T,size,tight,s.result,lines);
+      return;
+    }
+    // Tables of one group share the width. Each lies on its own sheet with a name on top.
+    const show=(group,a,b,u,z,named,tabs)=>{
+      const wide=group.map(v=>v.page||v.error?u:measured(v,size,tight).w),free=(u-sum(wide)-6*(group.length-1))/group.length;
+      let left=a;
+      group.forEach((v,i)=>{
+        const width=Math.floor(wide[i]+free);
+        if(named)tab('',v.name,left+4,b,true);
+        if(v.page)page(s,left,b+tabs,width,z);
+        else if(v.error)fault(v.error,left,b+tabs,width,Math.min(z,64));
+        else{
+          // A wrong answer of the base may have more rows than the right one.
+          const [k,t]=sizes.filter(([k])=>k<=size).find(([k,t])=>{const m=measured(v,k,t);return m.w<=width&&m.h+2<=z;})||[1,true],m=measured(v,k,t);
+          const T=Math.min(z,m.h+2+5*v.cells.length+(v.cells.length?0:16));
+          box(left-1,b+tabs,width+2,T,3,Learn.edge);box(left,b+tabs,width,T-2,2,'#efd9ac');
+          paint(v,left,b+tabs,width,T,k,t);
+          if(!v.cells.length)label('Ни одной строки',left+width/2,b+tabs+T-14,'#a3303c',1,'center',.5);
+        }
+        left+=width+6;
+      });
+    };
+    const all=groups(host.still?list.slice(-1):list,w,size,tight),top=bare&&all.length===1&&all[0].length===1?0:tabs,high=all.map(g=>tall(g,size,tight,bare)+top);
+    if(sum(high)+5*(all.length-1)<=h){
+      const spare=(h-sum(high)-5*(all.length-1))/all.length;
+      let b=y;
+      all.forEach((g,i)=>{show(g,x,b,w,high[i]-top+spare,!!top,top);b+=round(high[i]+spare+5);});
+      return;
+    }
+    const now=s.view<0||s.view>=all.length?all.length-1:s.view;
+    if(all.length>1){let a=x+4;all.forEach((g,i)=>{a+=tab(host.id+'tab-'+i,g.map(v=>v.name).join(' · '),a,y,i===now)+3;});}
+    show(all[now],x,y,w,h-tabs,all.length===1,tabs);
+  }
+
+  // ---------- The line ----------
+  const words=/^(?:SELECT|DISTINCT|FROM|LEFT|JOIN|ON|WHERE|AND|OR|GROUP|ORDER|BY|HAVING|LIMIT|AS|IN|BETWEEN|IS|NULL|CASE|WHEN|THEN|ELSE|END|ASC|DESC)$/;
+  const tint=(bit,after)=>words.test(bit)||/^[A-ZА-Я]{2,}\($/.test(bit)||/^[A-Z]{3,}$/.test(bit)&&after==='('?'#9fb4ff':/^["']/.test(bit)?'#f4c9a0':/^\d/.test(bit)?'#91dffa':paper;
+  const form=q=>q.kind==='pivot'||q.kind==='report';
+  // The line broken into rows no wider than w. A gap never breaks, a long text does so after
+  // a space, a semicolon or a bracket.
+  function broken(q,picks,w,s){
+    const out=[];
+    let row,left;
+    const start=a=>{row=[];left=a;out.push(row);};
+    const put=(piece,width)=>{
+      if(row.length&&left+width>w&&!/^[;,)]/.test(piece.text)){start(8*s);if(piece.text===' ')return;}
+      row.push({...piece,x:left,w:width});left+=width;
+    };
+    start(0);
+    for(const p of Line.split(q.line)){
+      if(p.options)put({gap:p.gap,text:picks[p.gap]||'?'},measure(picks[p.gap]||'  ?  ',s,.5)+6+2*s);
+      else p.text.split('\n').forEach((str,k)=>{
+        if(k)start(0);
+        for(const bit of str.match(/ |"[^"]*"|'[^']*'|[;,)]+|[^ ;,("')]*\(|[^ ;,("')]+/g)||[])put({text:bit},measure(bit,s,.25)+s);
+      });
+    }
+    return out;
+  }
+  const longest=q=>Line.gaps(q.line).map(list=>list.reduce((a,b)=>b.length>a.length?b:a));
+  const inset=q=>q.target?26:0;
+  // Slightly smaller letters are better than a second row with a word or two.
+  function letters(q,w,s){
+    const rows=n=>broken(q,longest(q),w-14-inset(q),n).length;
+    return s===1.5&&!form(q)&&rows(1.25)<rows(1.5)?1.25:s;
+  }
+  const step=(q,s,{tight,bare})=>round(7*s)+(bare?3:tight?4:form(q)?9:7);
+  function codeHeight(q,w,look){
+    if(look.bare&&form(q))return 0;
+    const s=letters(q,w,look.code),n=form(q)?q.line.split('\n').length:broken(q,longest(q),w-14-inset(q),s).length;
+    return n*step(q,s,look)+(look.tight?5:9);
+  }
+  function code(host,x,y,w,h,look){
+    if(!h)return;
+    const {tight}=look,{sheet:state,id}=host,q=state.task,open=state.waiting&&!host.still,s=letters(q,w,look.code),dy=step(q,s,look);
+    box(x,y,w,h,4,frame);box(x+1,y+1,w-2,h-2,3,screen);
+    const slip=state.result&&!state.good?state.slip:-1;
+    const gap=(k,text,a,b,u,z)=>{
+      const on=open&&state.gap===k,bad=k===slip,hot=hover===id+'gap-'+k,filled=!!state.picks[k];
+      box(a,b,u,z,2,bad?Learn.coral:on?gold:hot?paper:filled?deep(k):'#676c9c');box(a+1,b+1,u-2,z-2,1,on||hot?'#2f3157':'#22254a');
+      if(open)target(id+'gap-'+k,'Пропуск '+(k+1)+'. '+q.asks[k]+(filled?'. '+text:''),a,b,u,Math.max(10,z));
+      return filled?light(k):on?gold:'#a9adcf';
+    };
+    if(form(q)){
+      const rows=q.line.split('\n').map(r=>r.slice(0,r.indexOf(': '))),wide=Math.max(...rows.map(r=>measure(r,s,.25)))+12;
+      let k=0;
+      const from=y+round((h-rows.length*dy)/2);
+      q.line.split('\n').forEach((r,i)=>{
+        const b=from+i*dy,value=r.slice(r.indexOf(': ')+2),mid=b+round((dy-7*s)/2);
+        label(rows[i],x+8,mid,Learn.text,s,'left',.25);
+        const a=x+8+wide,u=w-wide-15;
+        if(value[0]!=='['){label(value,a+5,mid,paper,s,'left',.5);return;}
+        const n=k++,text=state.picks[n]||'?',c=gap(n,text,a,b+(tight?0:1),u,dy-(tight?1:2));
+        const size=[s,1.25,1].find(z=>z<=s&&measure(text,z,.5)<=u-9)||1;
+        let short=text;
+        while(measure(short,size,.5)>u-8)short=short.slice(0,-2).trimEnd()+'…';
+        label(short,a+5,b+round((dy-7*size)/2),c,size,'left',.5);
+      });
+      return;
+    }
+    const rows=broken(q,state.picks,w-14-inset(q),s),from=y+round((h-rows.length*dy)/2);
+    if(q.target){
+      const cell=q.target.split(':')[0],v=y+round(h/2);
+      box(x+4,v-7,23,14,2,'#ffe08a');label(cell,x+15.5,v-4,ink,1,'center',measure(cell,1,.5)>19?0:.5);
+    }
+    rows.forEach((row,j)=>row.forEach((p,i)=>{
+      const a=x+7+inset(q)+p.x,b=from+j*dy,mid=b+round((dy-7*s)/2);
+      if(p.gap===undefined){label(p.text,a,mid,tint(p.text,row[i+1]?.text?.[0]),s,'left',.25);return;}
+      const c=gap(p.gap,p.text,a,b+(tight?0:1),p.w-s,dy-(tight?1:2));
+      label(p.text,a+(p.w-s)/2,mid,c,s,'center',.5);
+    }));
+  }
+
+  // ---------- Words for the open gap ----------
+  const verbs=q=>q.target?'Посчитать':q.base?'Выполнить':q.kind==='pivot'?'Собрать':'Показать';
+  // Short words stand in one row, long ones under each other.
+  const inline=(list,w)=>sum(list.map(v=>measure(v,1,.5)+14))+4*(list.length-1)<=w;
+  const deepRows=(list,w,chip)=>list.map(v=>wrap(v,w-24,1,.5).length>1?Math.max(chip,23):chip);
+  function trayHeight(q,w,{chip,foot}){
+    const list=Line.gaps(q.line).map(v=>inline(v,w)?chip:sum(deepRows(v,w,Math.max(17,chip-8)))+3*(v.length-1));
+    return (foot?15:22)+Math.max(...list)+(foot?foot+5:0);
+  }
+  function tray(host,x,y,w,h,{chip,foot,bare}){
+    const s=host.sheet,q=s.task,k=s.gap,list=s.words[k],c=light(k),full=s.picks.every(Boolean),bar=foot?15:22,id=host.id+'check';
+    // Without the form its gaps are numbers before the caption.
+    const pips=bare&&form(q)?s.picks.length:0,start=pips?pips*14+3:host.invalid?1:11;
+    const room=foot?w:w-90,ask=host.invalid?'Сначала заполни все пропуски':q.asks[k];
+    const middle=foot?5:10;
+    for(let i=0;i<pips;i++){
+      const own=host.id+'gap-'+i,on=i===k;
+      box(x+i*14,y+middle-6,12,12,2,on?gold:s.picks[i]?deep(i):'#676c9c');box(x+i*14+1,y+middle-5,10,10,1,on?'#5a4a2c':'#22254a');
+      label(String(i+1),x+i*14+6,y+middle-3,on?gold:light(i),1,'center',.5);target(own,'Пропуск '+(i+1)+'. '+q.asks[i],x+i*14,y+middle-6,13,12);
+    }
+    if(!host.invalid&&!pips)box(x+1,y+middle-3,6,7,1,c);
+    Learn.title(ask,x+start,y+middle,room-start-1,host.invalid?Learn.coral:c,measure(ask,1.5,.5)<=room-start-1&&foot?1.5:1,'left');
+    const space=h-bar-(foot?foot+5:0),top=y+bar,flat=inline(list,w);
+    let common=1.5;
+    const place=(i,a,b,u,z)=>{
+      const word=list[i],own=host.id+'chip-'+i,on=s.picks[k]===word,hot=hover===own;
+      box(a,b+1,u,z-1,4,Learn.edge);box(a,b,u,z-2,3,on||hot?gold:deep(k));box(a+1,b+1,u-2,z-4,2,on?'#5a4a2c':hot?'#584b73':'#352e52');
+      rect(a+4,b+1,u-8,1,'#ffffff1f');
+      const size=common,rows=wrap(word,u-10,size,.5),dy=7*size+3;
+      rows.forEach((row,j)=>label(row,a+u/2,b+round((z-2-rows.length*dy+3)/2)+j*dy,on?gold:hot?paper:c,size,'center',.5));
+      target(own,word,a,b,u,z);
+      if(host.lead==='chip-'+i)Learn.arrow(a+7,b+round(z/2)-1,gold);
+    };
+    if(flat){
+      const own=list.map(v=>measure(v,1,.5)+14),free=(w-4*(list.length-1)-sum(own))/list.length,z=Math.min(38,space);
+      let a=x;
+      common=[1.5,1.25].find(n=>n*8<z-5&&list.every((v,i)=>measure(v,n,.5)<=own[i]+free-10))||1;
+      list.forEach((_,i)=>{const u=own[i]+free;place(i,round(a),top+Math.floor((space-z)/2),round(a+u)-round(a),z);a+=u+4;});
+    }else{
+      const own=deepRows(list,w,Math.max(17,chip-8)),free=Math.max(0,Math.min(12,(space-sum(own)-3*(list.length-1))/list.length));
+      let b=top+Math.max(0,Math.floor((space-sum(own)-3*(list.length-1)-free*list.length)/2));
+      common=[1.5,1.25].find(n=>list.every((v,i)=>measure(v,n,.5)<=w-10&&n*8<own[i]+free-5))||1;
+      list.forEach((_,i)=>{const z=own[i]+free;place(i,x,round(b),w,Math.floor(z));b+=z+3;});
+    }
+    if(foot)Learn.button(id,verbs(q),x,y+h-foot,w,foot,full,undefined,full?1:0);
+    else Learn.button(id,verbs(q),x+w-88,y,88,20,full);
+  }
+
+  // ---------- The whole desk ----------
+  const apart=(q,w,[s,tight])=>!!q.base&&groups(sources(q),w,s,tight).length>1;
+  const noteHeight=(text,w,{note:s,tight})=>balanced(text,w-16,s,.25).length*(7*s+3)+(tight?6:11);
+  // The largest letters for the data in a place of this size. Two tables of a query are
+  // compared all the time, so they stand side by side whenever it is possible at all.
+  function sized(q,w,h,look,alone=false){
+    const list=sizes.filter(([,tight])=>!tight||look.tight||q.base&&Object.keys(q.base).length>1),split=alone||apart(q,w,sizes.at(-1));
+    return list.find(size=>{const own=need(q,w,size,{alone,bare:look.bare});return own.w<=w&&own.h<=h&&(split||!apart(q,w,size));});
+  }
+  function attempt(q,w,h,look,side,force){
+    const gap=look.tight?3:5;
+    if(side){
+      const wish=sized(q,round(w*.6),999,look)||sizes.at(-1),left=Math.min(round(w*.6),Math.max(round(w*.46),need(q,round(w*.6),wish).w+2)),right=w-left-8;
+      const note=noteHeight(q.text,left,look),line=codeHeight(q,right,look),words=trayHeight(q,right,look),size=sized(q,left,h-note-gap,look);
+      if(!force&&(!size||right<150||line+gap+words>h))return null;
+      return {look,side,left,right,note,line,words,gap,size:size||sizes.at(-1)};
+    }
+    const note=noteHeight(q.text,w,look),line=codeHeight(q,w,look),words=trayHeight(q,w,look),room=h-note-line-words-(line?3:2)*gap,size=sized(q,w,room,look);
+    if(!force&&!size)return null;
+    const own=need(q,w,size||sizes.at(-1),{bare:look.bare}).h;
+    return {look,side,note,line,words,gap,size:size||sizes.at(-1),data:own,spare:Math.max(0,room-own)};
+  }
+  let last={};
+  // The roomiest look that fits. It depends on the task alone, so nothing jumps under the hand.
+  function layout(q,w,h){
+    if(last.q===q&&last.w===w&&last.h===h)return last.plan;
+    let plan=null;
+    for(const look of looks){
+      plan=w>=400&&attempt(q,w,h,look,true)||attempt(q,w,h,look,false)||w>=330&&attempt(q,w,h,look,true);
+      if(plan)break;
+    }
+    last={q,w,h,plan:plan||{...attempt(q,w,h,looks.at(-1),w>=400,true),forced:true}};
+    return last.plan;
+  }
+  function outlines(host){
+    const s=host.sheet,q=s.task;
+    if(!q.target)return [];
+    const shownWords=s.picks.map((word,i)=>s.waiting&&i===s.gap&&hover.startsWith(host.id+'chip-')?s.words[i][Number(hover.slice(host.id.length+5))]||word:word);
+    return shownWords.flatMap((word,i)=>areas(word||'').map(([from,to])=>({from,to,color:deep(i)})));
+  }
+  function note(host,x,y,w,h,{note:s}){
+    Learn.note(x,y,w,h,host.color,false);
+    centerText(host.sheet.task.text,x+w/2,y,w-14,h-3,ink,s,.25);
+  }
+  function draw(host,x,top,width,bottom){
+    const q=host.sheet.task,p=layout(q,width,bottom-top),{look,gap}=p,lines=outlines(host);
+    if(p.side){
+      const a=x+p.left+8,space=bottom-top,rest=space-p.note-gap,free=space-p.line-gap-p.words,more=Math.min(free,34);
+      note(host,x,top,p.left,p.note,look);
+      data(host,x,top+p.note+gap,p.left,rest,p.size,lines,look.bare);
+      code(host,a,top,p.right,p.line+round((free-more)*.6),look);
+      const from=top+p.line+round((free-more)*.6)+gap;
+      tray(host,a,from,p.right,bottom-from,look);
+      return;
+    }
+    const more=Math.min(24,round(p.spare*.35)),air=Math.min(8,round(p.spare*.1)),dataH=p.data+p.spare-more-air;
+    note(host,x,top,width,p.note+air,look);
+    data(host,x,top+p.note+air+gap,width,dataH,p.size,lines,look.bare);
+    code(host,x,top+p.note+air+dataH+2*gap,width,p.line,look);
+    tray(host,x,bottom-p.words-more,width,p.words+more,look);
+  }
+  // The checked line: the verdict, what the line has given and why.
+  function outcome(host,x,top,width,bottom,{heading,text,button,bright}){
+    const s=host.sheet,q=s.task,tint=s.good?Learn.jade:Learn.coral,h=bottom-top,bh=h>235?34:26,foot=bottom-bh+1,side=width>=400;
+    Learn.title(heading,x+width/2,top+9,width-2,tint,h>220?2:1.5);
+    const start=top+21,area=foot-start-6,still={...host,still:true},u=side?round(width*.44):width,left=side?width-u-8:width,a=side?x+left+8:x;
+    const letters=[1.5,1.25,1].find(n=>balanced(text,u-22,n,.25).length*(n*8+3)+12<=area*(side?.55:.34))||1,why=balanced(text,u-22,letters,.25).length*(letters*8+3)+12;
+    // The filled line is worth a place only while the data keeps enough of it.
+    const options=looks.filter(l=>!l.tight);
+    let look,line=0,size;
+    if(q.kind!=='report')for(look of options){
+      line=codeHeight(q,u,look);size=sized(q,left,side?area:area-why-line-10,look,true);
+      if(size&&(!side||line+why+5<=area))break;
+      line=0;
+    }
+    size||=sized(q,left,side?area:area-why-5,looks.at(-1),true)||sizes.at(-1);
+    const own=q.kind==='report'?999:need(q,left,size,{alone:true}).h+(q.target?10:16),room=side?area:Math.min(area-why-5-(line?line+5:0),own);
+    if(q.kind==='report')page(s,x,start,left,room);
+    else data(still,x,start,left,room,size,outlines(host));
+    let y=side?start:start+room+5;
+    if(line){code(still,a,y,u,line,look);y+=line+5;}
+    Learn.note(a,y,u,foot-6-y,tint);
+    centerText(text,a+u/2,y+1,u-20,foot-12-y,ink,1.5,.25);
+    if(bright??s.good)StudyFX.sweep(a,y,u,foot-6-y);
+    Learn.button(button[0],button[1],x,foot,width,bh,true,undefined,1);
+  }
+
+  // The figures of a solved task once more, over the question about them or beside it.
+  // Returns their height, or nothing when these letters do not fit.
+  function figures(host,x,y,w,h,tight=true){
+    const s=host.sheet,q=s.task;
+    if(q.kind==='report'){page(s,x,y,w,h);return h;}
+    const size=sized(q,w,h,looks.at(tight?-1:0),true);
+    if(!size)return 0;
+    const own=Math.min(h,need(q,w,size,{alone:true}).h+(q.target?10:16));
+    data({...host,still:true},x,y,w,own,size,[]);
+    return own;
+  }
+
+  // ---------- Hands and words ----------
+  function press(host,id){
+    const s=host.sheet,[kind,n]=id.split('-'),i=Number(n);
+    if(kind==='chip'){if(s.fill(i))audio.key();return true;}
+    if(kind==='gap'){if(s.open(i))audio.tone(490,620,.1,.07);return true;}
+    if(kind==='tab'){s.view=i;audio.tone(420,540,.1,.07);return true;}
+    return false;
+  }
+  function keyboard(s,key){
+    const {words,gap,picks}=s;
+    if(/^[1-5]$/.test(key)&&Number(key)<=words[gap].length)return 'chip-'+(Number(key)-1);
+    if(key==='ArrowLeft'||key==='ArrowRight')return 'gap-'+(gap+(key==='ArrowRight'?1:picks.length-1))%picks.length;
+    if(key==='ArrowUp'||key==='ArrowDown'){
+      const n=sources(s.task).length+(s.task.kind==='report'||s.result&&!s.task.target?1:0);
+      return n>1?'tab-'+((s.view<0?n-1:s.view)+(key==='ArrowDown'?1:n-1))%n:undefined;
+    }
+    return key==='Enter'?'check':undefined;
+  }
+  const spoken=v=>v.cells.map(r=>r.map((c,i)=>(v.letters||c.bold?'':v.heads[i]+' ')+c.text).filter(Boolean).join(', ')).join('; ');
+  const facts=q=>sources(q).map(v=>(v.name?v.name+'. ':'')+spoken(v)).join('. ');
+  function entry(s){
+    const q=s.task,last=views(s).at(-1);
+    const got=!s.result||q.kind==='report'?'':s.result.error?'Ответ: '+s.result.error+'. ':q.target?'Получилось: '+s.result.cells.map(v=>shown(v)).join(', ')+'. ':'Ответ: '+spoken(last)+'. ';
+    return got+'Строка: '+Line.write(q.line,s.picks.map((p,i)=>p||'пропуск '+(i+1))).replaceAll('\n',' ')+'. '+q.asks[s.gap]+': '+s.words[s.gap].join(', ')+'.';
+  }
+  return {draw,outcome,figures,layout,press,keyboard,facts,entry};
+})();
+
+</script>
+<script>
+'use strict';
+
 // A task on a panel: the question, its data and the way to answer. The practice rooms,
 // the lessons and the interviews draw it alike. A room passes itself as 'host' and gives
 // 'id' (a prefix for its controls), 'sheet' (the task on the desk) and 'color'. It may also
 // give 'invalid' (an unfinished answer was checked), 'lead' (the next step to show),
 // 'out' (rejected options) and 'plain' (short options for the first tasks).
+// A line with gaps has a desk of its own, see bench.js.
 const Board=host=>{
   const keypad=['1','2','3','4','5','6','7','8','9','-','0',',','Backspace'];
   const pad=['1','2','3','÷','Backspace','4','5','6','×','C','7','8','9','-','%','0','000',',','+','='];
@@ -15920,6 +17655,7 @@ const Board=host=>{
   const figure=(v,series)=>v.toFixed(series.values.every(Number.isInteger)?0:series.digits).replace('.',',').replace(/\B(?=(\d{3})+(,|$))/g,'\u00a0');
   // The data of a task in words, for a screen reader.
   function facts(q){
+    if(q.line)return Bench.facts(q);
     if(q.series)return q.series.map(s=>s.name+': '+s.values.map((v,i)=>q.labels[i]+' '+figure(v,s)).join(', ')).join('. ');
     if(q.table)return q.table.rows.map(([name,...v])=>name+': '+v.map((n,i)=>q.table.heads[i]+' '+n).join(', ')).join('. ');
     return q.cards?q.cards.map(c=>c.name+' '+Formula.format(c.value)+' '+c.unit).join(', '):'';
@@ -15927,11 +17663,13 @@ const Board=host=>{
   // What the player has entered so far, or the options to choose from.
   function entry(){
     const {way,input,formula,task:q}=host.sheet;
+    if(way==='line')return Bench.entry(host.sheet);
     return host.invalid?'Введите число':way==='number'?input+' '+q.unit:way==='formula'?formula.text+' '+q.unit:q.items?q.items.join('. '):'';
   }
   // A key of the calculator or a data card. Returns false for any other control.
   function press(id){
     const s=host.sheet;
+    if(s.way==='line')return Bench.press(host,id);
     if(id.startsWith('key-')){
       const key=id.slice(4);
       if(s.way==='formula')s.press(key);else s.digit(key);
@@ -15947,6 +17685,7 @@ const Board=host=>{
   // A key of a real keyboard as a control of this panel.
   function keyboard(key){
     const s=host.sheet,q=s.task,n=/^[1-5]$/.test(key)?Number(key)-1:-1;
+    if(s.way==='line')return Bench.keyboard(s,key);
     if(s.way==='number')return key==='Enter'?'check':keypad.includes(key)||key==='.'?'key-'+key:undefined;
     if(s.way==='formula'){const k=typed[key]||key;return key==='Enter'?'check':pad.includes(k)?'key-'+k:undefined;}
     return n>=0&&n<(q.items||q.labels).length?'pick-'+n:undefined;
@@ -16155,6 +17894,7 @@ const Board=host=>{
   const roomy=h=>h>=118?2:1.5;
   // The task itself inside the given box.
   function draw(x,top,width,bottom){
+    if(host.sheet.way==='line'){Bench.draw(host,x,top,width,bottom);return;}
     const s=host.sheet,q=s.task,{color,plain}=host,h=bottom-top+48,c=x+width/2;
     const {note,title}=Learn;
     function ask(a,b,u,v){
@@ -16214,6 +17954,7 @@ const Board=host=>{
   // The checked task: the verdict, the data once more and the reason. 'text' is the
   // explanation, 'button' is the control under it.
   function outcome(x,top,width,bottom,{heading,text,button,bright}){
+    if(host.sheet.way==='line'){Bench.outcome(host,x,top,width,bottom,{heading,text,button,bright});return;}
     const s=host.sheet,q=s.task,c=x+width/2,h=bottom-top+48,bh=h>281?34:26,foot=bottom-bh+1;
     const tint=s.good?Learn.jade:Learn.coral,long=wordy(q);
     Learn.title(heading,c,top+9,width-2,tint,h>267?2:1.5);
@@ -16376,7 +18117,7 @@ const Path=(()=>{
 // until he is asked.
 const Homework=(()=>{
   let queue=[],place=0,page='task',phase='ask',sheet=null,invalid=false,tries=0,helped=false,words='',review=null;
-  const item=()=>queue[place],skill=()=>Skills.list[item().n],today=()=>Review.today();
+  const item=()=>queue[place],skill=()=>Skills.all[item().n],today=()=>Review.today();
   const tone=()=>LiCourse.colors[page==='task'&&item()?skill().level:1];
   const board=Board({id:'hw-',get sheet(){return sheet;},get color(){return tone();},get invalid(){return invalid;},
     get lead(){return item()?.guided&&phase==='ask'?sheet.next:'';}});
@@ -16388,7 +18129,8 @@ const Homework=(()=>{
   }
   function deal(previous,text=''){
     const {n,k,guided}=item();
-    sheet=new Sheet(OwnTasks.build(n,k,Math.random,previous));
+    // A tool from the workplaces comes back as a short line of work.
+    sheet=new Sheet(n<Skills.list.length?OwnTasks.build(n,k,Math.random,previous):Tools.drill(n-Skills.list.length,k,Math.random,previous));
     tries=0;helped=!!guided;invalid=false;phase='ask';page='task';
     words=text||(guided?sheet.task.hint:'');
   }
@@ -16615,7 +18357,7 @@ const Career=(()=>{
     }
     label(title,x+109,y+42,paper,measure(title,1.5,.5)<164?1.5:1,'left',.5);
     const {learned,total}=knowledge(save),ready=Skills.ready(save);
-    [['Терминов изучено',learned+' / '+total],['Умений доказано',Skills.count(save,3)+' / '+Skills.list.length]].forEach(([name,value],i)=>{
+    [['Терминов изучено',learned+' / '+total],['Умений доказано',Skills.count(save,3)+' / '+Skills.all.length]].forEach(([name,value],i)=>{
       label(name,x+109,y+58+i*12,ice,1,'left',.5);label(value,x+273,y+58+i*12,mint,1,'right',.5);
     });
     label('Путь к профессии',x+109,y+82,ice,1,'left',.5);label(ready+'%',x+273,y+82,gold,1,'right',.5);
@@ -16639,14 +18381,16 @@ if(typeof module!=='undefined')module.exports=Career;
 <script>
 'use strict';
 
-// Three pages over the city map: the skills with their marks, a résumé made of proven
-// skills and solved cases, and what to learn outside the game.
+// Three pages over the city map: the skills with their marks, a résumé made of the tools,
+// the proven skills and the solved cases, and what to learn outside the game.
 const SkillMap=(()=>{
   const tabs=[['map','Навыки'],['resume','Резюме'],['plan','План']];
   let open='',pick=0,page=0,pages=1,copied=-Infinity;
   const upper=s=>s[0].toUpperCase()+s.slice(1);
+  // A company takes one row: its three skills and the tool of its workplace.
+  const place=i=>i%4<3?Skills.at(i>>2,i%4):Skills.tool(i>>2),spot=n=>{const {level,lesson=3}=Skills.all[n];return 4*level+lesson;};
   // The first skill that still has something to win.
-  const first=()=>Math.max(0,Skills.list.findIndex(({n})=>!['locked','done'].includes(Skills.advice(save,n))));
+  const first=()=>Skills.all.map((_,i)=>place(i)).find(n=>!['locked','done'].includes(Skills.advice(save,n)))??0;
   function show(tab){
     if(!open&&tab==='map')pick=first();
     open=tab;page=0;hover='';dirty=true;copied=-Infinity;
@@ -16655,29 +18399,33 @@ const SkillMap=(()=>{
   function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent='Карьера. '+Career.role(save);}
   // ---------- Words ----------
   const proven=()=>Skills.list.filter(({n})=>save.skills[n].proven).reverse();
+  const tools=()=>Tools.resume(Skills.tools.filter(({n})=>save.skills[n].own).map(({level})=>level));
   const cases=()=>save.cases.flatMap((mark,n)=>mark?[ExamCases[Math.floor(n/3)][n%3].line]:[]).reverse();
   const known=()=>companies.flatMap((job,level)=>job.lessons.flatMap((codes,i)=>save.skills[3*level+i].words?codes:[]));
   // The résumé as blocks: a heading, plain text or a list item.
   function resume(){
-    const skills=proven(),done=cases();
+    const skills=proven(),done=cases(),kit=tools();
     if(!skills.length&&!done.length)return [['h','Резюме заполнится само'],
-      ['p','После каждого собеседования сюда попадут умения, которые увидел босс, и решённые кейсы. В конце останется вписать имя и контакты.']];
+      ['p','После каждого собеседования сюда попадут умения, которые увидел босс, и решённые кейсы. Письма на рабочих местах добавят таблицы и SQL. В конце останется вписать имя и контакты.']];
     return [['h','Маркетолог-аналитик'],['p','Начинающий специалист'],
+      ...kit.length?[['s','Инструменты'],...kit.map(s=>['i',s])]:[],
       ...skills.length?[['s','Умею'],...skills.map(s=>['i',upper(s.can)])]:[],
       ...done.length?[['s','Учебные кейсы'],...done.map(s=>['i',s])]:[],
       ['s','Знаю термины'],['p',known().join(', ')]];
   }
   const plan=()=>[['h','Чего не хватает до работы'],
-    ['p','Игра учит думать и считать. Для первой работы пригодятся ещё пять вещей.'],
-    ['s','SQL'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
-    ['s','Таблицы'],['p','Google Таблицы или Excel: сводные таблицы, формулы и графики. Для начала повтори в таблице любую задачу Ли.'],
+    ['p','Игра учит думать, считать и собирать запросы из готовых слов. Дальше то же самое нужно сделать своими руками.'],
+    ['s','Таблицы с пустого листа'],['p','Открой Google Таблицы и повтори три письма из игры: СУММЕСЛИ, ВПР и сводную. Без подсказок.'],
+    ['s','SQL без подсказок'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
     ['s','Живые отчёты'],['p','У Google Analytics есть открытый демо-аккаунт магазина. Найди в нём воронку, источники и слабое место.'],
     ['s','Сертификат'],['p','Яндекс Метрика проводит экзамен в двух уровнях. На базовом 30 вопросов.'],
-    ['s','Свой разбор'],['p','Возьми рекламу или сайт знакомого дела. Одна страница: цифры, вывод, совет. На собеседовании это сильнее любого списка.']];
+    ['s','Свой разбор'],['p','Возьми рекламу или сайт знакомого дела. Одна страница: цифры, вывод, совет. На собеседовании это сильнее любого списка.'],
+    ['s','Потом'],['p','Оконные функции в SQL и Python. Python просили в 7 вакансиях из 14, но начинают не с него.']];
   // The same résumé as plain text. It says honestly where the cases come from.
   function plain(){
-    const skills=proven(),done=cases(),list=rows=>rows.map(s=>'- '+s).join('\n');
+    const skills=proven(),done=cases(),kit=tools(),list=rows=>rows.map(s=>'- '+s).join('\n');
     return ['Имя Фамилия','Маркетолог-аналитик, начинающий специалист','Телефон, почта, город','',
+      ...kit.length?['Инструменты',list(kit),'']:[],
       ...skills.length?['Умею',list(skills.map(s=>upper(s.can))),'']:[],
       ...done.length?['Учебные кейсы',list(done),'']:[],
       'Знаю термины',known().join(', '),'',
@@ -16697,29 +18445,34 @@ const SkillMap=(()=>{
     live.textContent=ok?'Резюме скопировано':'Не получилось скопировать';dirty=true;
   }
   const days=v=>v<=0?'сегодня':v===1?'завтра':'через '+Sheet.many(v,'день','дня','дней');
+  // The boss who will ask for a tool: the next one, and at the last company its own boss again.
+  const judge=level=>companies[Math.min(companies.length-1,level+1)];
   // What moves a skill to the next mark, and the button that leads there.
   function step(n){
-    const {level}=Skills.list[n],row=save.skills[n],wait=row.due-Review.today();
+    const {level,tool}=Skills.all[n],row=save.skills[n],wait=row.due-Review.today();
     switch(Skills.advice(save,n)){
-      case 'locked':return ['После победы · '+companies[level-1].company];
+      case 'locked':return ['После победы · '+companies[tool?level:level-1].company];
       case 'lesson':return [row.words?'Осталась своя задача':'Начни со слов урока','К уроку'];
+      case 'work':return [row.words?'Осталось писем на рабочем месте: '+Work.waiting(level):'Пять писем ждут на рабочем месте','К компьютеру'];
       case 'chapter':return ['Пройди все уроки темы, и босс тебя примет','К урокам'];
-      case 'interview':return ['Реши такую задачу у босса с первого раза','К боссу'];
+      case 'interview':return tool&&Progress.status(save,judge(level).id)==='lessons'?['Об этом спросит следующий босс','К урокам']:
+        ['Реши такую задачу у босса с первого раза','К боссу'];
       case 'review':return wait>0?['Проверим память '+days(wait)]:['Этот навык пора вспомнить','Повторить'];
       default:return ['Навык с тобой надолго'];
     }
   }
   function follow(){
-    const n=pick,job=companies[Skills.list[n].level],way=Skills.advice(save,n);
+    const n=pick,{level,tool}=Skills.all[n],job=companies[level],way=Skills.advice(save,n),boss=tool?judge(level):job;
     open='';careerOpen=false;
     if(way==='lesson')Path.open(n);
-    else if(way==='chapter')openSchool(job);
-    else if(way==='interview')startLevel(job);
+    else if(way==='work')Work.open(job);
+    else if(way==='chapter'||way==='interview'&&Progress.status(save,boss.id)==='lessons')openSchool(boss);
+    else if(way==='interview')startLevel(boss);
     else if(way==='review'){studyJob=job;Homework.openReview();}
   }
   function description(){
     if(open==='map'){
-      const {title,can}=Skills.list[pick],mark=Skills.mark(save,pick);
+      const {title,can}=Skills.all[pick],mark=Skills.mark(save,pick);
       return 'Карта навыков. Путь к профессии '+Skills.ready(save)+'%. '+title+'. '+Skills.marks[mark]+'. '+upper(can)+'. '+step(pick)[0]+'.';
     }
     return (open==='resume'?resume():plan()).map(([,s])=>s).join('. ');
@@ -16737,8 +18490,8 @@ const SkillMap=(()=>{
     if(key==='Escape')choose('sm-close');
     else if(/^[1-3]$/.test(key))choose('sm-tab-'+tabs[Number(key)-1][0]);
     else if(open==='map'&&key.startsWith('Arrow')){
-      const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[key];
-      choose('sm-skill-'+(pick+d+21)%21);
+      const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[key];
+      choose('sm-skill-'+place((spot(pick)+d+28)%28));
     }else if(open==='map'&&key==='Enter'){if(step(pick)[1])choose('sm-go');}
     else if(open!=='map'&&['ArrowLeft','ArrowRight',' ','Enter'].includes(key)&&pages>1)choose(key==='ArrowLeft'?'sm-prev':'sm-next');
     else return false;
@@ -16746,14 +18499,14 @@ const SkillMap=(()=>{
   }
   // ---------- Pictures ----------
   const colors=()=>['#7d7298',Learn.sky,gold,Learn.jade,'#fff3b0'];
-  function pips(x,y,mark,c,size=5,gap=2){
-    for(let i=0;i<4;i++)box(x+i*(size+gap),y,size,size,1,i<mark?c:'#4a4164');
+  function pips(x,y,mark,c,size=5,gap=2,high=size){
+    for(let i=0;i<4;i++)box(x+i*(size+gap),y,size,high,1,i<mark?c:'#4a4164');
   }
   function map(x,y,w,h,wide){
     const {title,note,button,pill,text,jade,berry}=Learn,detail=wide?66:h>=420?142:88,grid=h-detail-7,dy=Math.min(58,Math.floor(grid/7));
-    const top=y+Math.floor((grid-dy*7)/2),cell=(w-24)/3;
+    const top=y+Math.floor((grid-dy*7)/2),named=w>=520,last=named?Math.floor((w-24)/4):31,cell=(w-24-last)/3;
     for(let level=0;level<7;level++){
-      const v=top+level*dy,shut=Progress.status(save,Progress.ids[level])==='locked';
+      const v=top+level*dy,state=Progress.status(save,Progress.ids[level]),shut=state==='locked';
       LiCourse.emblem(level,x+10,v+round(dy/2)-1,dy>=30?1.2:1);
       for(let k=0;k<3;k++){
         const n=3*level+k,{title:name}=Skills.list[n],mark=Skills.mark(save,n),c=colors()[mark],u=round(x+24+k*cell),cw=Math.floor(cell)-3,on=pick===n;
@@ -16761,16 +18514,26 @@ const SkillMap=(()=>{
         if(on){rect(u+3,v-1,cw-6,1,gold);rect(u+3,v+dy-3,cw-6,1,gold);}
         const ink2=shut?'#8b80a8':mark?paper:text;
         if(cw>=118){
-          const space=cw-35,weight=[.5,.25].find(a=>measure(name,1,a)<=space)??0;
-          label(name,u+8,v+round(dy/2)-5,ink2,1,'left',weight);pips(u+cw-25,v+round(dy/2)-4,mark,c,4,1);
+          // A low wide row: the name and four strokes under it.
+          const weight=[.5,.25].find(a=>measure(name,1,a)<=cw-14)??0;
+          label(name,u+8,v+round(dy/2)-8,ink2,1,'left',weight);pips(u+8,v+Math.min(dy-8,round(dy/2)+3),mark,c,8,2,3);
         }
         else if(dy>=32){centerText(name,u+cw/2,v+1,cw-14,dy-13,ink2,1);pips(u+round(cw/2)-13,v+dy-11,mark,c);}
         else pips(u+round(cw/2)-17,v+round(dy/2)-5,mark,c,7);
         target('sm-skill-'+n,name+'. '+Skills.marks[mark]+(shut?'. Пока закрыто':''),u,v,cw,dy-1);
       }
+      // The computer of the workplace.
+      const n=Skills.tool(level),mark=Skills.mark(save,n),c=colors()[mark],u=x+w-last+2,cw=last-2,on=pick===n;
+      const tint=state!=='passed'?'#8b80a8':mark?paper:gold,row=v+round(dy/2);
+      Learn.row('sm-skill-'+n,u,v,cw,dy-2,on?gold:c,mark>2);
+      if(on){rect(u+3,v-1,cw-6,1,gold);rect(u+3,v+dy-3,cw-6,1,gold);}
+      Learn.laptop(u+(named?15:round(cw/2)),row-(named?1:4),tint);
+      if(named)Learn.title(Skills.all[n].title,u+29,row-4,cw-36,tint,1,'left');
+      pips(u+(named?29:round(cw/2)-11),Math.min(v+dy-8,row+4),mark,c,named?8:4,2,3);
+      target('sm-skill-'+n,Skills.all[n].title+'. '+Skills.marks[mark]+(state==='passed'?'':'. Пока закрыто'),u,v,cw,dy-1);
     }
     // The chosen skill: its mark, the promise and the next step.
-    const {title:name,can,level}=Skills.list[pick],mark=Skills.mark(save,pick),d=y+h-detail,[tip,go]=step(pick),label1=mark>1?'Умеешь ':'Научишься ';
+    const {title:name,can,level}=Skills.all[pick],mark=Skills.mark(save,pick),d=y+h-detail,[tip,go]=step(pick),label1=mark>1?'Умеешь ':'Научишься ';
     note(x,d,w,detail,LiCourse.colors[level],false);
     title(name,x+11,d+13,w-110,ink,1.5,'left');
     const pw=round(measure(Skills.marks[mark],1,.5))+14,right=wide?x+w-134:x+w;
@@ -22422,8 +24185,9 @@ const Desk=(()=>{
     job=company;selection=job.index+1;audio.stopVoice();changeMode('desk');
     audio.tone(392,523,.22,.08);audio.tone(659,659,.3,.05,.1);
   }
+  const mail=()=>Work.waiting(job.index);
   function description(){
-    return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'');
+    return 'Рабочее место. '+job.company+'. '+job.role+'.'+(accuracy()?' Лучшая точность собеседования '+accuracy()+'%.':'')+(mail()?' Новых писем: '+mail()+'.':'');
   }
   function step(by){
     const list=mine(),i=list.indexOf(job);
@@ -22432,6 +24196,7 @@ const Desk=(()=>{
   function chooseItem(id){
     if(id==='desk-map')changeMode('lobby');
     else if(id==='desk-next'){changeMode('lobby');Guide.show(Guide.goal());}
+    else if(id==='desk-work'||id==='desk-laptop')Work.open(job);
     else if(id==='desk-again')startLevel(job);
     else if(id==='desk-story'){const own=job;Hiring.start(own,{again:true,onEnd:()=>open(own)});}
     else if(id==='desk-left')step(-1);
@@ -22441,7 +24206,7 @@ const Desk=(()=>{
     if(key==='Escape')choose('desk-map');
     else if(key==='ArrowLeft')choose('desk-left');
     else if(key==='ArrowRight')choose('desk-right');
-    else if(['Enter',' '].includes(key))choose(Guide.goal()?'desk-next':'desk-map');
+    else if(['Enter',' '].includes(key))choose(mail()?'desk-work':Guide.goal()?'desk-next':'desk-map');
     else return false;
     return true;
   }
@@ -22459,18 +24224,21 @@ const Desk=(()=>{
     g.addColorStop(0,'#14132c');g.addColorStop(.5,'#2b2549');g.addColorStop(1,'#14132c');rect(0,0,W,H,g);
     if(top>0){rect(0,top-2,W,2,tint);rect(0,top+ph,W,2,tint);}
   }
-  function art(t){
-    const {left,top,scale,ph}=layout(),previous=ctx;
+  // The room of a company at any size. The screen of its computer stands over the same room.
+  function paint(company,t,left,top,scale,look){
+    const previous=ctx;
     ctx=view.getContext('2d');ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Workplaces.margin,0);
-    Workplaces.draw(job.art,t,{rank:job.index+1});ctx.restore();ctx=previous;
-    ctx.imageSmoothingEnabled=false;ctx.drawImage(view,left,top,round(640*scale),ph);
+    Workplaces.draw(company.art,t,{rank:company.index+1,...look});ctx.restore();ctx=previous;
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(view,left,top,round(640*scale),round(270*scale));
   }
+  function art(t){const {left,top,scale}=layout();paint(job,t,left,top,scale);}
   function ui(){
-    const {tall,x,y,w,h,top}=layout(),next=Guide.goal(),best=accuracy();
-    const role='Рабочее место · '+job.role,plate=round(Math.max(measure(job.company,1.5,.5),measure(role,1,.5)))+24;
-    const py=tall&&top>50?Math.min(top-44,round(top*.5)-10):7;
-    cityPanel(7,py,plate,37,stageColors[job.art]);
-    label(job.company,19,py+8,gold,1.5,'left',.5);label(role,19,py+23,paper,1,'left',.5);
+    const {tall,x,y,w,h,top,left,scale}=layout(),next=Guide.goal(),best=accuracy(),letters=mail();
+    const role='Рабочее место · '+job.role,result=best?'Лучшая точность '+best+'%':'Собеседование пройдено';
+    const plate=round(Math.max(measure(job.company,1.5,.5),measure(role,1,.5),measure(result,1,.5)))+24;
+    const py=tall&&top>62?Math.min(top-56,round(top*.5)-16):7;
+    cityPanel(7,py,plate,49,stageColors[job.art]);
+    label(job.company,19,py+8,gold,1.5,'left',.5);label(role,19,py+23,paper,1,'left',.5);label(result,19,py+35,mint,1,'left',.5);
     soundControl(W-33,py,audio.muted);
     if(mine().length>1){
       const v=tall?round(H*.36):round(H*.42);
@@ -22479,19 +24247,285 @@ const Desk=(()=>{
     }
     cityPanel(x,y,w,h,'#8996bb');
     const buttons=[['desk-again','Ещё раз к боссу'],['desk-story','Как меня взяли'],['desk-map','На карту'],next?['desk-next','К уровню '+next]:null].filter(Boolean);
-    const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+42:y+7,bw=(gw-6)/cols;
-    const letters=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
+    const cols=2,gx=tall?x+9:x+w-9-264,gw=tall?w-18:264,gy=tall?y+45:y+7,bw=(gw-6)/cols;
+    const size=buttons.every(([,caption])=>measure(caption,1.5,.5)<bw-10)?1.5:1.25;
     buttons.forEach(([id,caption],i)=>{
       const wide=i===buttons.length-1&&buttons.length%2===1;
-      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),id===(next?'desk-next':'desk-map'),caption,25,letters);
+      action(id,caption,round(gx+(i%2)*(bw+6)),gy+(i>>1)*(tall?29:26),round(wide?gw:bw),!letters&&id===(next?'desk-next':'desk-map'),caption,25,size);
     });
-    const room=tall?w-20:w-264-30,tx=x+11;
-    const line=(text,y,c)=>label(text,tx,y,c,1,'left',measure(text,1,.5)<=room?.5:0);
-    line(best?'Лучшая точность '+best+'%':'Собеседование пройдено',y+(tall?10:13),mint);
-    line(next?'Дальше · '+companies[next-1].company:'Пройдены все семь компаний',y+(tall?24:29),ice);
-    if(!tall)line('Навык · '+job.topic,y+45,paper);
+    // The computer is the main thing here while it has something new.
+    const cw=tall?w-18:w-264-26,ch=tall?33:51;
+    Learn.button('desk-work','За компьютер',x+9,y+7,cw,ch,letters>0,'За компьютер'+(letters?'. Новых писем: '+letters:''),1);
+    if(letters)Learn.count(x+cw+5,y+9,letters);
+    const lx=left+(209+Workplaces.margin)*scale,ly=top+139*scale;
+    target('desk-laptop','Сесть за компьютер',round(lx),round(ly),round(62*scale),round(Math.min(36*scale,y-ly-2)));
+    if(letters)Learn.mail(round(lx+31*scale),round(ly-11-(reduced.matches?0:2.5*Math.abs(Math.sin(clock/370)))),hover==='desk-laptop'?paper:gold);
   }
-  return {open,description,backdrop,art,ui,chooseItem,keypress,get job(){return job;}};
+  return {open,description,backdrop,art,paint,ui,chooseItem,keypress,get job(){return job;}};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The computer on the player's own desk. Every company sends five letters. A letter asks
+// for one thing, teaches one new move and leads to a task on real figures. Some letters
+// also ask what to do with the answer. The boss watches over the shoulder and replies.
+const Work=(()=>{
+  let job=null,page='inbox',place=0,sheet=null,solved=null,tries=0,clean=true,invalid=false,told=false,words='',since=0,out=[];
+  const shift=()=>Tools.list[job.index],letter=()=>shift().tasks[place],marks=()=>save.work[job.index],number=()=>Skills.tool(job.index);
+  const color=()=>LiCourse.colors[job.index],boss=()=>HiringStory.bosses[job.index];
+  const host={id:'work-',get sheet(){return sheet;},get color(){return color();},get invalid(){return invalid;},get out(){return out;}},board=Board(host);
+  // Letters of a company come one after another, the finished trial game has them all.
+  const arrived=i=>!i||marks()[i]>0||marks()[i-1]>0||Progress.complete(save);
+  const unread=()=>marks().findIndex((mark,i)=>!mark&&arrived(i));
+  const waiting=level=>save.interviews[companies[level].id].passed?save.work[level].filter(mark=>!mark).length:0;
+  function turn(next){
+    page=next;invalid=false;since=clock;hover='';dirty=true;
+    if(mode!=='work')changeMode('work');
+    else{makeRoom();announce();}
+  }
+  function open(company){
+    if(job!==company)sheet=null;
+    job=company;selection=job.index+1;words='';audio.stopVoice();
+    audio.tone(330,440,.09,.07);audio.tone(660,660,.12,.05,.09);
+    turn('inbox');
+  }
+  // ---------- One letter ----------
+  function read(i){
+    if(!arrived(i))return;
+    if(i!==place||!sheet?.waiting||page==='end'){sheet=null;tries=0;clean=true;told=false;}
+    place=i;words='';turn('letter');
+    audio.tone(900,1500,.07,.07,0,'noise');audio.tone(587,784,.16,.06,.05);
+  }
+  function deal(){
+    sheet=new Sheet(Tools.task(job.index,place));tries=0;out=[];
+    // The very first line explains itself once.
+    words=job.index||place||marks()[0]?letter().letter:'Слова снизу встают в пропуски. Заполни все и жми «Посчитать».';
+  }
+  function check(answer){
+    const good=sheet.submit(answer);
+    invalid=good===undefined;
+    if(invalid)audio.tone(200,150,.12,.07);
+    else if(good){
+      words=dialogue[job.art].next('correct');
+      const last=page==='question'||!letter().next;
+      turn(page==='question'?'decided':'answer');
+      if(last)settle();
+      StudyFX.earn();
+    }else{
+      tries++;clean=false;words=sheet.trap||sheet.task.hint;
+      if(sheet.task.items)out.push(sheet.picked);
+      sheet.again();since=clock;audio.tone(250,190,.14,.08);
+    }
+    dirty=true;announce();
+  }
+  // After three misses the boss does it himself, but such a letter has to be solved again.
+  function show(){
+    if(page!=='task'||tries<3)return;
+    const right=Line.right(sheet.task.line);
+    right.forEach((word,gap)=>{sheet.open(gap);sheet.fill(sheet.words[gap].indexOf(word));});
+    sheet.submit();told=true;words='Смотри, как надо. Потом повторишь.';turn('answer');audio.tone(445,540,.12,.11);
+  }
+  function settle(){
+    const done=Progress.recordWork(save,job.index,place,clean);
+    if(done){Review.start(save,number(),Review.today());Progress.write(save);}
+    ended=done;
+  }
+  let ended=false;
+  function next(){
+    if(page==='letter'){if(!sheet)deal();turn('task');audio.tone(445,540,.12,.11);return;}
+    if(page==='answer'&&told){told=false;deal();turn('task');return;}
+    if(page==='answer'&&letter().next){
+      solved=sheet;sheet=new Sheet(Tools.verdict(job.index,place));tries=0;out=[];words='Цифры есть. Что решаем?';
+      turn('question');audio.tone(445,540,.12,.11);return;
+    }
+    sheet=null;
+    if(ended){ended=false;turn('end');StudyFX.earn(true);audio.reward(true);return;}
+    const i=unread();
+    if(i<0)turn('inbox');else read(i);
+  }
+  function chooseItem(id){
+    const own=id.slice(5);
+    if(id==='desk-map'){changeMode('lobby');return;}
+    if(own==='back'){
+      audio.tone(420,330,.1,.07);
+      if(page==='inbox'||page==='end')Desk.open(job);else turn('inbox');
+    }
+    else if(own.startsWith('mail-'))read(Number(own.slice(5)));
+    else if(own==='read'){const i=unread();if(i<0)Desk.open(job);else read(i);}
+    else if(own==='letter'){turn('letter');audio.tone(900,1500,.07,.07,0,'noise');}
+    else if(own==='next')next();
+    else if(own==='show')show();
+    else if(own==='boss')startLevel(companies[Math.min(6,job.index+1)]);
+    else if(!['task','question'].includes(page))return;
+    else if(board.press(own)){invalid=false;dirty=true;}
+    else check(own==='check'?undefined:board.picked(own));
+  }
+  function keypress(key){
+    if(key==='Escape'){choose('work-back');return true;}
+    if(page==='inbox'&&/^[1-5]$/.test(key)){choose('work-mail-'+(Number(key)-1));return true;}
+    if(page==='task'||page==='question'){
+      const id=board.keyboard(key);
+      if(id)choose('work-'+id);
+      return !!id;
+    }
+    if(!['Enter',' ','ArrowRight'].includes(key))return false;
+    choose(page==='inbox'?'work-read':page==='end'?'work-back':'work-next');
+    return true;
+  }
+  // ---------- Words for a screen reader ----------
+  const total=()=>marks().filter(Boolean).length;
+  function description(){
+    const {title,can}=shift(),q=sheet?.task;
+    if(page==='inbox')return 'Почта. '+job.company+'. '+title+'. Решено писем: '+total()+' из 5.';
+    if(page==='end')return 'Все письма разобраны. Теперь ты умеешь '+can+'.';
+    if(page==='letter'){const {title:name,letter:text,learn}=letter();return 'Письмо '+(place+1)+'. '+name+'. '+boss()+': '+text+' Новое: '+learn.filter(Boolean).join('. ');}
+    if(page==='answer'||page==='decided')return (told?'Решение. ':'Верно. ')+q.why;
+    return [words,q.text,board.facts(q),board.entry()].filter(Boolean).join('. ');
+  }
+  // ---------- Pictures ----------
+  // A tall phone keeps the workplace over the screen of the computer, any other window
+  // gives almost everything to the screen.
+  function layout(){
+    const tall=H>W*1.24,w=tall?Math.min(W-14,440):Math.min(W-10,600),h=tall?Math.min(412,Math.max(320,H-152)):Math.min(H-10,376);
+    const x=round((W-w)/2),y=tall?H-h-7:round((H-h)/2);
+    return {tall,x,y,w,h,a:x+11,u:w-22,top:y+(tall?11:37),bottom:y+h-9};
+  }
+  function backdrop(){
+    const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#14132c');g.addColorStop(.5,'#2b2549');g.addColorStop(1,'#14132c');rect(0,0,W,H,g);
+  }
+  function art(t){
+    const {tall,y}=layout();
+    // The edge of the desk stands right above the panel.
+    const room=tall?y+3:H,scale=Math.max(tall?Math.min(W/226,Math.max(room/184,.8)):W/560,tall?0:H/270);
+    Desk.paint(job,t,round(W/2-320*scale),tall?Math.min(0,round(room-184*scale)):round((H-270*scale)/2),scale,{thinking:page==='task'});
+    if(!tall)rect(0,0,W,H,'#0d0b2e9c');
+    else StudyFX.draw(round(W/2),round(y*.62),Math.min(1,y/190));
+  }
+  function face(x,y,size){
+    box(x-2,y-2,size+4,size+4,3,Learn.edge);box(x-1,y-1,size+2,size+2,2,color());
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(portrait(job.art,!reduced.matches&&clock-since<320?1:['answer','decided','end','inbox'].includes(page)?3:0),x,y,size,size);
+    ctx.restore();
+  }
+  // What the boss says while the player works. A tap opens his letter again.
+  function message(x,y,w,h){
+    const slip=tries>0&&['task','question'].includes(page),c=slip?Learn.coral:color(),size=Math.min(h-10,34),help=page==='task'&&tries>2;
+    const t=reduced.matches?1:between(clock-since,0,200),top=y+round(5*(t-1));
+    box(x,top+1,w,h,6,Learn.edge);box(x,top,w,h-1,5,c);box(x+1,top+1,w-2,h-3,4,'#29273c');
+    face(x+6,top+Math.floor((h-size)/2)-1,size);
+    const left=x+size+13,room=w-size-19-(help?66:0);
+    centerText(words,left+room/2,top+1,room-4,h-4,slip?'#ffd2c4':paper,1.5,.25);
+    if(page==='task'||page==='question')target('work-letter','Открыть письмо',x,y,w-(help?68:0),h);
+    if(help)Learn.button('work-show','Решение',x+w-68,top+round((h-24)/2),62,24);
+  }
+  function dots(x,y){
+    marks().forEach((mark,i)=>{
+      const a=x+i*13,on=i===place&&page!=='inbox';
+      if(mark)Learn.tick(a+4,y+1,mark>1?gold:Learn.jade);else box(a,y-4,8,8,2,on?color():'#554c71');
+    });
+  }
+  function header({tall,x,y,w}){
+    const talks=['task','question','answer','decided'].includes(page)&&words,name=page==='inbox'?'Почта':page==='end'?shift().title:letter().title;
+    if(tall){
+      Learn.button('work-back',page==='inbox'||page==='end'?'Стол':'Почта',7,7,58);
+      LiCourse.heading(name);soundControl(W-34,6,audio.muted);
+      if(talks)message(7,39,W-14,Math.min(54,Math.max(44,y-46)));
+      return;
+    }
+    Learn.button('work-back','',x+8,y+7,26,25,false,page==='inbox'||page==='end'?'К рабочему месту':'К письмам',-1);
+    if(talks){message(x+39,y+5,w-47,29);return;}
+    Learn.title(name+(page==='inbox'?' · '+job.company:''),x+43,y+19,w-54-(page==='letter'?72:0),color(),2,'left');
+    if(page==='letter')dots(x+w-76,y+19);
+  }
+  // A paper with the name of the shift and what it teaches.
+  function cover(x,y,w,h){
+    const {title,can,tool}=shift(),pw=round(measure(tool,1,.5))+14,n=total();
+    Learn.note(x,y,w,h,color(),false);
+    Learn.title(title,x+11,y+15,w-pw-28,Learn.berry,2,'left');Learn.pill(tool,x+w-pw-8,y+8,color());
+    const bar=h>=74;
+    centerText('Научишься '+can+'.',x+w/2,y+25,w-20,h-(bar?45:29),ink,1.5,.25);
+    if(bar){Learn.bar(x+11,y+h-17,w-58,n,5,'#4f9c94',6);label(n+' из 5',x+w-10,y+h-18,Learn.berry,1,'right',.5);}
+  }
+  function mails(x,y,w,dy){
+    shift().tasks.forEach(({title:name},i)=>{
+      const mark=marks()[i],here=arrived(i),v=round(y+i*dy),h=Math.floor(dy)-3,cy=v+round(h/2)-1,next=i===unread(),c=mark?Learn.jade:here?color():'#5f567d';
+      if(here){Learn.row('work-mail-'+i,x,v,w,h,c,next);target('work-mail-'+i,'Письмо '+(i+1)+'. '+name+(mark>1?'. Решено с первого раза':mark?'. Решено':'. Новое'),x,v,w,h);}
+      else{box(x,v,w,h-1,4,'#2b2541');rect(x+1,v+5,2,h-12,c);}
+      Learn.mail(x+17,cy,here?mark?'#b9e8d3':gold:'#5f567d',mark>0);
+      const tag=mark?'':here?'Новое':'Позже',tw=tag?round(measure(tag,1,.5))+(here?14:4):16;
+      Learn.title(name,x+33,cy,w-45-tw,here?hover==='work-mail-'+i?gold:paper:'#8b80a8',1.5,'left');
+      if(mark>1)Learn.star(x+w-15,cy,gold);
+      else if(mark)Learn.tick(x+w-15,cy+1);
+      else if(here)Learn.pill(tag,x+w-tw-8,cy-7,color());
+      else label(tag,x+w-10,cy-3,'#8b80a8',1,'right',.25);
+    });
+  }
+  function inbox({a,u,top,bottom}){
+    const h=bottom-top,big=h>=290?34:28,all=unread()<0,caption=all?'К рабочему месту':total()?'Дальше':'Открыть письмо',foot=bottom-big;
+    if(u>=370){
+      const left=round(u*.42),x=a+left+8;
+      cover(a,top,left,h-big-5);Learn.button('work-read',caption,a,foot,left,big,true,undefined,1);
+      mails(x,top,u-left-8,(h+3)/5);
+      return;
+    }
+    const card=Math.min(92,Math.max(66,round(h*.27)));
+    cover(a,top,u,card);mails(a,top+card+5,u,(h-card-big-8)/5);
+    Learn.button('work-read',caption,a,foot,u,big,true,undefined,1);
+  }
+  // The letter itself and one new thing to know before the task.
+  function note({a,u,top,bottom,tall}){
+    const {title:name,letter:text,learn:[term,rule,english]}=letter(),h=bottom-top,big=h>=290?34:28,foot=bottom-big,side=u>=370;
+    const w=side?round(u*.46):u,room=foot-top-6,first=side?room:round(room*.46),size=side||first>=100?44:32;
+    const {title,pill,edge}=Learn;
+    Learn.note(a,top,w,first,color());
+    face(a+11,top+11,size);
+    title(boss(),a+size+21,top+18,w-size-32,Learn.berry,1.5,'left');
+    title(side||tall?'Письмо '+(place+1)+' из 5':name,a+size+21,top+32,w-size-32,'#87606a',1,'left');
+    centerText(text,a+w/2,top+size+13,w-24,first-size-22,ink,2,.25);
+    const x=side?a+w+8:a,y=side?top:top+first+6,z=u-(side?w+8:0),v=side?room:room-first-6;
+    box(x,y+1,z,v,5,edge);box(x,y,z,v-1,5,color());box(x+1,y+1,z-2,v-3,4,'#2b2944');
+    pill('Новое',x+9,y+8,color());
+    if(english)label(english,x+z-10,y+12,Learn.sky,1,'right',.5);
+    title(term,x+z/2,y+(v>=96?37:32),z-20,gold,2);
+    centerText(rule,x+z/2,y+(v>=96?47:40),z-22,v-(v>=96?55:46),paper,1.5,.25);
+    Learn.button('work-next',sheet?'Вернуться к задаче':'Дальше',a,foot,u,big,true,undefined,1);
+  }
+  function finish({a,u,top,bottom}){
+    const {can,title:name}=shift(),h=bottom-top,big=h>=290?34:28,foot=bottom-big,n=number(),mark=Skills.mark(save,n),stars=marks().filter(m=>m>1).length;
+    const {title,jade,text}=Learn,card=foot-top-60,cx=a+u/2;
+    Learn.note(a,top,u,card,jade);
+    Learn.star(cx,top+18,gold);
+    title('Все письма разобраны!',cx,top+37,u-24,'#1f6156',2);
+    centerText('Теперь ты умеешь '+can+'.',cx,top+47,u-28,card-56,ink,2,.25);
+    StudyFX.sweep(a,top,u,card);
+    title('Навык «'+name+'» · '+Skills.marks[mark],cx,foot-46,u-8,gold,1.5);
+    centerText(stars===5?'Все пять с первого раза. Навык уже в карте и в резюме.':'С первого раза решено '+stars+' из 5. Навык уже в карте и в резюме.',cx,foot-37,u-10,31,text,1.25,.25);
+    const half=round(u*.42);
+    Learn.button('desk-map','На карту',a,foot,half,big);
+    Learn.button('work-back','К рабочему месту',a+half+6,foot,u-half-6,big,true);
+  }
+  // The question after the figures. They stay in sight wherever there is a place for them.
+  function ask({a,u,top,bottom}){
+    const h=bottom-top,line=solved.way==='line',own={...host,sheet:solved};
+    const left=line&&u>=370?[[.42],[.5],[.42,true],[.56,true]].map(([k,tight])=>[round(u*k),tight]).find(([w,tight])=>Bench.figures(own,a,top,w,h,!!tight))?.[0]:0;
+    if(left)board.draw(a+left+8,top,u-left-8,bottom);
+    else board.draw(a,line&&h>=330?top+6+Bench.figures(own,a,top,u,round(h*.36)):top,u,bottom);
+  }
+  function draw(){
+    const l=layout(),{x,y,w,h,a,u,top,bottom}=l;
+    Learn.frame(x,y,w,h,color());header(l);
+    if(page==='inbox')inbox(l);
+    else if(page==='letter')note(l);
+    else if(page==='end')finish(l);
+    else if(page==='task')board.draw(a,top,u,bottom);
+    else if(page==='question')ask(l);
+    else board.outcome(a,top-(l.tall?4:1),u,bottom,{heading:told?'Вот решение':page==='answer'&&clean?'С первого раза!':'Верно!',text:sheet.task.why,
+      button:['work-next',told?'Теперь сам':'Дальше']});
+  }
+  return {open,read,waiting,description,backdrop,art,draw,chooseItem,keypress,get job(){return job;},get page(){return page;},get sheet(){return sheet;}};
 })();
 
 </script>
@@ -22587,7 +24621,7 @@ const Guide=(()=>{
     cover.width=page.width;cover.height=page.height;cover.getContext('2d').drawImage(page,0,0);
     const fresh=late?undefined:Modes.unlockedBy(from);
     const last=companies[from-1],next=companies[to-1];
-    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. Заходи, когда захочешь.'}];
+    const stops=[{view:closeUp(from),hold:1700,n:from,title:last.company,text:'Здесь теперь твоё рабочее место. '+(Work.waiting(from-1)?'На компьютере ждут первые письма.':'Заходи, когда захочешь.')}];
     if(fresh)stops.push({view:closeUp(fresh.place),hold:1900,n:fresh.place,title:fresh.news,text:fresh.title+'. '+fresh.hint});
     if(next)stops.push({view:closeUp(to),hold:2300,n:to,title:'Следующая цель',text:'Уровень '+to+'. '+next.company.replaceAll(' ','\u00a0')+', тема «'+next.topic+'».'},
       {view:overview(to),hold:500,n:to,title:'Что делать дальше',text:'Нажми на мигающее здание.'});
@@ -22774,13 +24808,15 @@ const Guide=(()=>{
     return HiringStory.advice(save,companies,job,Progress.status(save,job.id));
   };
   function close(){note=0;hover='';dirty=true;}
+  // Letters at the previous workplace prepare for this boss too, but nobody has to read them.
+  const mail=()=>note>1&&!advice().target?Work.waiting(note-2):0;
   function card(){
     const job=companies[note-1],{level,text,action:caption,target:to}=advice();
     // A lesson left from an earlier company stands first in the list.
     const lessons=to?[]:[...Skills.debts(save,job.index),...job.lessons.map((_,i)=>Skills.at(job.index,i))].map(n=>Skills.list[n]);
     const w=Math.min(W-16,348),inner=w-28,x=round((W-w)/2);
     const tw=inner-66,rows=balanced(text,tw,1.5),dy=H>=316?24:H>=262?21:17;
-    const list=to?0:lessons.length*dy+4,head=Math.max(62,35+rows.length*14);
+    const letters=mail(),list=to?0:(lessons.length+!!letters)*dy+4,head=Math.max(62,35+rows.length*14);
     const h=14+head+8+list+38,y=round((H-h)/2);
     rect(0,0,W,H,'#0b0d27a8');target('note-out','Закрыть подсказку',0,0,W,H);
     target('note-card',text,x,y,w,h);Learn.frame(x,y,w,h,gold);
@@ -22800,6 +24836,14 @@ const Guide=(()=>{
       if(done[i])Learn.tick(x+w-27,mid);
       v+=dy;
     });
+    if(letters){
+      const mid=v+round(dy/2)-2,name=Tools.list[note-2].title,on=hover==='note-work';
+      Learn.row('note-work',x+14,v,inner,dy-2,Learn.sky);
+      label('Работа',x+24,mid-4,on?gold:Learn.sky,1,'left',.5);
+      Learn.title(name+' · по желанию',x+74,mid,inner-86,on?gold:Learn.text,1,'left');
+      Learn.mail(x+w-28,mid,gold);
+      target('note-work','Письма на рабочем месте. '+name,x+14,v,inner,dy-2);
+    }
     const by=y+h-37;
     Learn.button('note-go',caption,x+14,by,round(inner*.63)-6,28,true,caption,1);
     Learn.button('note-close','Закрыть',x+14+round(inner*.63),by,inner-round(inner*.63),28);
@@ -22813,7 +24857,8 @@ const Guide=(()=>{
       if(id==='note-go'){
         const job=companies[note-1],{target:to}=advice();
         if(to){close();show(to);}else mentor(job);
-      }else if(id==='note-close'||id==='note-out')close();
+      }else if(id==='note-work'){const past=companies[note-2];close();Work.open(past);}
+      else if(id==='note-close'||id==='note-out')close();
       return true;
     }
     if(id==='goal'){show(lit);return true;}
@@ -22869,9 +24914,10 @@ const ExamRoom=(()=>{
     const k=blend(),{side,x}=layout(),left=round(W/2)-240;
     return {x:left+round(k*(side?x/2-243-left:0)),y:topY+round(k*(side?0:Math.min(0,66-topY)))};
   }
-  // A sum from an earlier company: that boss has not seen the skill at work.
-  const past=()=>game.part===1&&Skills.list[game.skill].level<game.level;
-  const old=()=>'Это из темы «'+companies[Skills.list[game.skill].level].topic+'». Тут ты ещё ничего не доказал.';
+  // A sum from an earlier company or a tool: that boss has not seen the skill at work.
+  const past=()=>game.part===1&&(!!Skills.all[game.skill].tool||Skills.list[game.skill].level<game.level);
+  const old=()=>Skills.all[game.skill].tool?'А теперь за компьютер. Проверим, чему научила прошлая работа.':
+    'Это из темы «'+companies[Skills.list[game.skill].level].topic+'». Тут ты ещё ничего не доказал.';
   // His words before a part, over an old skill, after a slip and after a right answer.
   const speech=()=>game.phase==='solved'?reply:game.phase==='brief'?game.part===2?game.study.brief:line:game.reply||(past()?old():'');
   function bubble(){
@@ -22897,7 +24943,7 @@ const ExamRoom=(()=>{
   }
   function header(x,y,w){
     const {title}=Learn,{part,step,total,phase}=game,study=part===2,start=x+w-61-11*total;
-    title(study?game.study.title:game.phase==='brief'?'Расчёт':Skills.list[game.skill].title,x+11,y+12,start-x-23,tone(),1.5,'left');
+    title(study?game.study.title:game.phase==='brief'?'Расчёт':Skills.all[game.skill].title,x+11,y+12,start-x-23,tone(),1.5,'left');
     for(let i=0;i<total;i++){
       const a=start+i*11,done=i<step||i===step&&phase==='solved';
       if(done)Learn.tick(a,y+12,Learn.jade);
@@ -22914,7 +24960,7 @@ const ExamRoom=(()=>{
       note(a,top,u,room,tone(),false);
       Learn.sheet(table,a+13,a+u-13,top+round((room-used)/2),dy);
     }else{
-      const list=game.sums.map(n=>Skills.list[n]),dy=Math.min(44,Math.floor((room-10)/list.length));
+      const list=game.sums.map(n=>Skills.all[n]),dy=Math.min(44,Math.floor((room-10)/list.length));
       note(a,top,u,room,tone());
       list.forEach(({title:name,level},i)=>{
         const v=top+round((room-dy*list.length)/2)-2+i*dy,r=Math.min(big?11:9,round(dy/2)-1);
@@ -22971,7 +25017,7 @@ const ExamRoom=(()=>{
   }
   function description(){
     const q=game.sheet?.task,part=Exam.parts[game.part];
-    if(game.phase==='brief')return part+'. '+speech()+' '+(game.part===2?board.facts({table:game.study.table}):game.sums.map(n=>Skills.list[n].title).join(', '));
+    if(game.phase==='brief')return part+'. '+speech()+' '+(game.part===2?board.facts({table:game.study.table}):game.sums.map(n=>Skills.all[n].title).join(', '));
     if(game.phase==='solved')return 'Верно. Плюс '+game.award.points+' очков. '+q.why;
     return [speech(),part+' '+(game.step+1)+' из '+game.total,q.text,board.facts(q),board.entry()].filter(Boolean).join('. ');
   }
@@ -23093,6 +25139,7 @@ function makeRoom(){
   else if(mode==='inquiry')Bureau.backdrop();
   else if(mode==='hired')Hiring.backdrop();
   else if(mode==='desk')Desk.backdrop();
+  else if(mode==='work')Work.backdrop();
   else if(mode==='likes')LikeStage.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
@@ -23142,6 +25189,7 @@ function announce(){
   else if(mode==='inquiry')live.textContent=Bureau.description();
   else if(mode==='hired')live.textContent=Hiring.description();
   else if(mode==='desk')live.textContent=Desk.description();
+  else if(mode==='work')live.textContent=Work.description();
   else if(mode==='likes')live.textContent=LikeStage.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():teaPages[mode]?teaPages[mode].description():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
@@ -23149,7 +25197,7 @@ function announce(){
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(ExamRoom.open())live.textContent=ExamRoom.description();
   else if(game.phase==='fired'||game.phase==='hired')
-    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+(game.solution||Skills.list[game.skill].title):game.promoted?'Вы приняты! Новая должность — '+Career.role(save)+'.':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+(game.solution||Skills.all[game.skill].title):game.promoted?'Вы приняты! Новая должность — '+Career.role(save)+'.':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
   else {
     const {code,clue,words}=game.question;
     live.textContent=game.phase==='correct'?reply+' Плюс '+game.award.points+' очков.':code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски. Время '+game.seconds+' секунд.';
@@ -23199,6 +25247,7 @@ function choose(id) {
   if(id==='petCat'&&used.has(id))TeaCat.pet();
   else if(mode==='hired')Hiring.chooseItem(id);
   else if(mode==='desk')Desk.chooseItem(id);
+  else if(mode==='work')Work.chooseItem(id);
   else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
   else if(mode==='lobby'&&SkillMap.open)SkillMap.chooseItem(id);
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
@@ -23272,10 +25321,11 @@ function choose(id) {
     if(id.startsWith('exam-')&&ExamRoom.open()&&!paused)ExamRoom.chooseItem(id);
     if(id==='retry')startLevel(game.job);
     if(id==='review'){
-      // Back to the very word, to a sum of the same kind or to the case with Li.
-      const {part,skill}=game,code=part?'':game.question.code,n=part?skill:Skills.home(companies,code),{level,lesson:k}=Skills.list[n];
+      // Back to the very word, to a sum of the same kind, to the case with Li or to the computer.
+      const {part,skill}=game,code=part?'':game.question.code,n=part?skill:Skills.home(companies,code),{level,lesson:k,tool}=Skills.all[n];
       studyJob=companies[level];audio.stopVoice();
-      if(!part)startLesson(k,studyJob.lessons[k].indexOf(code));
+      if(tool)Work.open(studyJob);
+      else if(!part)startLesson(k,studyJob.lessons[k].indexOf(code));
       else if(part===1&&save.skills[n].words)Homework.open(n);
       else Path.open(n);
     }
@@ -23378,8 +25428,8 @@ document.addEventListener('keydown',e=>{
     if(Bureau.keypress(key))e.preventDefault();
     return;
   }
-  if(mode==='hired'||mode==='desk'){
-    if((mode==='desk'?Desk:Hiring).keypress(key))e.preventDefault();
+  if(['hired','desk','work'].includes(mode)){
+    if((mode==='desk'?Desk:mode==='work'?Work:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='likes'){
@@ -23506,7 +25556,7 @@ function draw() {
   if(mode==='likes'){LikeStage.draw();return;}
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(['title','hired','desk'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk','work'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
     if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
@@ -23520,6 +25570,7 @@ function draw() {
     if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
     if(mode==='hired')Hiring.art();
     if(mode==='desk')Desk.art(reduced.matches?1300:clock);
+    if(mode==='work')Work.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -23539,6 +25590,7 @@ function draw() {
     else if(mode==='inquiry')Bureau.draw();
     else if(mode==='hired')Hiring.ui();
     else if(mode==='desk')Desk.ui();
+    else if(mode==='work')Work.draw();
     else if(teaPages[mode])teaPages[mode].draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -23630,7 +25682,7 @@ function frame(now) {
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   LikeStage.music(!document.hidden&&mode==='likes');
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||mode==='hired'||mode==='desk'||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work'].includes(mode)||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&!['fired','hired'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();

@@ -110,6 +110,7 @@ function makeRoom(){
   else if(mode==='inquiry')Bureau.backdrop();
   else if(mode==='hired')Hiring.backdrop();
   else if(mode==='desk')Desk.backdrop();
+  else if(mode==='work')Work.backdrop();
   else if(mode==='likes')LikeStage.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
@@ -159,6 +160,7 @@ function announce(){
   else if(mode==='inquiry')live.textContent=Bureau.description();
   else if(mode==='hired')live.textContent=Hiring.description();
   else if(mode==='desk')live.textContent=Desk.description();
+  else if(mode==='work')live.textContent=Work.description();
   else if(mode==='likes')live.textContent=LikeStage.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():teaPages[mode]?teaPages[mode].description():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
@@ -166,7 +168,7 @@ function announce(){
   else if(paused)live.textContent='Пауза. Продолжить или вернуться на карту.';
   else if(ExamRoom.open())live.textContent=ExamRoom.description();
   else if(game.phase==='fired'||game.phase==='hired')
-    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+(game.solution||Skills.list[game.skill].title):game.promoted?'Вы приняты! Новая должность — '+Career.role(save)+'.':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
+    live.textContent=(game.phase==='fired'?'Убирайся отсюда! '+(game.solution||Skills.all[game.skill].title):game.promoted?'Вы приняты! Новая должность — '+Career.role(save)+'.':'Вы приняты!')+' Очки '+game.score+'. Лучшая серия '+game.bestChain;
   else {
     const {code,clue,words}=game.question;
     live.textContent=game.phase==='correct'?reply+' Плюс '+game.award.points+' очков.':code+'. '+clue+' Букв по словам '+words.join(', ')+'. Введите ответ по-английски. Время '+game.seconds+' секунд.';
@@ -216,6 +218,7 @@ function choose(id) {
   if(id==='petCat'&&used.has(id))TeaCat.pet();
   else if(mode==='hired')Hiring.chooseItem(id);
   else if(mode==='desk')Desk.chooseItem(id);
+  else if(mode==='work')Work.chooseItem(id);
   else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
   else if(mode==='lobby'&&SkillMap.open)SkillMap.chooseItem(id);
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
@@ -289,10 +292,11 @@ function choose(id) {
     if(id.startsWith('exam-')&&ExamRoom.open()&&!paused)ExamRoom.chooseItem(id);
     if(id==='retry')startLevel(game.job);
     if(id==='review'){
-      // Back to the very word, to a sum of the same kind or to the case with Li.
-      const {part,skill}=game,code=part?'':game.question.code,n=part?skill:Skills.home(companies,code),{level,lesson:k}=Skills.list[n];
+      // Back to the very word, to a sum of the same kind, to the case with Li or to the computer.
+      const {part,skill}=game,code=part?'':game.question.code,n=part?skill:Skills.home(companies,code),{level,lesson:k,tool}=Skills.all[n];
       studyJob=companies[level];audio.stopVoice();
-      if(!part)startLesson(k,studyJob.lessons[k].indexOf(code));
+      if(tool)Work.open(studyJob);
+      else if(!part)startLesson(k,studyJob.lessons[k].indexOf(code));
       else if(part===1&&save.skills[n].words)Homework.open(n);
       else Path.open(n);
     }
@@ -395,8 +399,8 @@ document.addEventListener('keydown',e=>{
     if(Bureau.keypress(key))e.preventDefault();
     return;
   }
-  if(mode==='hired'||mode==='desk'){
-    if((mode==='desk'?Desk:Hiring).keypress(key))e.preventDefault();
+  if(['hired','desk','work'].includes(mode)){
+    if((mode==='desk'?Desk:mode==='work'?Work:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='likes'){
@@ -523,7 +527,7 @@ function draw() {
   if(mode==='likes'){LikeStage.draw();return;}
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(['title','hired','desk'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk','work'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
     if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
@@ -537,6 +541,7 @@ function draw() {
     if(mode==='inquiry')Bureau.art(reduced.matches?800:clock);
     if(mode==='hired')Hiring.art();
     if(mode==='desk')Desk.art(reduced.matches?1300:clock);
+    if(mode==='work')Work.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -556,6 +561,7 @@ function draw() {
     else if(mode==='inquiry')Bureau.draw();
     else if(mode==='hired')Hiring.ui();
     else if(mode==='desk')Desk.ui();
+    else if(mode==='work')Work.draw();
     else if(teaPages[mode])teaPages[mode].draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -647,7 +653,7 @@ function frame(now) {
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   LikeStage.music(!document.hidden&&mode==='likes');
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||mode==='hired'||mode==='desk'||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work'].includes(mode)||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&!['fired','hired'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();

@@ -68,14 +68,16 @@ function mapInfo(save,n){
   const best=n?save.interviews[job.id].bestAccuracy:0;
   const status={mentor:'Наставник',locked:'Закрыто',lessons:'Обучение',interview:'Открыто',passed:'Пройдено'}[state];
   const course=job||study,repeat=n||typeof Homework==='undefined'?0:Homework.waiting();
+  // Letters on the computer of an office that has already hired the player.
+  const mail=state==='passed'?save.work[n-1].filter(mark=>!mark).length:0;
   const skill={name:course.topic,...Progress.skill(save,course.id)};
   const description=state==='locked'?'Сначала нужна победа · '+companies[n-2].company:
     state==='lessons'?'Один урок даёт один уровень навыка':
     state==='mentor'?repeat?'Пора повторить · '+repeat:'Уроки и репетиция без таймера':
-    state==='interview'?'Можно идти на собеседование':best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
+    state==='interview'?'Можно идти на собеседование':mail?'Новых писем на компьютере: '+mail:best?'Лучшая точность '+best+'%':'Пройдено в первой версии';
   const grade=job?.role||'',boss=cityBosses[n];
   const action=state==='locked'?'К офису '+(n-1):state==='mentor'?'К урокам':state==='lessons'?'К наставнику':state==='passed'?'Рабочее место':'В офис';
-  return {state,title,grade,status,description,action,best,skill,boss,repeat};
+  return {state,title,grade,status,description,action,best,skill,boss,repeat,mail};
 }
 function enterCompany(job){
   const state=Progress.status(save,job.id);
@@ -203,7 +205,7 @@ function bindPracticeBadge(button,b,badge){
   if(tab.dataset.pos!==css){tab.style.cssText=css;tab.dataset.pos=css;}
   tab.hidden=false;
 }
-function mapMarker(n,b,state,s,badge,repeat){
+function mapMarker(n,b,{state,repeat,mail},s,badge){
   const on=n===selection,locked=state==='locked',passed=state==='passed',study=state==='lessons';
   const color=on?gold:passed||(!locked&&!study)?mint:locked?'#b3c1e3':'#ffbd70';
   const h=13,w=passed?21:14;
@@ -213,6 +215,7 @@ function mapMarker(n,b,state,s,badge,repeat){
     box(x,y+1,w,h,3,ink);box(x+1,y,w-2,h-2,2,color);box(x+2,y+1,w-4,h-4,2,on?'#583129':'#202442');
     label(String(n),x+7,y+2,paper,1,'center',.5);
     if(passed)path(mint,1.5,x+11,y+5,x+13,y+7,x+17,y+3);
+    if(mail){Learn.mail(x+w+11,y+6,gold);Learn.count(x+w+23,y,mail);}
   }
   if(badge){drawPracticeBadge(b,badge,on,locked,n&&ModeRules.news(save,n),repeat);return;}
   if(on&&n!==Guide.lit){
@@ -326,7 +329,7 @@ function cityUI(){
     const info=mapInfo(save,n);
     // The tea house gets its sign only when there is something to repeat.
     const training=trainingRoom(n),badge=training||info.repeat?practiceBadge(n,b,view.scale,W,layout.dock):null;
-    mapMarker(n,b,info.state,view.scale,badge,info.repeat);
+    mapMarker(n,b,info,view.scale,badge);
     const accessible=info.state==='ferry'?[info.title,info.description]:training?['Тренажёр',info.title,info.grade,info.status,info.description]:[info.title,info.boss,info.grade,info.skill.name,info.skill.level+' из '+info.skill.required,info.status,info.description].filter(Boolean);
     target('place'+n,accessible.join('. '),b.left,b.top,b.right-b.left,b.bottom-b.top);
     if(training||!n)bindPracticeBadge(controls.get('place'+n),b,badge);

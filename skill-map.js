@@ -1,13 +1,15 @@
 'use strict';
 
-// Three pages over the city map: the skills with their marks, a résumé made of proven
-// skills and solved cases, and what to learn outside the game.
+// Three pages over the city map: the skills with their marks, a résumé made of the tools,
+// the proven skills and the solved cases, and what to learn outside the game.
 const SkillMap=(()=>{
   const tabs=[['map','Навыки'],['resume','Резюме'],['plan','План']];
   let open='',pick=0,page=0,pages=1,copied=-Infinity;
   const upper=s=>s[0].toUpperCase()+s.slice(1);
+  // A company takes one row: its three skills and the tool of its workplace.
+  const place=i=>i%4<3?Skills.at(i>>2,i%4):Skills.tool(i>>2),spot=n=>{const {level,lesson=3}=Skills.all[n];return 4*level+lesson;};
   // The first skill that still has something to win.
-  const first=()=>Math.max(0,Skills.list.findIndex(({n})=>!['locked','done'].includes(Skills.advice(save,n))));
+  const first=()=>Skills.all.map((_,i)=>place(i)).find(n=>!['locked','done'].includes(Skills.advice(save,n)))??0;
   function show(tab){
     if(!open&&tab==='map')pick=first();
     open=tab;page=0;hover='';dirty=true;copied=-Infinity;
@@ -16,29 +18,33 @@ const SkillMap=(()=>{
   function close(){open='';hover='';dirty=true;audio.tone(460,320,.14,.09);live.textContent='Карьера. '+Career.role(save);}
   // ---------- Words ----------
   const proven=()=>Skills.list.filter(({n})=>save.skills[n].proven).reverse();
+  const tools=()=>Tools.resume(Skills.tools.filter(({n})=>save.skills[n].own).map(({level})=>level));
   const cases=()=>save.cases.flatMap((mark,n)=>mark?[ExamCases[Math.floor(n/3)][n%3].line]:[]).reverse();
   const known=()=>companies.flatMap((job,level)=>job.lessons.flatMap((codes,i)=>save.skills[3*level+i].words?codes:[]));
   // The résumé as blocks: a heading, plain text or a list item.
   function resume(){
-    const skills=proven(),done=cases();
+    const skills=proven(),done=cases(),kit=tools();
     if(!skills.length&&!done.length)return [['h','Резюме заполнится само'],
-      ['p','После каждого собеседования сюда попадут умения, которые увидел босс, и решённые кейсы. В конце останется вписать имя и контакты.']];
+      ['p','После каждого собеседования сюда попадут умения, которые увидел босс, и решённые кейсы. Письма на рабочих местах добавят таблицы и SQL. В конце останется вписать имя и контакты.']];
     return [['h','Маркетолог-аналитик'],['p','Начинающий специалист'],
+      ...kit.length?[['s','Инструменты'],...kit.map(s=>['i',s])]:[],
       ...skills.length?[['s','Умею'],...skills.map(s=>['i',upper(s.can)])]:[],
       ...done.length?[['s','Учебные кейсы'],...done.map(s=>['i',s])]:[],
       ['s','Знаю термины'],['p',known().join(', ')]];
   }
   const plan=()=>[['h','Чего не хватает до работы'],
-    ['p','Игра учит думать и считать. Для первой работы пригодятся ещё пять вещей.'],
-    ['s','SQL'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
-    ['s','Таблицы'],['p','Google Таблицы или Excel: сводные таблицы, формулы и графики. Для начала повтори в таблице любую задачу Ли.'],
+    ['p','Игра учит думать, считать и собирать запросы из готовых слов. Дальше то же самое нужно сделать своими руками.'],
+    ['s','Таблицы с пустого листа'],['p','Открой Google Таблицы и повтори три письма из игры: СУММЕСЛИ, ВПР и сводную. Без подсказок.'],
+    ['s','SQL без подсказок'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
     ['s','Живые отчёты'],['p','У Google Analytics есть открытый демо-аккаунт магазина. Найди в нём воронку, источники и слабое место.'],
     ['s','Сертификат'],['p','Яндекс Метрика проводит экзамен в двух уровнях. На базовом 30 вопросов.'],
-    ['s','Свой разбор'],['p','Возьми рекламу или сайт знакомого дела. Одна страница: цифры, вывод, совет. На собеседовании это сильнее любого списка.']];
+    ['s','Свой разбор'],['p','Возьми рекламу или сайт знакомого дела. Одна страница: цифры, вывод, совет. На собеседовании это сильнее любого списка.'],
+    ['s','Потом'],['p','Оконные функции в SQL и Python. Python просили в 7 вакансиях из 14, но начинают не с него.']];
   // The same résumé as plain text. It says honestly where the cases come from.
   function plain(){
-    const skills=proven(),done=cases(),list=rows=>rows.map(s=>'- '+s).join('\n');
+    const skills=proven(),done=cases(),kit=tools(),list=rows=>rows.map(s=>'- '+s).join('\n');
     return ['Имя Фамилия','Маркетолог-аналитик, начинающий специалист','Телефон, почта, город','',
+      ...kit.length?['Инструменты',list(kit),'']:[],
       ...skills.length?['Умею',list(skills.map(s=>upper(s.can))),'']:[],
       ...done.length?['Учебные кейсы',list(done),'']:[],
       'Знаю термины',known().join(', '),'',
@@ -58,29 +64,34 @@ const SkillMap=(()=>{
     live.textContent=ok?'Резюме скопировано':'Не получилось скопировать';dirty=true;
   }
   const days=v=>v<=0?'сегодня':v===1?'завтра':'через '+Sheet.many(v,'день','дня','дней');
+  // The boss who will ask for a tool: the next one, and at the last company its own boss again.
+  const judge=level=>companies[Math.min(companies.length-1,level+1)];
   // What moves a skill to the next mark, and the button that leads there.
   function step(n){
-    const {level}=Skills.list[n],row=save.skills[n],wait=row.due-Review.today();
+    const {level,tool}=Skills.all[n],row=save.skills[n],wait=row.due-Review.today();
     switch(Skills.advice(save,n)){
-      case 'locked':return ['После победы · '+companies[level-1].company];
+      case 'locked':return ['После победы · '+companies[tool?level:level-1].company];
       case 'lesson':return [row.words?'Осталась своя задача':'Начни со слов урока','К уроку'];
+      case 'work':return [row.words?'Осталось писем на рабочем месте: '+Work.waiting(level):'Пять писем ждут на рабочем месте','К компьютеру'];
       case 'chapter':return ['Пройди все уроки темы, и босс тебя примет','К урокам'];
-      case 'interview':return ['Реши такую задачу у босса с первого раза','К боссу'];
+      case 'interview':return tool&&Progress.status(save,judge(level).id)==='lessons'?['Об этом спросит следующий босс','К урокам']:
+        ['Реши такую задачу у босса с первого раза','К боссу'];
       case 'review':return wait>0?['Проверим память '+days(wait)]:['Этот навык пора вспомнить','Повторить'];
       default:return ['Навык с тобой надолго'];
     }
   }
   function follow(){
-    const n=pick,job=companies[Skills.list[n].level],way=Skills.advice(save,n);
+    const n=pick,{level,tool}=Skills.all[n],job=companies[level],way=Skills.advice(save,n),boss=tool?judge(level):job;
     open='';careerOpen=false;
     if(way==='lesson')Path.open(n);
-    else if(way==='chapter')openSchool(job);
-    else if(way==='interview')startLevel(job);
+    else if(way==='work')Work.open(job);
+    else if(way==='chapter'||way==='interview'&&Progress.status(save,boss.id)==='lessons')openSchool(boss);
+    else if(way==='interview')startLevel(boss);
     else if(way==='review'){studyJob=job;Homework.openReview();}
   }
   function description(){
     if(open==='map'){
-      const {title,can}=Skills.list[pick],mark=Skills.mark(save,pick);
+      const {title,can}=Skills.all[pick],mark=Skills.mark(save,pick);
       return 'Карта навыков. Путь к профессии '+Skills.ready(save)+'%. '+title+'. '+Skills.marks[mark]+'. '+upper(can)+'. '+step(pick)[0]+'.';
     }
     return (open==='resume'?resume():plan()).map(([,s])=>s).join('. ');
@@ -98,8 +109,8 @@ const SkillMap=(()=>{
     if(key==='Escape')choose('sm-close');
     else if(/^[1-3]$/.test(key))choose('sm-tab-'+tabs[Number(key)-1][0]);
     else if(open==='map'&&key.startsWith('Arrow')){
-      const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[key];
-      choose('sm-skill-'+(pick+d+21)%21);
+      const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4}[key];
+      choose('sm-skill-'+place((spot(pick)+d+28)%28));
     }else if(open==='map'&&key==='Enter'){if(step(pick)[1])choose('sm-go');}
     else if(open!=='map'&&['ArrowLeft','ArrowRight',' ','Enter'].includes(key)&&pages>1)choose(key==='ArrowLeft'?'sm-prev':'sm-next');
     else return false;
@@ -107,14 +118,14 @@ const SkillMap=(()=>{
   }
   // ---------- Pictures ----------
   const colors=()=>['#7d7298',Learn.sky,gold,Learn.jade,'#fff3b0'];
-  function pips(x,y,mark,c,size=5,gap=2){
-    for(let i=0;i<4;i++)box(x+i*(size+gap),y,size,size,1,i<mark?c:'#4a4164');
+  function pips(x,y,mark,c,size=5,gap=2,high=size){
+    for(let i=0;i<4;i++)box(x+i*(size+gap),y,size,high,1,i<mark?c:'#4a4164');
   }
   function map(x,y,w,h,wide){
     const {title,note,button,pill,text,jade,berry}=Learn,detail=wide?66:h>=420?142:88,grid=h-detail-7,dy=Math.min(58,Math.floor(grid/7));
-    const top=y+Math.floor((grid-dy*7)/2),cell=(w-24)/3;
+    const top=y+Math.floor((grid-dy*7)/2),named=w>=520,last=named?Math.floor((w-24)/4):31,cell=(w-24-last)/3;
     for(let level=0;level<7;level++){
-      const v=top+level*dy,shut=Progress.status(save,Progress.ids[level])==='locked';
+      const v=top+level*dy,state=Progress.status(save,Progress.ids[level]),shut=state==='locked';
       LiCourse.emblem(level,x+10,v+round(dy/2)-1,dy>=30?1.2:1);
       for(let k=0;k<3;k++){
         const n=3*level+k,{title:name}=Skills.list[n],mark=Skills.mark(save,n),c=colors()[mark],u=round(x+24+k*cell),cw=Math.floor(cell)-3,on=pick===n;
@@ -122,16 +133,26 @@ const SkillMap=(()=>{
         if(on){rect(u+3,v-1,cw-6,1,gold);rect(u+3,v+dy-3,cw-6,1,gold);}
         const ink2=shut?'#8b80a8':mark?paper:text;
         if(cw>=118){
-          const space=cw-35,weight=[.5,.25].find(a=>measure(name,1,a)<=space)??0;
-          label(name,u+8,v+round(dy/2)-5,ink2,1,'left',weight);pips(u+cw-25,v+round(dy/2)-4,mark,c,4,1);
+          // A low wide row: the name and four strokes under it.
+          const weight=[.5,.25].find(a=>measure(name,1,a)<=cw-14)??0;
+          label(name,u+8,v+round(dy/2)-8,ink2,1,'left',weight);pips(u+8,v+Math.min(dy-8,round(dy/2)+3),mark,c,8,2,3);
         }
         else if(dy>=32){centerText(name,u+cw/2,v+1,cw-14,dy-13,ink2,1);pips(u+round(cw/2)-13,v+dy-11,mark,c);}
         else pips(u+round(cw/2)-17,v+round(dy/2)-5,mark,c,7);
         target('sm-skill-'+n,name+'. '+Skills.marks[mark]+(shut?'. Пока закрыто':''),u,v,cw,dy-1);
       }
+      // The computer of the workplace.
+      const n=Skills.tool(level),mark=Skills.mark(save,n),c=colors()[mark],u=x+w-last+2,cw=last-2,on=pick===n;
+      const tint=state!=='passed'?'#8b80a8':mark?paper:gold,row=v+round(dy/2);
+      Learn.row('sm-skill-'+n,u,v,cw,dy-2,on?gold:c,mark>2);
+      if(on){rect(u+3,v-1,cw-6,1,gold);rect(u+3,v+dy-3,cw-6,1,gold);}
+      Learn.laptop(u+(named?15:round(cw/2)),row-(named?1:4),tint);
+      if(named)Learn.title(Skills.all[n].title,u+29,row-4,cw-36,tint,1,'left');
+      pips(u+(named?29:round(cw/2)-11),Math.min(v+dy-8,row+4),mark,c,named?8:4,2,3);
+      target('sm-skill-'+n,Skills.all[n].title+'. '+Skills.marks[mark]+(state==='passed'?'':'. Пока закрыто'),u,v,cw,dy-1);
     }
     // The chosen skill: its mark, the promise and the next step.
-    const {title:name,can,level}=Skills.list[pick],mark=Skills.mark(save,pick),d=y+h-detail,[tip,go]=step(pick),label1=mark>1?'Умеешь ':'Научишься ';
+    const {title:name,can,level}=Skills.all[pick],mark=Skills.mark(save,pick),d=y+h-detail,[tip,go]=step(pick),label1=mark>1?'Умеешь ':'Научишься ';
     note(x,d,w,detail,LiCourse.colors[level],false);
     title(name,x+11,d+13,w-110,ink,1.5,'left');
     const pw=round(measure(Skills.marks[mark],1,.5))+14,right=wide?x+w-134:x+w;

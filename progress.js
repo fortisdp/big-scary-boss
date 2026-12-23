@@ -52,6 +52,11 @@ const Progress=(()=>{
     save.deck={};
     for(const [code,card] of Object.entries(data?.deck??{}).slice(0,200))
       if(/^\w{2,7}$/.test(code)&&Array.isArray(card))save.deck[code]=[whole(card[0],4),whole(card[1])];
+    // Finished advertising campaigns: how many weeks, the first and the last result, the ad itself.
+    save.ads=Array.from({length:3},(_,i)=>{
+      const row=data?.ads?.[i],pair=v=>[whole(v?.[0],9999),whole(v?.[1],999999)],line=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+      return whole(row?.weeks,999)?{weeks:row.weeks,first:pair(row.first),last:pair(row.last),title:line(row.title,56),text:line(row.text,81)}:null;
+    });
     // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
     for(const shelf of ['inquiry','archive'])
       save[shelf]=Array.from({length:6},(_,i)=>[1,2].includes(data?.[shelf]?.[i])?data[shelf][i]:0);
@@ -71,8 +76,9 @@ const Progress=(()=>{
     const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     const row={own:true,proven:true,box:count===ids.length?2:1},skills=[...Array(3*count).fill(row)];
     for(let level=0;level<shifts;level++)skills[21+level]=row;
-    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2)),solo:last===undefined?Array(shifts).fill(Array(3).fill(2)):[]}),playtest:true};
+    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2)),solo:last===undefined?Array(shifts).fill(Array(3).fill(2)):[],ads:last===undefined?shown:[]}),playtest:true};
   }
+  const shown=[[11,6278,16,6438,'Торт на заказ от 2 500 ₽ за два дня'],[16,4907,18,3121,'Ремонт велосипедов за один день'],[5,14684,7,10480,'Английский для взрослых онлайн']].map(([a,b,c,d,title])=>({weeks:2,first:[a,b],last:[c,d],title,text:''}));
   // The finished trial campaign has every step and case open to look at.
   const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
   function migrate(v1){
@@ -134,6 +140,14 @@ const Progress=(()=>{
     row[i]=Math.max(row[i],clean?2:1);write(save,storage);
     return fresh&&row.every(Boolean);
   }
+  // A campaign counts when its week has reached the goal. A repeat never spoils a better one.
+  function recordAds(save,i,result,storage){
+    if(!(i in save.ads)||!result?.weeks)return false;
+    const old=save.ads[i];
+    if(!old||result.weeks<=old.weeks)save.ads[i]=result;
+    write(save,storage);
+    return !old;
+  }
   // Skills a boss has seen at work, and the case of that interview.
   function recordProof(save,skills,study,clean,storage){
     for(const n of skills)if(save.skills[n])save.skills[n].proven=true;
@@ -160,6 +174,6 @@ const Progress=(()=>{
     row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {complete,restore,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordSolo,recordProof};
+  return {complete,restore,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordSolo,recordAds,recordProof};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

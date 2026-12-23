@@ -153,7 +153,7 @@ function skillsButton(l){
   cityPanel(x,y,w,h,c);
   for(let i=0;i<3;i++)rect(x+8+i*5,y+14-3*i,4,3+3*i,c);
   label('Навыки',x+27,y+8,c,1,'left',.5);label(ready+'%',x+w-8,y+8,gold,1,'right',.5);
-  target('skillMap','Навыки, резюме и план. Путь к профессии '+ready+'%',x,y,w,h);
+  target('skillMap','Навыки, резюме и план. Игра пройдена на '+ready+'%',x,y,w,h);
 }
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
@@ -172,6 +172,8 @@ function practiceBadge(n,b,s,w,dock){
   const y=roof-h-(s>2.68?3:5);
   // Half a sign under the buttons of the bottom row says nothing.
   const skills=skillsShortcut({dock});
+  const ads=Cabinet.shortcut({dock});
+  if(Cabinet.unlocked()&&y+h>ads.y&&x<ads.x+ads.w)return null;
   if(y<ceiling||y+h>dock-3||y+h>skills.y&&x<skills.x+skills.w)return null;
   return {text,x,y,w:width,h};
 }
@@ -355,6 +357,7 @@ function cityUI(){
   Atlas.shortcut(layout);
   mapHeader();
   skillsButton(layout);
+  Cabinet.button(layout);
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
   if(Guide.note||Guide.leaving)used.clear();

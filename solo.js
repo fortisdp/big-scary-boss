@@ -4,9 +4,9 @@
 // with nothing ready: the player types the whole formula, query or conclusion. The page
 // is a real text field over the picture, so a phone opens its own keyboard.
 const Solo=(()=>{
-  let job=null,page='list',place=0,tries=0,clean=true,told=false,words='',tone='',sheet=null,marks=null,ended=false,since=0,shown=false;
+  let job=null,page='list',place=0,tries=0,clean=true,told=false,words='',tone='',sheet=null,marks=null,ended=false,since=0;
   const drafts=new Map();
-  const field=document.querySelector('#page');
+  const {field,touch}=Page;
   const tasks=()=>SoloTasks.list[job.index],task=()=>tasks()[place],row=()=>save.solo[job.index];
   const color=()=>LiCourse.colors[job.index],boss=()=>HiringStory.bosses[job.index];
   const host={id:'solo-',get sheet(){return sheet;},get color(){return color();},invalid:false};
@@ -14,14 +14,13 @@ const Solo=(()=>{
   const arrived=i=>!i||row()[i]>0||row()[i-1]>0||Progress.complete(save);
   const next=()=>row().findIndex((mark,i)=>!mark&&arrived(i));
   const signs=q=>q.words?[]:q.base?["'",'*',',','(',')','=','<','>','.']:['=','$',':',';','(',')','"','>','/'];
-  const touch=()=>matchMedia('(pointer: coarse)').matches;
   function turn(to){
     page=to;since=clock;hover='';dirty=true;
     if(to!=='task')field.blur();
     if(mode!=='solo')changeMode('solo');
     else{makeRoom();announce();}
     // A phone would open its keyboard over a task nobody has read yet.
-    if(to==='task'&&!touch()){draw();settle();dirty=true;field.focus({preventScroll:true});}
+    if(to==='task'&&!touch()){draw();Page.settle();dirty=true;field.focus({preventScroll:true});}
   }
   function open(company){
     if(!company||!save.skills[Skills.tool(company.index)].own)return;
@@ -101,12 +100,11 @@ const Solo=(()=>{
   }
   // A formula is one line, so Enter counts it. A query and a text need Enter for new lines.
   field.addEventListener('keydown',e=>{
-    if(e.isComposing)return;
+    if(e.isComposing||mode!=='solo')return;
     if(e.key==='Escape'){e.preventDefault();choose('solo-back');}
     else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey||task().sheet)){e.preventDefault();if(!e.repeat)choose('solo-check');}
   });
-  field.addEventListener('input',()=>{drafts.set(task(),field.value);if(sheet.result){sheet.result=null;sheet.view=0;}marks=null;dirty=true;});
-  for(const event of ['focus','blur'])field.addEventListener(event,()=>{dirty=true;});
+  field.addEventListener('input',()=>{if(mode!=='solo')return;drafts.set(task(),field.value);if(sheet.result){sheet.result=null;sheet.view=0;}marks=null;dirty=true;});
   // A tap on a sign must not take the keyboard away.
   for(const event of ['pointerdown','mousedown'])document.addEventListener(event,e=>{if(e.target.dataset?.action?.startsWith('solo-sign-'))e.preventDefault();});
 
@@ -160,17 +158,6 @@ const Solo=(()=>{
     const cx=x+face+8+(w-face-12)/2;
     centerText(words,cx,y+(h<36?1:3),w-face-14,h-(h<36?4:8),tone==='slip'?'#ffd2c4':tone==='hint'?'#ffe9b0':paper,1.25,.25);
   }
-  function editor(x,y,w,h){
-    const on=document.activeElement===field;
-    box(x,y,w,h,4,on?gold:'#5b6192');box(x+1,y+1,w-2,h-2,3,'#15172f');
-    const scale=(stage.clientWidth||W)/W,style='left:'+(x+4)/W*100+'%;top:'+(y+3)/H*100+'%;width:'+(w-8)/W*100+'%;height:'+(h-6)/H*100+'%;font-size:'+Math.max(16,Math.min(30,round((W>H?10:8)*scale)))+'px';
-    if(field.dataset.pos!==style){field.style.cssText=style;field.dataset.pos=style;}
-    shown=!Volume.open;
-  }
-  function settle(){
-    const on=shown&&mode==='solo';shown=false;
-    if(field.hidden===on){field.hidden=!on;if(!on)field.blur();}
-  }
   function figures(x,y,w,h){
     const q=task();
     if(!q.words){Bench.papers(host,x,y,w,h);return;}
@@ -205,14 +192,14 @@ const Solo=(()=>{
     const say=wide?u<520?63:52:h<300?31:42,foot=bottom-bh;
     if(wide){
       figures(a,top+note+5,w,q.sheet?Math.min(h-note-5,26+17*q.sheet.length):h-note-5);
-      message(x,top,z,say);editor(x,top+say+5,z,h-say-bh-extra-15);
+      message(x,top,z,say);Page.place(x,top+say+5,z,h-say-bh-extra-15);
     }else{
       // The data take what they need, the page gets the rest.
       const rest=h-note-say-bh-extra-20,most=q.words?28+20*q.table.rows.length:q.sheet?26+17*q.sheet.length:rest;
       const least=q.sheet?Math.min(rest-28,18+10*q.sheet.length):0;
       const data=Math.min(most,Math.max(least,rest-Math.min(q.sheet?68:118,Math.max(q.sheet?38:50,round(rest*.4))))),page=rest-data;
       figures(a,top+note+5,u,data);
-      message(a,top+note+data+10,u,say);editor(a,top+note+data+say+15,u,page);
+      message(a,top+note+data+10,u,say);Page.place(a,top+note+data+say+15,u,page);
     }
     const line=foot-extra-3;
     if(q.words)asks(x,line+4,z);else if(extra)keysRow(x,line+1,z,21);
@@ -289,5 +276,5 @@ const Solo=(()=>{
     if(l.tall)soundControl(W-34,6,audio.muted);
     ({list,task:work,answer,end:finish})[page](l);
   }
-  return {open,left,start,check,description,art,draw,settle,chooseItem,keypress,get page(){return page;},get job(){return job;},get sheet(){return sheet;}};
+  return {open,left,start,check,description,art,draw,chooseItem,keypress,get page(){return page;},get job(){return job;},get sheet(){return sheet;}};
 })();

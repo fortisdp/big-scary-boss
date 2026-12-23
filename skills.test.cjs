@@ -196,7 +196,7 @@ test('Twenty-one skills follow the lessons, and marks come from work alone',()=>
   Progress.recordWin(s,'ads',90,nowhere);Progress.recordProof(s,[0,2],1,true,nowhere);
   assert.deepEqual([0,1,2].map(n=>Skills.mark(s,n)),[3,2,3]);assert.equal(s.cases[1],2);
   Progress.recordProof(s,[],1,false,nowhere);assert.equal(s.cases[1],2);
-  assert.equal(Skills.lesson(s),3);assert.equal(Skills.ready(s),Math.floor(8/4/35*100));
+  assert.equal(Skills.lesson(s),3);assert.equal(Skills.ready(s),Math.floor(8/4/38*100));
   assert.equal(Skills.ready(Progress.playtest()),100);
 });
 // Everything a lesson asks for, without the screens.

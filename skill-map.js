@@ -23,6 +23,7 @@ const SkillMap=(()=>{
   const learned=solo=>Tools.resume(Skills.tools.filter(({n,level})=>save.skills[n].own&&save.solo[level].every(Boolean)===solo).map(({level})=>level));
   const tools=()=>learned(true),tried=()=>learned(false);
   const cases=()=>save.cases.flatMap((mark,n)=>mark?[ExamCases[Math.floor(n/3)][n%3].line]:[]).reverse();
+  const adverts=()=>save.ads.flatMap((row,i)=>row?[Campaign.line(Campaign.clients[i],row)]:[]);
   const known=()=>companies.flatMap((job,level)=>job.lessons.flatMap((codes,i)=>save.skills[3*level+i].words?codes:[]));
   // The résumé as blocks: a heading, plain text or a list item.
   function resume(){
@@ -33,12 +34,13 @@ const SkillMap=(()=>{
       ...kit.length?[['s','Инструменты'],...kit.map(s=>['i',s])]:[],
       ...near.length?[['s','Знаком, осваиваю'],...near.map(s=>['i',s])]:[],
       ...skills.length?[['s','Умею'],...skills.map(s=>['i',upper(s.can)])]:[],
+      ...adverts().length?[['s','Учебная реклама'],...adverts().map(s=>['i',s])]:[],
       ...done.length?[['s','Учебные кейсы'],...done.map(s=>['i',s])]:[],
       ['s','Знаю термины'],['p',known().join(', ')]];
   }
   const plan=()=>[['h','Чего не хватает до работы'],
     ['p','100% в игре это знания и тренировка, а не готовая работа. На собеседовании спросят, что ты сделал сам. Вот с чего начать.'],
-    ['s','Запусти рекламу'],['p','Помоги знакомому делу: одна кампания, маленький бюджет, понятная цель. Запиши расход, заявки и что поменял. Это твой первый кейс.'],
+    ['s','Запусти рекламу'],['p','Повтори то, что делал в рекламном кабинете, для знакомого дела: одна кампания, маленький бюджет, понятная цель. Запиши расход, заявки и что поменял. Это твой первый кейс.'],
     ['s','Таблицы по-настоящему'],['p','Открой Google Таблицы и повтори задания с чистого листа. Потом собери сводную по своим расходам за месяц.'],
     ['s','SQL без подсказок'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
     ['s','Живые отчёты'],['p','У Google Analytics есть открытый демо-аккаунт магазина. Найди в нём воронку, источники и слабое место.'],
@@ -52,6 +54,7 @@ const SkillMap=(()=>{
       ...kit.length?['Инструменты',list(kit),'']:[],
       ...near.length?['Знаком, осваиваю',list(near),'']:[],
       ...skills.length?['Умею',list(skills.map(s=>upper(s.can))),'']:[],
+      ...adverts().length?['Учебная контекстная реклама (симулятор)',list(adverts()),'']:[],
       ...done.length?['Учебные кейсы',list(done),'']:[],
       'Знаю термины',known().join(', '),'',
       'Кейсы учебные, из курса-игры BIG SCARY BOSS: https://fortisdp.github.io/big-scary-boss/'].join('\n');

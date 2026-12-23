@@ -435,6 +435,11 @@ const Progress=(()=>{
     save.deck={};
     for(const [code,card] of Object.entries(data?.deck??{}).slice(0,200))
       if(/^\w{2,7}$/.test(code)&&Array.isArray(card))save.deck[code]=[whole(card[0],4),whole(card[1])];
+    // Finished advertising campaigns: how many weeks, the first and the last result, the ad itself.
+    save.ads=Array.from({length:3},(_,i)=>{
+      const row=data?.ads?.[i],pair=v=>[whole(v?.[0],9999),whole(v?.[1],999999)],line=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+      return whole(row?.weeks,999)?{weeks:row.weeks,first:pair(row.first),last:pair(row.last),title:line(row.title,56),text:line(row.text,81)}:null;
+    });
     // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
     for(const shelf of ['inquiry','archive'])
       save[shelf]=Array.from({length:6},(_,i)=>[1,2].includes(data?.[shelf]?.[i])?data[shelf][i]:0);
@@ -454,8 +459,9 @@ const Progress=(()=>{
     const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     const row={own:true,proven:true,box:count===ids.length?2:1},skills=[...Array(3*count).fill(row)];
     for(let level=0;level<shifts;level++)skills[21+level]=row;
-    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2)),solo:last===undefined?Array(shifts).fill(Array(3).fill(2)):[]}),playtest:true};
+    return {...restore({interviews,skills,cases:Array(3*count).fill(2),work:Array(shifts).fill(Array(5).fill(2)),solo:last===undefined?Array(shifts).fill(Array(3).fill(2)):[],ads:last===undefined?shown:[]}),playtest:true};
   }
+  const shown=[[11,6278,16,6438,'Торт на заказ от 2 500 ₽ за два дня'],[16,4907,18,3121,'Ремонт велосипедов за один день'],[5,14684,7,10480,'Английский для взрослых онлайн']].map(([a,b,c,d,title])=>({weeks:2,first:[a,b],last:[c,d],title,text:''}));
   // The finished trial campaign has every step and case open to look at.
   const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
   function migrate(v1){
@@ -517,6 +523,14 @@ const Progress=(()=>{
     row[i]=Math.max(row[i],clean?2:1);write(save,storage);
     return fresh&&row.every(Boolean);
   }
+  // A campaign counts when its week has reached the goal. A repeat never spoils a better one.
+  function recordAds(save,i,result,storage){
+    if(!(i in save.ads)||!result?.weeks)return false;
+    const old=save.ads[i];
+    if(!old||result.weeks<=old.weeks)save.ads[i]=result;
+    write(save,storage);
+    return !old;
+  }
   // Skills a boss has seen at work, and the case of that interview.
   function recordProof(save,skills,study,clean,storage){
     for(const n of skills)if(save.skills[n])save.skills[n].proven=true;
@@ -543,7 +557,7 @@ const Progress=(()=>{
     row[k]=solved?2:1;write(save,storage);
     return true;
   }
-  return {complete,restore,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordSolo,recordProof};
+  return {complete,restore,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,write,playtest,recordWin,recordLesson,recordWords,recordOwn,recordWork,recordSolo,recordAds,recordProof};
 })();
 if(typeof module!=='undefined')module.exports=Progress;
 
@@ -3491,6 +3505,162 @@ const SoloTasks=(()=>{
 if(typeof module!=='undefined')module.exports=SoloTasks;
 
 </script>
+<script>
+'use strict';
+
+// The advertising account: three clients, their search queries and the arithmetic of a week.
+// Phrases and negative words are matched the way Yandex Direct does it, the numbers are invented.
+const Campaign=(()=>{
+  // ---------- Words ----------
+  const endings='иями ями ами ого его ому ему ыми ими ах ях ов ев ей ой ый ий ая яя ое ее ые ие ом ем ам ям ую юю ых их ть а я о е ы и у ю ь й'.split(' ');
+  const small=new Set('на в во для с со и по из от к до или за у о об'.split(' '));
+  function stem(word){
+    const w=word.toLowerCase().replaceAll('ё','е');
+    if(!/[а-я]/.test(w))return w;
+    const tail=endings.find(e=>w.endsWith(e)&&w.length-e.length>=3);
+    // «Вакансий» and «вакансия», «ребёнок» and «ребёнка» meet after this.
+    return (tail?w.slice(0,-tail.length):w).replace(/([а-я]{3})[иь]$/,'$1').replace(/([а-я]{2})[ео]к$/,'$1к');
+  }
+  const words=text=>(text.toLowerCase().match(/[a-zа-яё0-9]+/g)||[]).filter(w=>!small.has(w)).map(stem);
+  // A phrase brings every query that has all its words, in any form and order.
+  const fits=(phrase,query)=>{const own=words(query),need=words(phrase);return need.length>0&&need.every(w=>own.includes(w));};
+  // One negative phrase per comma or line. A minus sign before a word is allowed too.
+  const negatives=text=>[...new Set(text.toLowerCase().split(/[,;\n]|(?:^|\s)[-–—]/).map(s=>s.replace(/[!"+[\]]/g,'').trim().replace(/\s+/g,' ')).filter(s=>words(s).length))].slice(0,40);
+  // A negative phrase that lies wholly inside the key phrase does not work.
+  const cuts=(minus,key,query)=>fits(minus,query)&&!fits(minus,key);
+  const source=(set,query)=>set.keys.find(key=>fits(key,query)&&!set.minus.some(m=>cuts(m,key,query)));
+
+  // ---------- Clients ----------
+  // Queries: text, searches a week, usual CTR %, buyers among a hundred clicks, price of a click.
+  // The last mark hides a query until the first week shows it in the report.
+  const late=true;
+  const q=(text,n,ctr,cr,price,hidden=false,pay=1)=>({text,n,ctr:ctr/100,cr:cr/100,price,hidden,pay});
+  const clients=[
+    {name:'Пекарня «Тёплый хлеб»',buyers:10,did:'заказывают',title:'Торты на заказ',after:1,budget:7000,goal:{count:14,cpa:450},result:'Заказы',unit:['заказ','заказа','заказов'],
+      brief:'Печём торты на заказ за два дня, от 2 500 ₽, доставка по городу бесплатно. Рецептами не делимся. Нужны заказы.',
+      phrases:['торт на заказ','торт с доставкой','торт на день рождения','детский торт','торт','рецепт торта','торт своими руками','кондитерская рядом'],
+      bids:[15,30,45,70],
+      queries:[q('торт на заказ',520,11,10,40),q('торт на заказ с доставкой',190,12,12,42),q('торт на заказ цена',160,10,9,38),q('заказать торт на день рождения',240,11,10,38),q('детский торт на заказ',170,11,11,36),
+        q('торт на заказ недорого',130,9,5,30),q('торт рецепт',2600,4,0,9),q('торт на день рождения своими руками',620,6,0,16),q('торт на день рождения фото',540,7,.4,15),
+        q('рецепт детского торта',480,5,0,12,late),q('торт на заказ вакансии',150,9,0,22,late),q('курсы торты на заказ',210,9,0,26,late),q('торт наполеон калории',700,4,0,8,late),q('кондитерская рядом',300,6,2,24),q('торт с доставкой',150,11,10,40)],
+      facts:[/2\s?500/,/доставк/,/два дня|2 дня|за 2|48 час/],factsName:'цена от 2 500 ₽, два дня, доставка',
+      lies:[[/скидк|акци|%/,'Скидок у пекарни нет. Обещай только то, что правда.'],[/рецепт/,'Рецептами пекарня не делится, и такие гости не закажут.'],[/за час|сегодня|за день/,'Торт готовят два дня. Быстрее не получится.']],
+      example:'Торт на заказ от 2 500 ₽ за два дня\nДоставим по городу бесплатно. Выберите начинку и закажите сейчас!',
+      minus:'рецепт, своими руками, фото, вакансии, курсы'},
+    {name:'Мастерская «Два колеса»',buyers:12,did:'оставляют заявку',title:'Ремонт велосипедов',after:3,budget:5000,goal:{count:17,cpa:200},result:'Заявки',unit:['заявка','заявки','заявок'],
+      brief:'Чиним велосипеды за один день, диагностика бесплатно, гарантия 3 месяца. Запчасти и велосипеды не продаём. Денег мало, считай ставку.',
+      phrases:['ремонт велосипедов','ремонт велосипеда рядом','настройка велосипеда','веломастерская','замена камеры велосипеда','велосипед','купить велосипед','ремонт'],
+      bids:[12,22,35,60],
+      queries:[q('ремонт велосипедов',560,11,12,22),q('ремонт велосипедов рядом',260,13,15,24),q('веломастерская',240,12,13,21),q('настройка велосипеда цена',150,11,11,19),q('ремонт велосипедов цена',180,11,11,21),q('замена камеры велосипеда',210,9,8,18),
+        q('велосипед купить',2900,5,.2,28),q('ремонт квартир',3200,3,0,45),q('настройка велосипеда своими руками',330,8,0,12),q('ремонт велосипедов видео',290,7,0,11),
+        q('запчасти для ремонта велосипедов',260,10,0,17,late),q('ремонт детских колясок и велосипедов',120,9,2,18,late),q('веломастерская вакансии',110,9,0,15,late),q('ремонт электровелосипедов',170,9,.5,20,late),q('велосипед прокат',800,4,0,15,late),q('замена камеры велосипеда видео',190,8,0,11,late),q('ремонт телефонов',1900,3,0,30,late)],
+      facts:[/один день|1 день|за день/,/диагностик/,/гаранти|3 месяц/],factsName:'один день, диагностика, гарантия',
+      lies:[[/скидк|акци|%/,'Скидок нет. Человек приедет и уйдёт злым.'],[/прода|купит|запчаст/,'Мастерская ничего не продаёт, такие клики пропадут.'],[/за час|за 30|10 минут/,'Обещаем один день, а не час.']],
+      example:'Ремонт велосипедов за один день\nБесплатная диагностика, гарантия 3 месяца. Запишитесь на сегодня!',
+      minus:'купить, своими руками, видео, запчасти, вакансии, прокат, электровелосипедов'},
+    {name:'Школа «Хеллоу»',buyers:5,did:'доходят до оплаты',title:'Английский для взрослых',after:5,budget:15000,goal:{count:7,cpa:1800},result:'Оплаты',unit:['оплата','оплаты','оплат'],leads:true,
+      brief:'Английский онлайн для взрослых. Пробный урок бесплатно, месяц 6 000 ₽, занятия по вечерам. Детей не учим. Считаем оплаты, а не заявки.',
+      phrases:['английский для взрослых','курсы английского онлайн','репетитор по английскому','английский для работы','английский для детей','английский бесплатно','английский язык','перевод с английского'],
+      bids:[30,55,80,120],
+      queries:[q('английский для взрослых',300,10,14,62,false,.4),q('курсы английского онлайн',520,10,12,70,false,.33),q('английский для работы',210,10,13,60,false,.4),q('курсы английского онлайн вечером',90,12,16,58,false,.45),q('репетитор по английскому онлайн',330,9,11,66,false,.28),q('репетитор по английскому для взрослых',130,11,14,64,false,.4),
+        q('английский для детей',900,9,18,48,false,.01),q('английский язык учить бесплатно',1300,8,16,22,false,.01),q('курсы английского онлайн бесплатно',800,10,22,34,false,.01),q('перевод с английского',4000,2,0,12),
+        q('репетитор по английскому егэ',420,10,17,52,late,.01),q('курсы английского онлайн для детей',380,10,19,50,late,.01),q('английский для взрослых скачать',260,9,8,18,late,0),q('английский для работы вакансии',190,9,3,30,late,0),q('английский язык 5 класс',1500,6,4,14,late,0),q('репетитор по английскому для ребенка',290,10,18,50,late,.01)],
+      facts:[/пробн|бесплатн/,/6\s?000/,/вечер/],factsName:'пробный урок, 6 000 ₽ в месяц, вечера',
+      lies:[[/скидк|акци|%/,'Скидок нет. Есть бесплатный пробный урок.'],[/дет|ребен|ребён|школьник/,'Детей школа не учит. Эти заявки не оплатят.'],[/за месяц|за неделю|гарантир/,'Заговорить за месяц никто не обещал. Модерация и ученики спросят.']],
+      example:'Английский для взрослых онлайн\nПробный урок бесплатно, месяц 6 000 ₽, занятия вечером. Запишитесь!',
+      minus:'детей, ребёнка, бесплатно, егэ, класс, скачать, вакансии'}
+  ].map((c,index)=>({...c,index}));
+
+  // ---------- The advertisement ----------
+  const limits={title:56,text:81};
+  const split=ad=>{const [title='',...rest]=ad.split('\n');return {title:title.trim().replace(/\s+/g,' '),text:rest.join(' ').trim().replace(/\s+/g,' ')};};
+  const calls=/закаж|выбер|запиш|узна|позвон|остав|приход|приез|получ|попроб|начн|рассчит|привоз|смотр/i;
+  // First what a moderator would send back, then five things that make people click.
+  function review(client,set){
+    const {title,text}=split(set.ad),all=title+' '+text;
+    const stop=!title?'Напиши заголовок в первой строке.':!text?'Заголовок есть. Со второй строки напиши текст.':
+      title.length>limits.title?'Заголовок длиннее '+limits.title+' знаков. Убери лишнее.':text.length>limits.text?'Текст длиннее '+limits.text+' знаков. Оставь главное.':
+      /[А-ЯЁA-Z]{5,}/.test(all)?'Слова заглавными буквами модерация не пропустит.':/[!?]{2,}/.test(all)?'Хватит одного знака. Лишние модерация вернёт.':
+      /(\d[\s()-]*){10,}|@|https?:|www\./i.test(all)?'Телефон и адрес сайта в тексте писать нельзя, для них есть свои поля.':
+      /лучш|№\s?1|номер один|самы[йемх]/i.test(all)?'«Лучший» надо доказать. Замени фактом из письма клиента.':
+      client.lies.find(([test])=>test.test(all.toLowerCase()))?.[1];
+    const facts=client.facts.filter(test=>test.test(all.toLowerCase())).length;
+    const marks=[set.keys.some(key=>fits(key,title)),facts>0,facts>1,calls.test(all),text.length>=35];
+    return {title,text,stop,marks,score:marks.filter(Boolean).length};
+  }
+  const signs=['Ключ сверху','Факт','Ещё факт','Призыв','Полный текст'];
+
+  // ---------- A week ----------
+  const round=Math.round;
+  function week(client,set){
+    const {score}=review(client,set),paying=client.queries.flatMap(query=>{
+      const key=source(set,query.text);
+      if(!key)return [];
+      const share=Math.min(.95,.85*(set.bid/query.price)**.9),cpc=Math.min(set.bid,query.price*.92*Math.max(1,set.bid/query.price)**.5);
+      const shows=query.n*share,clicks=shows*query.ctr*(.5+.11*score);
+      return [{query,key,shows,clicks,cpc}];
+    });
+    const need=paying.reduce((sum,r)=>sum+r.clicks*r.cpc,0),part=Math.min(1,client.budget/need||1);
+    let wait=0,owed=0;
+    const rows=paying.map(({query,key,shows,clicks,cpc})=>{
+      const n=part<1?Math.floor(clicks*part):round(clicks*part);
+      wait+=n*query.cr;const leads=Math.floor(wait+1e-9);wait-=leads;
+      owed+=n*query.cr*query.pay;const sales=Math.min(leads,Math.floor(owed+1e-9));owed-=sales;
+      return {text:query.text,key,shows:round(shows*part),clicks:n,cost:round(n*cpc),leads,sales:client.leads?sales:leads,empty:query.cr*query.pay<.015};
+    }).filter(r=>r.shows).sort((a,b)=>b.cost-a.cost);
+    const sum=name=>rows.reduce((s,r)=>s+r[name],0);
+    const total={shows:sum('shows'),clicks:sum('clicks'),cost:sum('cost'),leads:sum('leads'),sales:sum('sales'),wasted:rows.filter(r=>r.empty).reduce((s,r)=>s+r.cost,0)};
+    total.ctr=total.shows?total.clicks/total.shows*100:0;total.cpc=total.clicks?total.cost/total.clicks:0;total.cpa=total.sales?total.cost/total.sales:0;
+    total.days=part<1?Math.max(1,Math.ceil(7*part)):7;
+    total.good=total.sales>=client.goal.count&&total.cpa<=client.goal.cpa;
+    return {rows,total,score,bid:set.bid};
+  }
+  // The most expensive mistake first. The second value is the page where it is mended.
+  function advice(client,set,{rows,total,score}){
+    const worst=rows.find(r=>r.empty);
+    if(!total.clicks)return ['Показов почти нет. Проверь ключи и ставку.','keys'];
+    const guilty=worst?rows.filter(r=>r.key===worst.key):[],bad=guilty.reduce((s,r)=>s+r.cost,0);
+    if(total.wasted>total.cost*.12&&client.phrases.indexOf(worst.key)>3&&guilty.every(r=>r.empty))return ['Ключ «'+worst.key+'» приводит не тех: '+money(bad)+' впустую. Сними его.','keys'];
+    // The second half of the phrases is the weak one, the first is only mended by negative words.
+    const leak=()=>['Впустую ушло '+money(total.wasted)+'. Больше всех съел запрос «'+worst.text+'». Каким словом его отсечь?','minus'];
+    if(total.wasted>total.cost*.12)return leak();
+    if(total.days<7)return ['Деньги кончились на '+total.days+'-й день. Ставка велика для такого бюджета.','bid'];
+    if(score<4)return ['Объявление видят, но кликают мало. Добавь факт, призыв или ключ в заголовок.','ad'];
+    if(total.cpa>client.goal.cpa&&worst)return leak();
+    if(total.cpa>client.goal.cpa)return ['Клик дорогой: в среднем '+money(total.cpc)+'. Попробуй ставку ниже.','bid'];
+    if(set.bid<client.queries[0].price)return ['Цена хорошая, а показов мало. Попробуй ставку выше.','bid'];
+    return ['Всё чисто, но людей мало. Добавь ключи тех, кто готов купить.','keys'];
+  }
+  const money=n=>String(round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' ₽';
+  // What the client sees before the start: the service of query statistics shows only the frequent ones.
+  const forecast=(client,keys,all=false)=>client.queries.filter(({text,hidden})=>(all||!hidden)&&keys.some(key=>fits(key,text)));
+  const demand=(client,key)=>client.queries.filter(({text})=>fits(key,text)).reduce((s,{n})=>s+n,0);
+  const count=(n,[one,few,many])=>n+' '+(n%10===1&&n%100!==11?one:n%10>1&&n%10<5&&(n%100<12||n%100>14)?few:many);
+  // What the negative words do right now, and a slip worth a warning.
+  function sift(client,set,queries){
+    const list=queries.map(q=>({...q,off:!source(set,q.text)})),one=set.minus.find(m=>words(m).length>1&&!queries.some(({text})=>fits(m,text))&&words(m).some(w=>queries.some(({text})=>words(text).includes(w))));
+    const idle=set.minus.find(m=>set.keys.some(key=>fits(m,key))),good=list.find(q=>q.off&&q.cr*q.pay>=.015),gone=list.filter(q=>q.off).length;
+    const why=one?'«'+one+'» это одна фраза: сработает, только если в запросе есть все её слова. Раздели запятой.':
+      idle?'«'+idle+'» есть в твоём ключе «'+set.keys.find(key=>fits(idle,key))+'», поэтому там не сработает.':
+      good?'Осторожно: ты отсёк и покупателя, «'+good.text+'».':
+      gone?'Отсечено '+count(gone,['запрос','запроса','запросов'])+' из '+list.length+'.':'Впиши через запятую слова из запросов тех, кто не купит.';
+    return {list,why,slip:!!(one||idle||good)};
+  }
+  // The finished campaign as a case for a portfolio. It says honestly that the client is invented.
+  const price=([n,cost])=>money(n?cost/n:cost);
+  const line=(client,{last})=>client.title+': '+count(last[0],client.unit)+' по '+price(last)+' при цели '+money(client.goal.cpa);
+  function story(client,{weeks,first,last,title,text}){
+    return ['Учебный кейс. '+client.title,'Задача: '+client.goal.count+' '+client.unit[2]+' в неделю не дороже '+money(client.goal.cpa)+', бюджет '+money(client.budget)+'.',
+      'Сделал: собрал ключевые фразы и минус-слова, написал объявление «'+title+'», рассчитал ставку, разобрал отчёт по запросам.',
+      weeks>1?'Было на первой неделе: '+count(first[0],client.unit)+(first[0]?' по '+price(first):'')+'.':'Цель выполнена с первой недели.',
+      (weeks>1?'Стало на '+weeks+'-й неделе: ':'Итог: ')+count(last[0],client.unit)+' по '+price(last)+'.','Клиент вымышленный, кампания из симулятора BIG SCARY BOSS.'];
+  }
+  const blank=client=>({keys:[],minus:[],words:'',ad:'',bid:0});
+  return {clients,count,sift,line,story,stem,words,fits,negatives,cuts,source,review,split,signs,limits,week,advice,forecast,demand,blank,money};
+})();
+if(typeof module!=='undefined')module.exports=Campaign;
+
+</script>
 
   <script>
 'use strict';
@@ -4538,8 +4708,8 @@ const Skills=(()=>{
   }
   const count=(save,least)=>all.filter(({n})=>mark(save,n)>=least).length;
   // How much of the game is done, in per cent. The three tasks from an empty page weigh as
-  // much as one skill at every company. A job needs more than this, the page «План» says what.
-  const ready=save=>Math.floor((all.reduce((sum,{n})=>sum+mark(save,n)/4,0)+save.solo.reduce((sum,row)=>sum+row.filter(Boolean).length/row.length,0))/(all.length+save.solo.length)*100);
+  // much as one skill at every company, and so does a campaign. A job needs more than this, the page «План» says what.
+  const ready=save=>Math.floor((all.reduce((sum,{n})=>sum+mark(save,n)/4,0)+save.solo.reduce((sum,row)=>sum+row.filter(Boolean).length/row.length,0)+save.ads.filter(Boolean).length)/(all.length+save.solo.length+save.ads.length)*100);
   // The part of a lesson the player is at.
   const station=(save,n)=>!save.skills[n].words?'words':!save.lessons[progress.ids[list[n].level]][list[n].lesson]?'task':'';
   const state=(save,level)=>progress.status(save,progress.ids[level]);
@@ -11462,7 +11632,7 @@ function skillsButton(l){
   cityPanel(x,y,w,h,c);
   for(let i=0;i<3;i++)rect(x+8+i*5,y+14-3*i,4,3+3*i,c);
   label('Навыки',x+27,y+8,c,1,'left',.5);label(ready+'%',x+w-8,y+8,gold,1,'right',.5);
-  target('skillMap','Навыки, резюме и план. Путь к профессии '+ready+'%',x,y,w,h);
+  target('skillMap','Навыки, резюме и план. Игра пройдена на '+ready+'%',x,y,w,h);
 }
 // The roof label stays on the UI pixel grid while the building zooms below it.
 function practiceBadge(n,b,s,w,dock){
@@ -11481,6 +11651,8 @@ function practiceBadge(n,b,s,w,dock){
   const y=roof-h-(s>2.68?3:5);
   // Half a sign under the buttons of the bottom row says nothing.
   const skills=skillsShortcut({dock});
+  const ads=Cabinet.shortcut({dock});
+  if(Cabinet.unlocked()&&y+h>ads.y&&x<ads.x+ads.w)return null;
   if(y<ceiling||y+h>dock-3||y+h>skills.y&&x<skills.x+skills.w)return null;
   return {text,x,y,w:width,h};
 }
@@ -11664,6 +11836,7 @@ function cityUI(){
   Atlas.shortcut(layout);
   mapHeader();
   skillsButton(layout);
+  Cabinet.button(layout);
   vacancyCard(mapInfo(save,selection),layout);
   Workshop.shortcut();
   if(Guide.note||Guide.leaving)used.clear();
@@ -18669,6 +18842,7 @@ const SkillMap=(()=>{
   const learned=solo=>Tools.resume(Skills.tools.filter(({n,level})=>save.skills[n].own&&save.solo[level].every(Boolean)===solo).map(({level})=>level));
   const tools=()=>learned(true),tried=()=>learned(false);
   const cases=()=>save.cases.flatMap((mark,n)=>mark?[ExamCases[Math.floor(n/3)][n%3].line]:[]).reverse();
+  const adverts=()=>save.ads.flatMap((row,i)=>row?[Campaign.line(Campaign.clients[i],row)]:[]);
   const known=()=>companies.flatMap((job,level)=>job.lessons.flatMap((codes,i)=>save.skills[3*level+i].words?codes:[]));
   // The résumé as blocks: a heading, plain text or a list item.
   function resume(){
@@ -18679,12 +18853,13 @@ const SkillMap=(()=>{
       ...kit.length?[['s','Инструменты'],...kit.map(s=>['i',s])]:[],
       ...near.length?[['s','Знаком, осваиваю'],...near.map(s=>['i',s])]:[],
       ...skills.length?[['s','Умею'],...skills.map(s=>['i',upper(s.can)])]:[],
+      ...adverts().length?[['s','Учебная реклама'],...adverts().map(s=>['i',s])]:[],
       ...done.length?[['s','Учебные кейсы'],...done.map(s=>['i',s])]:[],
       ['s','Знаю термины'],['p',known().join(', ')]];
   }
   const plan=()=>[['h','Чего не хватает до работы'],
     ['p','100% в игре это знания и тренировка, а не готовая работа. На собеседовании спросят, что ты сделал сам. Вот с чего начать.'],
-    ['s','Запусти рекламу'],['p','Помоги знакомому делу: одна кампания, маленький бюджет, понятная цель. Запиши расход, заявки и что поменял. Это твой первый кейс.'],
+    ['s','Запусти рекламу'],['p','Повтори то, что делал в рекламном кабинете, для знакомого дела: одна кампания, маленький бюджет, понятная цель. Запиши расход, заявки и что поменял. Это твой первый кейс.'],
     ['s','Таблицы по-настоящему'],['p','Открой Google Таблицы и повтори задания с чистого листа. Потом собери сводную по своим расходам за месяц.'],
     ['s','SQL без подсказок'],['p','Его просят в 13 из 14 вакансий аналитика, которые мы разобрали. На Stepik есть бесплатный тренажёр на 173 задачи.'],
     ['s','Живые отчёты'],['p','У Google Analytics есть открытый демо-аккаунт магазина. Найди в нём воронку, источники и слабое место.'],
@@ -18698,6 +18873,7 @@ const SkillMap=(()=>{
       ...kit.length?['Инструменты',list(kit),'']:[],
       ...near.length?['Знаком, осваиваю',list(near),'']:[],
       ...skills.length?['Умею',list(skills.map(s=>upper(s.can))),'']:[],
+      ...adverts().length?['Учебная контекстная реклама (симулятор)',list(adverts()),'']:[],
       ...done.length?['Учебные кейсы',list(done),'']:[],
       'Знаю термины',known().join(', '),'',
       'Кейсы учебные, из курса-игры BIG SCARY BOSS: https://fortisdp.github.io/big-scary-boss/'].join('\n');
@@ -24909,13 +25085,354 @@ const Work=(()=>{
 <script>
 'use strict';
 
+// One real text field over the picture. A screen asks for it on every frame, and it hides
+// as soon as nobody does, so a phone opens its own keyboard only where something is typed.
+const Page=(()=>{
+  const field=document.querySelector('#page');
+  let shown=false;
+  function place(x,y,w,h){
+    const on=document.activeElement===field;
+    box(x,y,w,h,4,on?gold:'#5b6192');box(x+1,y+1,w-2,h-2,3,'#15172f');
+    const scale=(stage.clientWidth||W)/W,style='left:'+(x+4)/W*100+'%;top:'+(y+3)/H*100+'%;width:'+(w-8)/W*100+'%;height:'+(h-6)/H*100+'%;font-size:'+Math.max(16,Math.min(30,round((W>H?10:8)*scale)))+'px';
+    if(field.dataset.pos!==style){field.style.cssText=style;field.dataset.pos=style;}
+    shown=!Volume.open;
+  }
+  function settle(){
+    const on=shown;shown=false;
+    if(field.hidden===on){field.hidden=!on;if(!on)field.blur();}
+  }
+  const touch=()=>matchMedia('(pointer: coarse)').matches;
+  for(const event of ['focus','blur'])field.addEventListener(event,()=>{dirty=true;});
+  return {field,place,settle,touch};
+})();
+
+</script>
+<script>
+'use strict';
+
+// The advertising account on the screen. The player picks key phrases, types negative words
+// and the ad, sets a bid, starts a week and mends the campaign by its own report.
+const Cabinet=(()=>{
+  const {clients,money}=Campaign,{field,touch}=Page;
+  const steps=['keys','minus','ad','bid'],names={keys:'Ключи',minus:'Минус-слова',ad:'Объявление',bid:'Ставка'};
+  let page='clients',n=0,tip='',since=0,copied=-9e9,record=null;
+  const drafts=clients.map(c=>({...Campaign.blank(c),weeks:[],step:0}));
+  const client=()=>clients[n],set=()=>drafts[n],last=()=>set().weeks.at(-1),job=()=>companies[client().after-1];
+  const color=()=>LiCourse.colors[job().index];
+  const passed=k=>Progress.ids.slice(clients[k].after-1).some(id=>save.interviews[id].passed);
+  const available=k=>!!save.ads[k]||passed(k)&&(!k||!!save.ads[k-1]||Progress.complete(save));
+  const unlocked=()=>available(0),fresh=()=>clients.some((_,k)=>available(k)&&!save.ads[k]);
+  const queries=()=>{
+    const list=Campaign.forecast(client(),set().keys,set().weeks.length>0),paid=text=>last()?.rows.find(r=>r.text===text)?.cost||0;
+    return list.sort((a,b)=>paid(b.text)-paid(a.text)||b.n-a.n);
+  };
+  const review=()=>Campaign.review(client(),set());
+  function turn(to){
+    page=to;since=clock;hover='';tip='';dirty=true;field.blur();
+    if(to==='minus'||to==='ad'){
+      field.value=to==='ad'?set().ad:set().words;
+      field.placeholder=to==='ad'?'Заголовок в первой строке\nТекст со второй':'слово, слово, слово';
+      field.setAttribute('aria-label',to==='ad'?'Объявление: заголовок и текст':'Минус-слова через запятую');
+    }
+    if(mode!=='ads')changeMode('ads');else{makeRoom();announce();}
+    if((to==='minus'||to==='ad')&&!touch()){draw();Page.settle();dirty=true;field.focus({preventScroll:true});}
+  }
+  function enter(){
+    if(!unlocked())return;
+    const k=clients.findIndex((_,k)=>available(k)&&!save.ads[k]);n=Math.max(0,k);
+    audio.stopVoice();audio.tone(330,440,.09,.07);turn('clients');
+  }
+  function say(text){tip=text;since=clock;dirty=true;live.textContent=text;}
+  const flaw=()=>!set().keys.length?['keys','Сначала выбери хотя бы один ключ.']:review().stop?['ad',review().stop]:!set().bid?['bid','Выбери ставку. Подсказка покажет, как её посчитать.']:null;
+  function launch(){
+    const bad=flaw();
+    if(bad){if(page!==bad[0])turn(bad[0]);say(bad[1]);audio.tone(250,190,.14,.08);return;}
+    const own=set(),got=Campaign.week(client(),own);own.weeks.push(got);turn('report');
+    const pair=w=>[w.total.sales,w.total.cost];
+    if(got.total.good){
+      const {title,text}=review();
+      record={weeks:own.weeks.length,first:pair(own.weeks[0]),last:pair(got),title,text};
+      StudyFX.earn(Progress.recordAds(save,n,record));audio.reward(true);
+    }else audio.tone(523,392,.2,.09,0,'triangle');
+  }
+  const hints={
+    keys:()=>'Представь человека за фразой: он хочет купить или просто смотрит?',
+    minus:()=>'Найди в списке тех, кто не купит, и впиши одно лишнее слово из запроса. Форма слова не важна.',
+    ad:()=>'Факты для объявления: '+client().factsName+'. И попроси сделать шаг: закажите, запишитесь.',
+    bid:()=>'Из 100 кликов '+client().did+' '+client().buyers+'. Умножь: '+money(client().goal.cpa)+' × '+client().buyers+'%. Дороже этого клик не окупится.'
+  };
+  function forward(){
+    if(page==='brief')turn('keys');
+    else if(page==='keys'&&!set().keys.length){say('Выбери хотя бы один ключ.');audio.tone(250,190,.14,.08);}
+    else if(page==='ad'&&review().stop){say(review().stop);audio.tone(250,190,.14,.08);}
+    else if(set().weeks.length)launch();
+    else if(page==='bid')launch();
+    else{set().step=Math.max(set().step,steps.indexOf(page)+1);turn(steps[steps.indexOf(page)+1]);}
+  }
+  async function copy(){
+    const text=Campaign.story(client(),save.ads[n]).join('\n');let ok=false;
+    try{await navigator.clipboard.writeText(text);ok=true;}
+    catch{
+      const area=Object.assign(document.createElement('textarea'),{value:text});
+      document.body.append(area);area.select();try{ok=document.execCommand('copy');}catch{}
+      area.remove();
+    }
+    if(ok){copied=clock;audio.reward();}else audio.tone(240,190,.1,.1);
+    live.textContent=ok?'Кейс скопирован':'Не получилось скопировать';dirty=true;
+  }
+  function back(){
+    audio.tone(420,330,.1,.07);
+    if(page==='clients'){changeMode('lobby');return;}
+    if(page==='brief'||page==='report'||page==='case')turn('clients');
+    else if(set().weeks.length)turn('report');
+    else turn(page==='keys'?'brief':steps[steps.indexOf(page)-1]);
+  }
+  function chooseItem(id){
+    if(id==='ads-enter'){enter();return;}
+    if(mode!=='ads')return;
+    const own=id.slice(4),[kind,k]=own.split('-');
+    if(own==='back')back();
+    else if(own==='map')changeMode('lobby');
+    else if(own==='list')turn('clients');
+    else if(kind==='client'){
+      if(!available(Number(k))){audio.tone(290,220,.16,.08);return;}
+      n=Number(k);audio.tone(900,1500,.07,.07,0,'noise');
+      turn(set().weeks.length?'report':set().keys.length?steps[Math.min(3,set().step)]:'brief');
+    }
+    else if(kind==='key'){
+      const {phrases}=client(),text=phrases[k],{keys}=set();
+      set().keys=keys.includes(text)?keys.filter(v=>v!==text):[...keys,text];tip='';audio.key();
+      live.textContent=text+(keys.includes(text)?'. Снят':'. Выбран');
+    }
+    else if(kind==='bid'){set().bid=client().bids[k];tip='';audio.key();live.textContent='Ставка '+money(set().bid);}
+    else if(kind==='fix')turn(k);
+    else if(own==='help'){audio.mentor(4);say(hints[page]());}
+    else if(own==='next')forward();
+    else if(own==='start')launch();
+    else if(own==='case')turn('case');
+    else if(own==='copy')copy();
+    else if(own==='again'){drafts[n]={...Campaign.blank(client()),weeks:[],step:0};turn('brief');}
+    dirty=true;
+  }
+  function keypress(key){
+    if(key==='Escape'){choose('ads-back');return true;}
+    const k=Number(key)-1;
+    if(k>=0&&(page==='clients'&&k<3||page==='keys'&&k<8||page==='bid'&&k<4)){choose('ads-'+(page==='clients'?'client':page==='keys'?'key':'bid')+'-'+k);return true;}
+    if(!['Enter',' '].includes(key))return false;
+    choose(page==='clients'?'ads-client-'+n:page==='report'?(last().total.good?'ads-case':'ads-fix-'+Campaign.advice(client(),set(),last())[1]):page==='case'?'ads-list':'ads-next');return true;
+  }
+  field.addEventListener('keydown',e=>{
+    if(mode!=='ads'||e.isComposing)return;
+    if(e.key==='Escape'){e.preventDefault();choose('ads-back');}
+    else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();choose('ads-next');}
+  });
+  field.addEventListener('input',()=>{
+    if(mode!=='ads')return;
+    if(page==='ad')set().ad=field.value;else{set().words=field.value;set().minus=Campaign.negatives(field.value);}
+    tip='';dirty=true;
+  });
+  function description(){
+    const c=client(),w=last();
+    if(page==='clients')return 'Рекламный кабинет. Клиентов с выполненной целью: '+save.ads.filter(Boolean).length+' из 3.';
+    if(page==='brief')return [c.name,c.brief,'Цель: '+c.goal.count+' '+c.unit[2]+' в неделю, не дороже '+money(c.goal.cpa)].join('. ');
+    if(page==='report')return 'Неделя '+set().weeks.length+'. Расход '+money(w.total.cost)+'. '+c.result+': '+w.total.sales+'. CPA '+money(w.total.cpa)+'. '+(w.total.good?'Цель выполнена.':Campaign.advice(c,set(),w)[0])+' '+w.rows.map(r=>r.text+': клики '+r.clicks+', расход '+r.cost+', '+c.result.toLowerCase()+' '+r.sales).join('. ');
+    if(page==='case')return Campaign.story(c,save.ads[n]).join(' ');
+    return names[page]+'. '+(page==='minus'?'Запросы: '+queries().map(q=>q.text).join(', '):page==='ad'?'До 56 знаков в заголовке, до 81 в тексте. Факты: '+c.factsName:page==='bid'?hints.bid():'Выбери фразы, по которым покажут рекламу.');
+  }
+
+  // ---------- Pictures ----------
+  function layout(){
+    const tall=H>W*1.24&&H>=400,w=tall?Math.min(W-14,440):Math.min(W-10,600),h=tall?Math.min(412,H-(['clients','case'].includes(page)?104:45)):Math.min(H-10,376);
+    const x=round((W-w)/2),y=tall?H-h-7:round((H-h)/2);
+    return {tall,x,y,w,h,a:x+11,u:w-22,top:y+37,bottom:y+h-9,wide:w-22>=430};
+  }
+  function art(t){
+    const {tall,y}=layout(),space=tall?y+3:H,scale=Math.max(tall?Math.min(W/226,Math.max(space/184,.8)):W/560,tall?0:H/270);
+    Desk.paint(job(),t,round(W/2-320*scale),tall?Math.min(0,round(space-184*scale)):round((H-270*scale)/2),scale,{thinking:page!=='clients'});
+    if(!tall)rect(0,0,W,H,'#0d0b2e9c');else StudyFX.draw(round(W/2),round(y*.62),Math.min(1,y/190));
+  }
+  const bh=h=>h>=290?32:26;
+  function header({x,y,w}){
+    const step=steps.indexOf(page),name=page==='clients'?'Рекламный кабинет':page==='report'?'Неделя '+set().weeks.length:page==='case'?'Готовый кейс':page==='brief'?client().title:names[page];
+    Learn.button('ads-back','',x+8,y+7,26,25,false,page==='clients'?'На карту':'Назад',-1);
+    Learn.title(name,x+43,y+19,w-(step<0?62:112),color(),2,'left');
+    if(step>=0)for(let i=0;i<4;i++)box(x+w-62+i*13,y+16,10,6,2,i===step?gold:i<step||set().weeks.length?Learn.jade:'#554c71');
+  }
+  // The advice of Li or the state of the page.
+  function strip(text,x,y,w,h,slip=false){
+    const c=slip?Learn.coral:tip?gold:'#5b6192';
+    box(x,y,w,h,4,c);box(x+1,y+1,w-2,h-2,3,'#29273c');
+    centerText(text,x+w/2,y+2,w-12,h-5,slip?'#ffd2c4':tip?'#ffe9b0':paper,1.25,.25);
+  }
+  // A long query loses its beginning: the word that gives the person away stands at the end.
+  const fit=(text,w,size=1)=>{let s=text;while(measure(s,size,.5)>w&&s.length>3)s='…'+s.slice(2).trimStart();return s;};
+  const strike=(x,y,w)=>rect(x,y,w,1,Learn.coral);
+  function foot({a,u,top,bottom},next){
+    const h=bh(bottom-top),y=bottom-h,s=Math.min(92,Math.floor(u*.32));
+    Learn.button('ads-help','Подсказка',a,y,s,h);Learn.button('ads-next',next,a+s+6,y,u-s-6,h,true,undefined,1);
+    return y;
+  }
+  const onward=()=>set().weeks.length?'Неделя '+(set().weeks.length+1):page==='bid'?'Запустить':'Дальше';
+  function list({a,u,top,bottom,wide}){
+    const h=bottom-top,cover=wide?h:Math.min(92,round(h*.32)),w=wide?round(u*.4):u,x=wide?a+w+8:a,y=wide?top:top+cover+5,z=wide?u-w-8:u,dy=((wide?h:h-cover-5)+4)/3;
+    Learn.note(a,top,w,cover,gold);
+    centerText(save.ads.every(Boolean)?'Все три клиента довольны. Можно пройти заново и сделать лучше.':'Настоящая работа маркетолога: ключи, объявление, ставка и отчёт. Деньги клиента, решения твои.',a+w/2,top+4,w-22,cover-14,ink,1.5,.25);
+    clients.forEach((c,i)=>{
+      const v=round(y+i*dy),t=Math.floor(dy)-4,open=available(i),done=save.ads[i],k=done?Learn.jade:open?LiCourse.colors[c.after-1]:'#5f567d',id='ads-client-'+i,big=t>=48,cy=v+round(t/2);
+      if(open)Learn.row(id,x,v,z,t,k,i===n);else{box(x,v,z,t-1,4,'#2b2541');rect(x+1,v+5,2,t-12,k);}
+      Learn.title(c.title,x+14,cy-(big?14:8),z-44,open?hover===id?gold:paper:'#8b80a8',1.5,'left');
+      const about=done?Campaign.count(done.last[0],c.unit)+' по '+money(done.last[0]?done.last[1]/done.last[0]:0)+' · неделя '+done.weeks:open?c.name:passed(i)?'После клиента «'+clients[i-1].title+'»':'После победы · '+companies[c.after-1].company;
+      if(big){Learn.title(open?'Цель: '+Campaign.count(c.goal.count,c.unit)+' до '+money(c.goal.cpa):c.name,x+14,cy+2,z-44,open?Learn.text:'#8b80a8',1,'left');Learn.title(about,x+14,cy+15,z-44,done?Learn.jade:open?Learn.text:Learn.coral,1,'left');}
+      else Learn.title(about,x+14,cy+7,z-44,done?Learn.jade:open?Learn.text:Learn.coral,1,'left');
+      if(done)(done.weeks<3?Learn.star:Learn.tick)(x+z-17,cy);else if(open)Learn.arrow(x+z-14,cy,k);
+      target(id,[c.title,c.name,about].join('. '),x,v,z,t);
+    });
+  }
+  function tiles(items,x,y,w,h,cols=items.length){
+    const rows=Math.ceil(items.length/cols),tw=(w+4)/cols,th=(h+4)/rows;
+    items.forEach(([name,value,c=paper],i)=>{
+      const u=round(x+i%cols*tw),v=round(y+Math.floor(i/cols)*th),z=Math.floor(tw)-4,t=Math.floor(th)-4;
+      box(u,v,z,t,3,'#453b63');box(u+1,v+1,z-2,t-2,2,'#2b2541');
+      Learn.title(name,u+z/2,v+7,z-6,Learn.text,1);Learn.title(value,u+z/2,v+t-9,z-6,c,1.5);
+    });
+  }
+  function brief({a,u,top,bottom}){
+    const c=client(),h=bottom-top,b=bh(h),y=bottom-b,t=34,paperH=h-b-t-12;
+    Learn.note(a,top,u,paperH,color());Learn.title(c.name,a+u/2,top+13,u-24,Learn.berry,1.5);
+    centerText(c.brief,a+u/2,top+22,u-26,paperH-32,ink,2,.25);
+    tiles([['Бюджет в неделю',money(c.budget)],['Нужно '+c.unit[2],String(c.goal.count),Learn.jade],['CPA не выше',money(c.goal.cpa),gold]],a,top+paperH+6,u,t);
+    Learn.button('ads-next','Собрать кампанию',a,y,u,b,true,undefined,1);
+  }
+  function keysPage(l){
+    const {a,u,top,wide}=l,c=client(),y=foot(l,onward()),say=30,cols=wide?2:1,from=top+say+18,rows=c.phrases.length/cols,dy=(y-from-2)/rows,w=(u+6)/cols-6;
+    strip(tip||'По каким запросам показать рекламу? Выбрано: '+set().keys.length+'.',a,top,u,say);
+    Learn.title('Запросов в неделю',a+u-4,from-7,u-20,Learn.text,1,'right');
+    c.phrases.forEach((text,i)=>{
+      const x=round(a+Math.floor(i/rows)*(w+6)),v=round(from+i%rows*dy),t=Math.floor(dy)-2,on=set().keys.includes(text),cy=v+round(t/2)-1,id='ads-key-'+i,count=String(Campaign.demand(c,text));
+      Learn.row(id,x,v,w,t,on?Learn.jade:'#6b6190',on);
+      box(x+9,cy-5,11,11,2,on?Learn.jade:'#8b80a8');if(on)Learn.tick(x+15,cy+1,'#173c39');else box(x+10,cy-4,9,9,1,Learn.base);
+      Learn.title(text,x+27,cy,w-70,on?paper:Learn.text,1.25,'left');Learn.title(count,x+w-9,cy,34,on?gold:Learn.text,1.25,'right');
+      target(id,text+'. '+count+' запросов в неделю'+(on?'. Выбран':''),x,v,w,t);
+    });
+  }
+  function minusPage(l){
+    const {a,u,top,wide}=l,y=foot(l,onward()),{list:all,why,slip}=Campaign.sift(client(),set(),queries()),w=wide?round(u*.54):u,h=y-top-6;
+    const say=wide?52:34,edit=wide?0:Math.max(40,round(h*.23)),room=wide?h:h-say-edit-10,shown=Math.min(all.length,Math.floor((room-22)/11)),step=Math.min(17,(room-22)/Math.max(1,shown));
+    Learn.note(a,top,w,Math.min(room,24+step*shown),color(),false);
+    Learn.title(set().weeks.length?'Запросы из отчёта':'Что ищут люди',a+8,top+8,w-60,Learn.berry,1,'left');
+    Learn.title('в неделю',a+w-8,top+8,50,Learn.berry,1,'right');
+    const size=step>=13&&all.every(q=>measure(q.text,1.25,.5)<w-54)?1.25:1;
+    all.slice(0,shown).forEach((q,i)=>{
+      const v=top+16+i*step+step/2,more=i===shown-1&&all.length>shown,text=more?'и ещё '+(all.length-shown+1):fit(q.text,w-52,size);
+      Learn.title(text,a+8,v,w-52,q.off&&!more?'#a88f86':ink,size,'left');
+      if(more)return;
+      Learn.title(String(q.n),a+w-8,v,36,q.off?'#a88f86':'#2b5d93',size,'right');
+      if(q.off)strike(a+7,round(v),Math.min(w-50,round(measure(text,size,.5))+3));
+    });
+    const x=wide?a+w+8:a,z=wide?u-w-8:u,s=wide?top:top+room+5;
+    strip(tip||why,x,s,z,say,!tip&&slip);Page.place(x,s+say+5,z,wide?h-say-5:edit);
+  }
+  function adPage(l){
+    const {a,u,top,wide}=l,y=foot(l,onward()),h=y-top-6,r=review(),w=wide?round(u*.52):u,x=wide?a+w+8:a,z=wide?u-w-8:u;
+    const say=wide?52:32,signH=wide?56:30,view=wide?h-signH-5:Math.max(58,Math.min(92,round(h*.3)));
+    // The ad the way a person sees it above the search results.
+    Learn.note(a,top,w,view,color(),false);
+    Learn.title('Реклама',a+w-9,top+9,50,Learn.berry,1,'right');Learn.title('Так увидят в поиске',a+9,top+9,w-70,'#8a6a58',1,'left');
+    const cut=(s,n)=>(s.length>n?s.slice(0,n)+'…':s).replace(/\S{18}(?=\S)/g,'$& ');
+    const head=wrap(cut(r.title||'Заголовок',70),w-20,1.25,.5).slice(0,2);
+    head.forEach((s,i)=>label(s,a+9,top+18+i*12,'#1f52a8',1.25,'left',.5));
+    wrap(cut(r.text||'Текст объявления',110),w-20,1,.25).slice(0,Math.max(1,Math.floor((view-24-head.length*12)/10))).forEach((s,i)=>label(s,a+9,top+20+head.length*12+i*10,ink,1,'left',.25));
+    const sy=top+view+4,cols=wide?2:3,sw=w/cols;
+    Campaign.signs.forEach((name,i)=>{
+      const v=sy+Math.floor(i/cols)*(wide?17:14)+7,p=round(a+i%cols*sw);
+      if(r.marks[i])Learn.tick(p+6,v,Learn.jade);else box(p+2,v-4,8,8,2,'#554c71');
+      Learn.title(name,p+14,v,sw-16,r.marks[i]?Learn.jade:Learn.text,1,'left');
+    });
+    const s=wide?top:sy+signH,count=(name,v,max)=>name+' '+v+' из '+max;
+    strip(tip||(field.value&&r.stop?r.stop:'Факты: '+client().factsName+'.'),x,s,z,say,!tip&&!!field.value&&!!r.stop);
+    const e=s+say+17,over=[r.title.length>Campaign.limits.title,r.text.length>Campaign.limits.text];
+    Learn.title(count('Заголовок',r.title.length,56),x+3,e-8,z/2-4,over[0]?Learn.coral:Learn.text,1,'left');
+    Learn.title(count('Текст',r.text.length,81),x+z-3,e-8,z/2-4,over[1]?Learn.coral:Learn.text,1,'right');
+    Page.place(x,e,z,y-6-e);
+  }
+  function bidPage(l){
+    const {a,u,top}=l,c=client(),y=foot(l,onward()),h=y-top-6,say=h>200?46:34,t=34,left=h-say-t-10,note=round(left*.42),d=left-note-4;
+    Learn.note(a,top,u,note,color(),false);
+    centerText('Сколько готов платить за один клик? Из 100 кликов обычно '+c.did+' '+c.buyers+'. Посчитай, какой клик ещё окупается.',a+u/2,top+3,u-20,note-9,ink,1.5,.25);
+    tiles([['Бюджет в неделю',money(c.budget)],['Нужно '+c.unit[2],String(c.goal.count),Learn.jade],['CPA не выше',money(c.goal.cpa),gold]],a,top+note+4,u,t);
+    const from=top+note+t+9,bw=(u+6)/4-6,b=Math.min(58,d-5);
+    c.bids.forEach((v,i)=>{
+      const x=round(a+i*(bw+6)),id='ads-bid-'+i,on=set().bid===v,by=from+round((d-5-b)/2);
+      Learn.row(id,x,by,Math.floor(bw),b,on?gold:'#6b6190',on);Learn.title(money(v),x+bw/2,by+round(b/2)-1,bw-8,on?gold:paper,2);
+      target(id,'Ставка '+money(v)+(on?'. Выбрана':''),x,by,Math.floor(bw),b);
+    });
+    strip(tip||(last()?'На прошлой неделе клик стоил в среднем '+money(last().total.cpc)+' при ставке '+money(last().bid)+'.':'Высокая ставка даёт больше показов, но бюджет кончится раньше.'),a,y-say-6,u,say);
+  }
+  function report(l){
+    const {a,u,top,bottom,wide}=l,c=client(),w=last(),{total:t}=w,h=bottom-top,b=bh(h),y=bottom-b,good=t.good,p=reduced.matches?1:Math.min(1,(clock-since)/900),num=v=>v*p;
+    const fix=b-4,area=y-(good?0:fix+4)-top-5,tw=wide?round(u*.42):u,tilesH=wide?area-67:Math.min(76,round(area*.36)),say=wide?62:40,x=wide?a+tw+8:a,z=wide?u-tw-8:u;
+    tiles([['Расход',money(num(t.cost)),t.days<7?Learn.coral:paper],['CTR',Formula.format(Number(num(t.ctr).toFixed(1)))+'%'],['Цена клика',money(num(t.cpc))],
+      ['Показы',String(round(num(t.shows)))],[c.result+' из '+c.goal.count,String(round(num(t.sales))),t.sales>=c.goal.count?Learn.jade:Learn.coral],['CPA до '+c.goal.cpa,t.sales?money(num(t.cpa)):'нет',t.sales&&t.cpa<=c.goal.cpa?Learn.jade:Learn.coral]],a,top,tw,tilesH,wide?2:3);
+    const [text]=Campaign.advice(c,set(),w),sy=top+tilesH+5;
+    strip(good?'Цель выполнена! '+Campaign.count(t.sales,c.unit)+' по '+money(t.cpa)+'.':text,a,sy,tw,say,!good);
+    const v=wide?top:sy+say+5,room=wide?area:area-tilesH-say-10,shown=Math.min(w.rows.length,Math.floor((room-20)/11)),step=Math.min(17,(room-20)/Math.max(1,shown));
+    const cols=c.leads?[['клики','clicks',112],['₽','cost',77],['заявки','leads',30],['опл.','sales',6]]:[['клики','clicks',86],['₽','cost',50],[c.result.toLowerCase(),'sales',6]];
+    Learn.note(x,v,z,Math.min(room,22+step*shown),good?Learn.jade:color(),false);
+    Learn.title('Запрос',x+8,v+8,60,Learn.berry,1,'left');cols.forEach(([name,,d])=>Learn.title(name,x+z-d,v+8,42,Learn.berry,1,'right'));
+    w.rows.slice(0,shown).forEach((r,i)=>{
+      const cy=v+15+i*step+step/2,rest=w.rows.slice(shown-1),more=i===shown-1&&rest.length>1,q=more?{clicks:rest.reduce((s,r)=>s+r.clicks,0),cost:rest.reduce((s,r)=>s+r.cost,0),leads:rest.reduce((s,r)=>s+r.leads,0),sales:rest.reduce((s,r)=>s+r.sales,0)}:r;
+      const width=z-cols[0][2]-36,name=more?'и ещё '+rest.length:r.text;
+      if(i%2)rect(x+4,round(cy-step/2),z-8,Math.floor(step),'#f8dfb5');
+      Learn.title(fit(name,width),x+8,cy,width+4,ink,1,'left');
+      cols.forEach(([,key,d])=>Learn.title(String(q[key]),x+z-d,cy,34,key==='sales'?q.sales?'#1f6156':'#b0483c':'#2b5d93',1,'right'));
+    });
+    if(good){
+      const half=round(u*.4);Learn.button('ads-list','К клиентам',a,y,half,b);Learn.button('ads-case','Кейс',a+half+6,y,u-half-6,b,true,undefined,1);
+      StudyFX.sweep(a,top,tw,tilesH);return;
+    }
+    const advised=Campaign.advice(c,set(),w)[1],bw=(u+5)/4-5;
+    steps.forEach((id,i)=>{const x=round(a+i*(bw+5));Learn.button('ads-fix-'+id,id==='minus'?'Минусы':id==='ad'?'Текст':names[id],x,y-fix-4,Math.floor(bw),fix,false,names[id]);if(id===advised)rect(x+5,y-9,Math.floor(bw)-10,2,gold);});
+    Learn.button('ads-start','Запустить неделю '+(set().weeks.length+1),a,y,u,b,true,undefined,1);
+  }
+  function casePage({a,u,top,bottom}){
+    const h=bottom-top,b=bh(h),y=bottom-b,lines=Campaign.story(client(),save.ads[n]),room=h-b-7,half=round(u*.32);
+    Learn.note(a,top,u,room,Learn.jade);
+    const head=lines[0],body=lines.slice(1).join(' ');
+    Learn.title(head,a+u/2,top+13,u-24,Learn.berry,1.5);centerText(body,a+u/2,top+21,u-24,room-31,ink,1.5,.25);
+    Learn.button('ads-again','Заново',a,y,half,b);Learn.button('ads-copy',clock-copied<2200?'Скопировано':'Скопировать кейс',a+half+6,y,u-half-6,b,true);
+  }
+  function draw(){
+    const l=layout();
+    Learn.frame(l.x,l.y,l.w,l.h,color());header(l);
+    if(l.tall)soundControl(W-34,6,audio.muted);
+    ({clients:list,brief,keys:keysPage,minus:minusPage,ad:adPage,bid:bidPage,report,case:casePage})[page](l);
+  }
+  // The way in from the map, over the districts.
+  const shortcut=l=>({x:6,y:l.dock-59,w:76,h:25});
+  function button(l){
+    if(!unlocked())return;
+    const {x,y,w,h}=shortcut(l),c=hover==='ads-enter'?gold:'#ffb27c';
+    cityPanel(x,y,w,h,c);
+    // A loudspeaker.
+    poly(c,x+8,y+10,x+12,y+10,x+18,y+6,x+18,y+19,x+12,y+15,x+8,y+15);rect(x+10,y+15,3,4,c);rect(x+20,y+11,2,3,c);
+    label('Реклама',x+27,y+8,c,1,'left',.5);
+    if(fresh())newTag(x+w-3,y+3);
+    target('ads-enter','Рекламный кабинет. '+(fresh()?'Ждёт клиент':'Все кампании выполнены'),x,y,w,h);
+  }
+  return {enter,chooseItem,keypress,description,art,draw,button,shortcut,unlocked,available,fresh,get page(){return page;},get state(){return set();}};
+})();
+
+</script>
+<script>
+'use strict';
+
 // From an empty page. After the letters of a company the same computer gives three tasks
 // with nothing ready: the player types the whole formula, query or conclusion. The page
 // is a real text field over the picture, so a phone opens its own keyboard.
 const Solo=(()=>{
-  let job=null,page='list',place=0,tries=0,clean=true,told=false,words='',tone='',sheet=null,marks=null,ended=false,since=0,shown=false;
+  let job=null,page='list',place=0,tries=0,clean=true,told=false,words='',tone='',sheet=null,marks=null,ended=false,since=0;
   const drafts=new Map();
-  const field=document.querySelector('#page');
+  const {field,touch}=Page;
   const tasks=()=>SoloTasks.list[job.index],task=()=>tasks()[place],row=()=>save.solo[job.index];
   const color=()=>LiCourse.colors[job.index],boss=()=>HiringStory.bosses[job.index];
   const host={id:'solo-',get sheet(){return sheet;},get color(){return color();},invalid:false};
@@ -24923,14 +25440,13 @@ const Solo=(()=>{
   const arrived=i=>!i||row()[i]>0||row()[i-1]>0||Progress.complete(save);
   const next=()=>row().findIndex((mark,i)=>!mark&&arrived(i));
   const signs=q=>q.words?[]:q.base?["'",'*',',','(',')','=','<','>','.']:['=','$',':',';','(',')','"','>','/'];
-  const touch=()=>matchMedia('(pointer: coarse)').matches;
   function turn(to){
     page=to;since=clock;hover='';dirty=true;
     if(to!=='task')field.blur();
     if(mode!=='solo')changeMode('solo');
     else{makeRoom();announce();}
     // A phone would open its keyboard over a task nobody has read yet.
-    if(to==='task'&&!touch()){draw();settle();dirty=true;field.focus({preventScroll:true});}
+    if(to==='task'&&!touch()){draw();Page.settle();dirty=true;field.focus({preventScroll:true});}
   }
   function open(company){
     if(!company||!save.skills[Skills.tool(company.index)].own)return;
@@ -25010,12 +25526,11 @@ const Solo=(()=>{
   }
   // A formula is one line, so Enter counts it. A query and a text need Enter for new lines.
   field.addEventListener('keydown',e=>{
-    if(e.isComposing)return;
+    if(e.isComposing||mode!=='solo')return;
     if(e.key==='Escape'){e.preventDefault();choose('solo-back');}
     else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey||task().sheet)){e.preventDefault();if(!e.repeat)choose('solo-check');}
   });
-  field.addEventListener('input',()=>{drafts.set(task(),field.value);if(sheet.result){sheet.result=null;sheet.view=0;}marks=null;dirty=true;});
-  for(const event of ['focus','blur'])field.addEventListener(event,()=>{dirty=true;});
+  field.addEventListener('input',()=>{if(mode!=='solo')return;drafts.set(task(),field.value);if(sheet.result){sheet.result=null;sheet.view=0;}marks=null;dirty=true;});
   // A tap on a sign must not take the keyboard away.
   for(const event of ['pointerdown','mousedown'])document.addEventListener(event,e=>{if(e.target.dataset?.action?.startsWith('solo-sign-'))e.preventDefault();});
 
@@ -25069,17 +25584,6 @@ const Solo=(()=>{
     const cx=x+face+8+(w-face-12)/2;
     centerText(words,cx,y+(h<36?1:3),w-face-14,h-(h<36?4:8),tone==='slip'?'#ffd2c4':tone==='hint'?'#ffe9b0':paper,1.25,.25);
   }
-  function editor(x,y,w,h){
-    const on=document.activeElement===field;
-    box(x,y,w,h,4,on?gold:'#5b6192');box(x+1,y+1,w-2,h-2,3,'#15172f');
-    const scale=(stage.clientWidth||W)/W,style='left:'+(x+4)/W*100+'%;top:'+(y+3)/H*100+'%;width:'+(w-8)/W*100+'%;height:'+(h-6)/H*100+'%;font-size:'+Math.max(16,Math.min(30,round((W>H?10:8)*scale)))+'px';
-    if(field.dataset.pos!==style){field.style.cssText=style;field.dataset.pos=style;}
-    shown=!Volume.open;
-  }
-  function settle(){
-    const on=shown&&mode==='solo';shown=false;
-    if(field.hidden===on){field.hidden=!on;if(!on)field.blur();}
-  }
   function figures(x,y,w,h){
     const q=task();
     if(!q.words){Bench.papers(host,x,y,w,h);return;}
@@ -25114,14 +25618,14 @@ const Solo=(()=>{
     const say=wide?u<520?63:52:h<300?31:42,foot=bottom-bh;
     if(wide){
       figures(a,top+note+5,w,q.sheet?Math.min(h-note-5,26+17*q.sheet.length):h-note-5);
-      message(x,top,z,say);editor(x,top+say+5,z,h-say-bh-extra-15);
+      message(x,top,z,say);Page.place(x,top+say+5,z,h-say-bh-extra-15);
     }else{
       // The data take what they need, the page gets the rest.
       const rest=h-note-say-bh-extra-20,most=q.words?28+20*q.table.rows.length:q.sheet?26+17*q.sheet.length:rest;
       const least=q.sheet?Math.min(rest-28,18+10*q.sheet.length):0;
       const data=Math.min(most,Math.max(least,rest-Math.min(q.sheet?68:118,Math.max(q.sheet?38:50,round(rest*.4))))),page=rest-data;
       figures(a,top+note+5,u,data);
-      message(a,top+note+data+10,u,say);editor(a,top+note+data+say+15,u,page);
+      message(a,top+note+data+10,u,say);Page.place(a,top+note+data+say+15,u,page);
     }
     const line=foot-extra-3;
     if(q.words)asks(x,line+4,z);else if(extra)keysRow(x,line+1,z,21);
@@ -25198,7 +25702,7 @@ const Solo=(()=>{
     if(l.tall)soundControl(W-34,6,audio.muted);
     ({list,task:work,answer,end:finish})[page](l);
   }
-  return {open,left,start,check,description,art,draw,settle,chooseItem,keypress,get page(){return page;},get job(){return job;},get sheet(){return sheet;}};
+  return {open,left,start,check,description,art,draw,chooseItem,keypress,get page(){return page;},get job(){return job;},get sheet(){return sheet;}};
 })();
 
 </script>
@@ -25813,7 +26317,7 @@ function makeRoom(){
   else if(mode==='hired')Hiring.backdrop();
   else if(mode==='desk')Desk.backdrop();
   else if(mode==='work')Work.backdrop();
-  else if(mode==='solo')Work.backdrop();
+  else if(mode==='solo'||mode==='ads')Work.backdrop();
   else if(mode==='likes')LikeStage.backdrop();
   else if(inTeaRoom()){
     const {sx=W/2,cy}=studyLayout();
@@ -25842,7 +26346,7 @@ function resize(){
   stage.style.width=round(W*scale)+'px';stage.style.height=round(H*scale)+'px';
   stage.style.position='fixed';stage.style.left=round((vw-W*scale)/2)+'px';
   // A phone moves the window up when its keyboard opens over a page typed by hand.
-  stage.style.top=round((vh-H*scale)/2+(mode==='solo'&&window.visualViewport?.offsetTop||0))+'px';
+  stage.style.top=round((vh-H*scale)/2+(['solo','ads'].includes(mode)&&window.visualViewport?.offsetTop||0))+'px';
   topY=round((H-270)*(W<407?.60:.52));
   if(W<407)topY=Math.max(71,topY);
   answerY=Math.min(H-77,topY+195+round((H-270)*.18));
@@ -25867,6 +26371,7 @@ function announce(){
   else if(mode==='desk')live.textContent=Desk.description();
   else if(mode==='work')live.textContent=Work.description();
   else if(mode==='solo')live.textContent=Solo.description();
+  else if(mode==='ads')live.textContent=Cabinet.description();
   else if(mode==='likes')live.textContent=LikeStage.description();
   else if(inTeaRoom())live.textContent=mode==='course'?LiCourse.title():teaPages[mode]?teaPages[mode].description():studyAnnouncement();
   else if(mode==='lobby')live.textContent='Маркетинг и аналитика. Карта города. Клавиша M открывает обзор районов. Выберите чайную, практику или компанию от 1 до 7.';
@@ -25926,6 +26431,7 @@ function choose(id) {
   else if(mode==='desk')Desk.chooseItem(id);
   else if(mode==='work')Work.chooseItem(id);
   else if(mode==='solo')Solo.chooseItem(id);
+  else if(mode==='ads'||mode==='lobby'&&id==='ads-enter')Cabinet.chooseItem(id);
   else if(mode==='lobby'&&Guide.chooseItem(id))hover='';
   else if(mode==='lobby'&&SkillMap.open)SkillMap.chooseItem(id);
   else if(mode==='lobby'&&(Atlas.open||id==='atlas'))Atlas.chooseItem(id);
@@ -26110,8 +26616,8 @@ document.addEventListener('keydown',e=>{
     if(Bureau.keypress(key))e.preventDefault();
     return;
   }
-  if(['hired','desk','work','solo'].includes(mode)){
-    if((mode==='desk'?Desk:mode==='work'?Work:mode==='solo'?Solo:Hiring).keypress(key))e.preventDefault();
+  if(['hired','desk','work','solo','ads'].includes(mode)){
+    if((mode==='desk'?Desk:mode==='work'?Work:mode==='solo'?Solo:mode==='ads'?Cabinet:Hiring).keypress(key))e.preventDefault();
     return;
   }
   if(mode==='likes'){
@@ -26211,7 +26717,7 @@ document.addEventListener('visibilitychange',()=>{
 systemMotion.addEventListener('change',()=>{dirty=true;});
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
-window.visualViewport?.addEventListener('scroll',()=>{if(mode==='solo')resize();});
+window.visualViewport?.addEventListener('scroll',()=>{if(mode==='solo'||mode==='ads')resize();});
 function ending(age,won) {
   if(reduced.matches||age>2300)return;
   const random=rng(724);
@@ -26230,7 +26736,7 @@ function ending(age,won) {
   }
 }
 function finishUI(){
-  Volume.finish();Solo.settle();
+  Volume.finish();Page.settle();
   for(const [id,el] of controls)if(!used.has(id))el.hidden=true;
   dirty=false;
 }
@@ -26239,7 +26745,7 @@ function draw() {
   if(mode==='likes'){LikeStage.draw();return;}
   if(mode!=='playing'){
     const intro=mode==='intro',age=clock-slideTime;
-    if(!dirty&&reduced.matches&&(['title','hired','desk','work','solo'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
+    if(!dirty&&reduced.matches&&(['title','hired','desk','work','solo','ads'].includes(mode)||mode==='prologue'&&!TeaCat.active()||mode==='lobby'&&!CitySecrets.active()))return;
     if(!dirty&&clock-prevArt<(['title','prologue','hired'].includes(mode)||StudyFX.active()||TeaCat.active()?33:intro||['inquiry','lobby','desk'].includes(mode)||mode==='lesson'&&lesson.step==='check'?50:90))return;
     prevArt=clock;used.clear();
     if(mode==='lobby')cityScene();
@@ -26255,6 +26761,7 @@ function draw() {
     if(mode==='desk')Desk.art(reduced.matches?1300:clock);
     if(mode==='work')Work.art(reduced.matches?1300:clock);
     if(mode==='solo')Solo.art(reduced.matches?1300:clock);
+    if(mode==='ads')Cabinet.art(reduced.matches?1300:clock);
     if(study){
       studyArt(reduced.matches?600:clock);
       TeaCat.draw(TeaCat.spot(TeaRoom.layout()));
@@ -26276,6 +26783,7 @@ function draw() {
     else if(mode==='desk')Desk.ui();
     else if(mode==='work')Work.draw();
     else if(mode==='solo')Solo.draw();
+    else if(mode==='ads')Cabinet.draw();
     else if(teaPages[mode])teaPages[mode].draw();
     else if(study)DayComic.reveal(studyUI);
     else if(intro){
@@ -26367,7 +26875,7 @@ function frame(now) {
   audio.practiceMusic(document.hidden?-1:mode==='practice'?Workshop.kind:mode==='inquiry'?3:-1);
   LikeStage.music(!document.hidden&&mode==='likes');
   audio.rain(!document.hidden&&mode==='inquiry');
-  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work','solo'].includes(mode)||day&&DayComic.tea()),
+  audio.studyMusic(!document.hidden&&(inTeaRoom()||['hired','desk','work','solo','ads'].includes(mode)||day&&DayComic.tea()),
     mode==='lesson'&&['check','drill','mock'].includes(lesson.step));
   audio.sequence(!paused&&!document.hidden&&mode==='playing'&&!['fired','hired'].includes(game.phase)?game.id:-1,game.chain,game.phase==='typing'&&game.seconds<=4);
   draw();

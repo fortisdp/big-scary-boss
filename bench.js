@@ -17,13 +17,14 @@ const Bench=(()=>{
   const sizes=[[1.5],[1.25],[1],[1,true]];
 
   // ---------- What there is to look at ----------
-  const number=v=>Formula.format(Number(v.toFixed(2)));
+  const number=(v,digits=2)=>Formula.format(Number(v.toFixed(digits)));
   // A spreadsheet shows a value the way the cell is formatted, a database the way it is stored.
-  const shown=(v,percent)=>v===null||v===undefined?'':v.error||(typeof v!=='number'?String(v):percent?number(100*v)+'%':number(v));
+  const shown=(v,percent,digits)=>v===null||v===undefined?'':v.error||(typeof v!=='number'?String(v):percent?number(100*v,digits)+'%':number(v,digits));
   const stored=v=>v===null?'NULL':typeof v==='number'?String(Number(v.toFixed(4))):v;
   function table(name,heads,rows,{notes,foot,show=shown}={}){
     const cells=rows.map(r=>r.map(v=>({text:show(v),number:typeof v==='number',dim:v===null})));
-    return {name,heads,notes,cells,foot:foot?.map(v=>({text:show(v),number:typeof v==='number',bold:true})),
+    // A pivot table may have numbers over its columns.
+    return {name,heads:heads.map(String),notes,cells,foot:foot?.map(v=>({text:show(v),number:typeof v==='number',bold:true})),
       right:heads.map((_,i)=>cells.some(r=>r[i]?.number))};
   }
   // A spreadsheet with its letters and numbers. The cells to fill are marked with their order.
@@ -99,7 +100,8 @@ const Bench=(()=>{
       if(c.order!==undefined){
         const got=run?.cells?.[c.order],good=run&&Line.same({cells:[got]},{cells:[v.answers[c.order]]});
         rect(a,b,u,dy-1,!run?'#ffe08a':good?'#c6efd2':'#ffd0c0');
-        if(run){text=shown(got,v.own);color=good?'#1f6156':'#a3303c';right=typeof got==='number';}
+        // A long number loses its last digits in a narrow cell, as in any spreadsheet.
+        if(run){text=[2,1,0].map(n=>shown(got,v.own,n)).find((t,n)=>n===2||measure(t,s,0)<=u-3);color=good?'#1f6156':'#a3303c';right=typeof got==='number';}
       }
       if(!text)return;
       const own=c.order!==undefined?.5:c.bold?.5:.25;
@@ -148,16 +150,18 @@ const Bench=(()=>{
       top+=11;
     }
     if(kind==='pie'){
-      const r=Math.min(Math.floor((y+h-top)/2)-1,Math.floor(w/series.length/2)-26);
+      const whole=Math.min(Math.floor((y+h-top)/2)-1,Math.floor(w/series.length/2)-26),named=whole>=22,r=named?whole-7:whole;
       if(r>5)series.forEach(([,values],i)=>{
         const cx=round(x+w*(i+.5)/series.length),cy=round(top+(y+h-top)/2);
         pie(cx,cy,r,values);
-        // The names of the slices stand around the first circle only.
+        // The names of the slices stand around a circle that is large enough.
+        if(!named)return;
         let a=0;
         const all=sum(values);
         values.forEach((v,k)=>{
           const t=(a+v/2)/all*Math.PI*2;a+=v;
-          label(labels[k],cx+Math.sin(t)*(r+3)+(Math.sin(t)<0?-1:1),cy-Math.cos(t)*(r+2)-3,brown,1,Math.sin(t)<0?'right':'left',0);
+          // A thin slice has no room for a name.
+          if(v/all>.06)label(labels[k],cx+Math.sin(t)*(r+3)+(Math.sin(t)<0?-1:1),cy-Math.cos(t)*(r+2)-3,brown,1,Math.sin(t)<0?'right':'left',0);
         });
       });
       return;
@@ -219,7 +223,9 @@ const Bench=(()=>{
     const together=data.length>1&&sum(data.map(v=>measured(v,s,tight).w+6))-6<=w;
     return [...together?[data]:data.map(v=>[v]),...rest.map(v=>[v])];
   }
-  const tall=(group,s,tight,bare)=>Math.max(...group.map(v=>v.page?bare?v.notes?98:56:v.notes?118:96:v.error?40:measured(v,s,tight).h+2));
+  // An answer without rows says so in words.
+  const silent=v=>v.cells.length?0:16;
+  const tall=(group,s,tight,bare)=>Math.max(...group.map(v=>v.page?bare?v.notes?98:56:v.notes?118:96:v.error?40:measured(v,s,tight).h+2+silent(v)));
   const broad=(group,s,tight)=>sum(group.map(v=>v.page||v.error?120:measured(v,s,tight).w+6))-6;
   // The smallest place the data of a task needs. The right answer has to fit there too,
   // and at the end of a task it stands alone.
@@ -253,8 +259,8 @@ const Bench=(()=>{
         else if(v.error)fault(v.error,left,b+tabs,width,Math.min(z,64));
         else{
           // A wrong answer of the base may have more rows than the right one.
-          const [k,t]=sizes.filter(([k])=>k<=size).find(([k,t])=>{const m=measured(v,k,t);return m.w<=width&&m.h+2<=z;})||[1,true],m=measured(v,k,t);
-          const T=Math.min(z,m.h+2+5*v.cells.length+(v.cells.length?0:16));
+          const empty=silent(v),[k,t]=sizes.filter(([k])=>k<=size).find(([k,t])=>{const m=measured(v,k,t);return m.w<=width&&m.h+2+empty<=z;})||[1,true],m=measured(v,k,t);
+          const T=Math.min(z,m.h+2+5*v.cells.length+empty);
           box(left-1,b+tabs,width+2,T,3,Learn.edge);box(left,b+tabs,width,T-2,2,'#efd9ac');
           paint(v,left,b+tabs,width,T,k,t);
           if(!v.cells.length)label('Ни одной строки',left+width/2,b+tabs+T-14,'#a3303c',1,'center',.5);
@@ -365,7 +371,7 @@ const Bench=(()=>{
     const s=host.sheet,q=s.task,k=s.gap,list=s.words[k],c=light(k),full=s.picks.every(Boolean),bar=foot?15:22,id=host.id+'check';
     // Without the form its gaps are numbers before the caption.
     const pips=bare&&form(q)?s.picks.length:0,start=pips?pips*14+3:host.invalid?1:11;
-    const room=foot?w:w-90,ask=host.invalid?'Сначала заполни все пропуски':q.asks[k];
+    const room=foot?w:w-90,ask=!host.invalid?q.asks[k]:['Сначала заполни все пропуски','Заполни все пропуски'].find(v=>measure(v,1,.5)<=room-start-1)||'Заполни все';
     const middle=foot?5:10;
     for(let i=0;i<pips;i++){
       const own=host.id+'gap-'+i,on=i===k;

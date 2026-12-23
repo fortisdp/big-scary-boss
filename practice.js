@@ -188,7 +188,7 @@ const Practice=(()=>{
         return q.items?{...q,items:mix(q.items,rand)}:q;
       });
     }
-    get task(){return this.tasks[this.index];}
+    get task(){return this.tasks?.[this.index];}
     get waiting(){return !this.checked&&!this.finished;}
     submit(choice){
       const good=super.submit(choice);

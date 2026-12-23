@@ -4,7 +4,7 @@
 // for one thing, teaches one new move and leads to a task on real figures. Some letters
 // also ask what to do with the answer. The boss watches over the shoulder and replies.
 const Work=(()=>{
-  let job=null,page='inbox',place=0,sheet=null,solved=null,tries=0,clean=true,invalid=false,told=false,words='',since=0,out=[];
+  let job=null,page='inbox',stage='task',place=0,sheet=null,solved=null,tries=0,clean=true,invalid=false,told=false,words='',since=0,out=[];
   const shift=()=>Tools.list[job.index],letter=()=>shift().tasks[place],marks=()=>save.work[job.index],number=()=>Skills.tool(job.index);
   const color=()=>LiCourse.colors[job.index],boss=()=>HiringStory.bosses[job.index];
   const host={id:'work-',get sheet(){return sheet;},get color(){return color();},get invalid(){return invalid;},get out(){return out;}},board=Board(host);
@@ -14,24 +14,26 @@ const Work=(()=>{
   const waiting=level=>save.interviews[companies[level].id].passed?save.work[level].filter(mark=>!mark).length:0;
   function turn(next){
     page=next;invalid=false;since=clock;hover='';dirty=true;
+    if(next==='task'||next==='question')stage=next;
     if(mode!=='work')changeMode('work');
     else{makeRoom();announce();}
   }
   function open(company){
     if(job!==company)sheet=null;
-    job=company;selection=job.index+1;words='';audio.stopVoice();
+    job=company;selection=job.index+1;audio.stopVoice();
     audio.tone(330,440,.09,.07);audio.tone(660,660,.12,.05,.09);
     turn('inbox');
   }
   // ---------- One letter ----------
   function read(i){
     if(!arrived(i))return;
-    if(i!==place||!sheet?.waiting||page==='end'){sheet=null;tries=0;clean=true;told=false;}
-    place=i;words='';turn('letter');
+    // An unfinished task waits for the player to come back to it.
+    if(i!==place||!sheet?.waiting){sheet=null;tries=0;clean=true;told=false;words='';}
+    place=i;turn('letter');
     audio.tone(900,1500,.07,.07,0,'noise');audio.tone(587,784,.16,.06,.05);
   }
   function deal(){
-    sheet=new Sheet(Tools.task(job.index,place));tries=0;out=[];
+    sheet=new Sheet(Tools.task(job.index,place));stage='task';tries=0;out=[];
     // The very first line explains itself once.
     words=job.index||place||marks()[0]?letter().letter:'Слова снизу встают в пропуски. Заполни все и жми «Посчитать».';
   }
@@ -66,7 +68,7 @@ const Work=(()=>{
   }
   let ended=false;
   function next(){
-    if(page==='letter'){if(!sheet)deal();turn('task');audio.tone(445,540,.12,.11);return;}
+    if(page==='letter'){if(!sheet)deal();turn(stage);audio.tone(445,540,.12,.11);return;}
     if(page==='answer'&&told){told=false;deal();turn('task');return;}
     if(page==='answer'&&letter().next){
       solved=sheet;sheet=new Sheet(Tools.verdict(job.index,place));tries=0;out=[];words='Цифры есть. Что решаем?';
@@ -82,14 +84,14 @@ const Work=(()=>{
     if(id==='desk-map'){changeMode('lobby');return;}
     if(own==='back'){
       audio.tone(420,330,.1,.07);
-      if(page==='inbox'||page==='end')Desk.open(job);else turn('inbox');
+      if(page==='inbox'||page==='end')Desk.open(job);else if(ended)next();else turn('inbox');
     }
+    else if(own==='desk')Desk.open(job);
     else if(own.startsWith('mail-'))read(Number(own.slice(5)));
     else if(own==='read'){const i=unread();if(i<0)Desk.open(job);else read(i);}
     else if(own==='letter'){turn('letter');audio.tone(900,1500,.07,.07,0,'noise');}
     else if(own==='next')next();
     else if(own==='show')show();
-    else if(own==='boss')startLevel(companies[Math.min(6,job.index+1)]);
     else if(!['task','question'].includes(page))return;
     else if(board.press(own)){invalid=false;dirty=true;}
     else check(own==='check'?undefined:board.picked(own));
@@ -103,7 +105,7 @@ const Work=(()=>{
       return !!id;
     }
     if(!['Enter',' ','ArrowRight'].includes(key))return false;
-    choose(page==='inbox'?'work-read':page==='end'?'work-back':'work-next');
+    choose(page==='inbox'?'work-read':page==='end'?'work-desk':'work-next');
     return true;
   }
   // ---------- Words for a screen reader ----------
@@ -148,8 +150,11 @@ const Work=(()=>{
     const t=reduced.matches?1:between(clock-since,0,200),top=y+round(5*(t-1));
     box(x,top+1,w,h,6,Learn.edge);box(x,top,w,h-1,5,c);box(x+1,top+1,w-2,h-3,4,'#29273c');
     face(x+6,top+Math.floor((h-size)/2)-1,size);
-    const left=x+size+13,room=w-size-19-(help?66:0);
-    centerText(words,left+room/2,top+1,room-4,h-4,slip?'#ffd2c4':paper,1.5,.25);
+    const room=w-size-19-(help?66:0),cx=x+size+13+room/2,tint=slip?'#ffd2c4':paper,rows=text=>balanced(text,room-4,1,.25);
+    // A small square window takes three rows, a longer reply gives way to the offer.
+    const say=h<34&&rows(words).length>3?'Не сходится. Показать решение?':words;
+    if(h<34&&rows(say).length>2)rows(say).forEach((row,i)=>richLabel(row,cx,top+2+i*10,tint,1,'center',.25));
+    else centerText(say,cx,top+1,room-4,h-4,tint,1.5,.25);
     if(page==='task'||page==='question')target('work-letter','Открыть письмо',x,y,w-(help?68:0),h);
     if(help)Learn.button('work-show','Решение',x+w-68,top+round((h-24)/2),62,24);
   }
@@ -168,15 +173,15 @@ const Work=(()=>{
       return;
     }
     Learn.button('work-back','',x+8,y+7,26,25,false,page==='inbox'||page==='end'?'К рабочему месту':'К письмам',-1);
-    if(talks){message(x+39,y+5,w-47,29);return;}
+    if(talks){message(x+39,y+4,w-47,31);return;}
     Learn.title(name+(page==='inbox'?' · '+job.company:''),x+43,y+19,w-54-(page==='letter'?72:0),color(),2,'left');
     if(page==='letter')dots(x+w-76,y+19);
   }
   // A paper with the name of the shift and what it teaches.
   function cover(x,y,w,h){
-    const {title,can,tool}=shift(),pw=round(measure(tool,1,.5))+14,n=total();
+    const {title,can,tool}=shift(),wide=round(measure(tool,1,.5))+14,pw=measure(title,1.25,.5)<=w-wide-28?wide:0,n=total();
     Learn.note(x,y,w,h,color(),false);
-    Learn.title(title,x+11,y+15,w-pw-28,Learn.berry,2,'left');Learn.pill(tool,x+w-pw-8,y+8,color());
+    Learn.title(title,x+11,y+15,w-pw-28,Learn.berry,2,'left');if(pw)Learn.pill(tool,x+w-pw-8,y+8,color());
     const bar=h>=74;
     centerText('Научишься '+can+'.',x+w/2,y+25,w-20,h-(bar?45:29),ink,1.5,.25);
     if(bar){Learn.bar(x+11,y+h-17,w-58,n,5,'#4f9c94',6);label(n+' из 5',x+w-10,y+h-18,Learn.berry,1,'right',.5);}
@@ -187,12 +192,13 @@ const Work=(()=>{
       if(here){Learn.row('work-mail-'+i,x,v,w,h,c,next);target('work-mail-'+i,'Письмо '+(i+1)+'. '+name+(mark>1?'. Решено с первого раза':mark?'. Решено':'. Новое'),x,v,w,h);}
       else{box(x,v,w,h-1,4,'#2b2541');rect(x+1,v+5,2,h-12,c);}
       Learn.mail(x+17,cy,here?mark?'#b9e8d3':gold:'#5f567d',mark>0);
-      const tag=mark?'':here?'Новое':'Позже',tw=tag?round(measure(tag,1,.5))+(here?14:4):16;
+      // A long name needs the place of the tag in a narrow window. The golden letter says the same.
+      const word=mark?'':here?'Новое':'Позже',size=round(measure(word,1,.5))+(here?14:4),tag=measure(name,1,.5)<=w-45-size?word:'',tw=tag?size:mark?16:0;
       Learn.title(name,x+33,cy,w-45-tw,here?hover==='work-mail-'+i?gold:paper:'#8b80a8',1.5,'left');
       if(mark>1)Learn.star(x+w-15,cy,gold);
       else if(mark)Learn.tick(x+w-15,cy+1);
-      else if(here)Learn.pill(tag,x+w-tw-8,cy-7,color());
-      else label(tag,x+w-10,cy-3,'#8b80a8',1,'right',.25);
+      else if(here&&tag)Learn.pill(tag,x+w-tw-8,cy-7,color());
+      else if(tag)label(tag,x+w-10,cy-3,'#8b80a8',1,'right',.25);
     });
   }
   function inbox({a,u,top,bottom}){
@@ -223,7 +229,7 @@ const Work=(()=>{
     if(english)label(english,x+z-10,y+12,Learn.sky,1,'right',.5);
     title(term,x+z/2,y+(v>=96?37:32),z-20,gold,2);
     centerText(rule,x+z/2,y+(v>=96?47:40),z-22,v-(v>=96?55:46),paper,1.5,.25);
-    Learn.button('work-next',sheet?'Вернуться к задаче':'Дальше',a,foot,u,big,true,undefined,1);
+    Learn.button('work-next',sheet?stage==='task'?'Вернуться к задаче':'Вернуться к вопросу':'Дальше',a,foot,u,big,true,undefined,1);
   }
   function finish({a,u,top,bottom}){
     const {can,title:name}=shift(),h=bottom-top,big=h>=290?34:28,foot=bottom-big,n=number(),mark=Skills.mark(save,n),stars=marks().filter(m=>m>1).length;
@@ -237,7 +243,7 @@ const Work=(()=>{
     centerText(stars===5?'Все пять с первого раза. Навык уже в карте и в резюме.':'С первого раза решено '+stars+' из 5. Навык уже в карте и в резюме.',cx,foot-37,u-10,31,text,1.25,.25);
     const half=round(u*.42);
     Learn.button('desk-map','На карту',a,foot,half,big);
-    Learn.button('work-back','К рабочему месту',a+half+6,foot,u-half-6,big,true);
+    Learn.button('work-desk','К рабочему месту',a+half+6,foot,u-half-6,big,true);
   }
   // The question after the figures. They stay in sight wherever there is a place for them.
   function ask({a,u,top,bottom}){

@@ -9,12 +9,14 @@ const Inquiry=require('./inquiry.js'),TeaCases=require('./tea-cases.js');
 const Modes=require('./modes.js'),Formula=require('./formula.js'),Archive=require('./archive.js');
 const Skills=require('./skills.js'),Review=require('./review.js'),Sheet=require('./sheet.js');
 const OwnTasks=require('./own-tasks.js'),ExamTasks=require('./exam-tasks.js'),ExamCases=require('./exam-cases.js');
+const Cells=require('./cells.js'),Query=require('./query.js'),Line=require('./line.js'),Tools=require('./tools.js'),HiringStory=require('./hiring-story.js');
 const sound=new Proxy({},{get:()=>()=>{}});
 const seeded=seed=>()=>((seed=seed*16807%2147483647)/2147483647);
 // Every control must be on the screen and every line of text free of its neighbours.
 function screen(){
   const random=seeded(548);
   const env=vm.createContext({companies,DayStory,Progress,TeaCases,...Round,Exam,Skills,Review,Sheet,OwnTasks,ExamTasks,ExamCases,
+    Cells,Query,Line,Tools,HiringStory,portrait(){},Workplaces:{margin:80,draw(){}},stageColors:Array(7).fill('#fff'),Guide:{goal:()=>(HiringStory.goal(vm.runInContext('save',env),companies)?.index??-1)+1},
     Lesson:class extends Lesson{constructor(job,n){super(job,n,random);}},
     Recall:class extends Recall{constructor(list){super(list,random);}},
     Inquiry,Archive,Modes,Formula,BureauArt:{folder(){},emblem(){}},Landmarks:{lock(){}},practiceShortcut:()=>({}),
@@ -25,7 +27,7 @@ function screen(){
     keys:{blur(){}},makeRoom(){},dirty:true});
   env.document={createElement:()=>({getContext:()=>vm.runInContext('ctx',env)})};
   vm.runInContext('Math.random=(()=>{let a=548;return ()=>((a=a*16807%2147483647)/2147483647)})()',env);
-  const kit=['dialogue','pixels','hands','study-kit','interface','mentor','course','board','path','homework','career','skill-map','exam-room','workshop','bureau','harbour'].map(js).join('\n');
+  const kit=['dialogue','pixels','hands','study-kit','interface','mentor','course','bench','board','path','homework','career','skill-map','exam-room','desk','work','workshop','bureau','harbour'].map(js).join('\n');
   return vm.runInContext(kit+`
   // A paragraph at its smallest size must not leave its paper.
   const paint=centerText;
@@ -70,6 +72,24 @@ function screen(){
   let W,H,touchKeys,game,topY,answerY;
   const dialogue=lines.map((_,id)=>new Dialogue(id));
   function react(result){if(result==='solved')reply=dialogue[game.id].next('correct');}
+  // The desk of a line with gaps must find a layout for its place, not squeeze the last one in.
+  const desk=Bench.draw;
+  Bench.draw=(host,x,top,width,bottom)=>{
+    if(Bench.layout(host.sheet.task,width,bottom-top).forced)throw Error('No room for the desk '+width+'x'+(bottom-top)+' at '+W+'x'+H+': '+host.sheet.task.text);
+    desk(host,x,top,width,bottom);
+  };
+  // A wrong and a right answer on any kind of sheet.
+  function spoil(sheet,press){
+    if(sheet.way==='choice'){press('pick-'+sheet.task.items.findIndex(v=>v!==sheet.task.answer&&v!==sheet.picked));return;}
+    if(sheet.way==='line'){const right=Line.right(sheet.task.line);right.forEach((word,i)=>{press('gap-'+i);press('chip-'+sheet.words[i].findIndex(v=>v!==word));});}
+    else press('card-0');
+    press('check');
+  }
+  function solve(host,press){
+    const {way,task}=host.sheet;
+    if(way==='choice')press('pick-'+task.items.indexOf(task.answer));
+    else while(host.sheet.next)press(host.sheet.next);
+  }
   const fresh=()=>Progress.migrate(),expect=(name,mode0)=>{if(mode!==mode0)throw Error(name+' leads to '+mode);};
   // The words, the case and the own tasks of every lesson, the page between them and a repetition.
   function lessons(){
@@ -141,11 +161,20 @@ function screen(){
       expect('The words of a repetition','task');
       while(Homework.working){
         run(Homework.draw);
-        if(k%4)while(Homework.sheet.next)press(Homework.sheet.next);
-        else for(let i=0;i<2;i++){press('card-0');press('check');}
+        if(k%4)solve(Homework,press);
+        else for(let i=0;i<2;i++)spoil(Homework.sheet,press);
         press('next');
       }
       run(Homework.draw);
+    }
+    // Both short tasks of every tool: solved, helped and failed twice.
+    for(let level=0;level<7;level++)for(let i=0;i<8;i++){
+      save=Progress.playtest();
+      save.skills.forEach((row,n)=>{row.due=Review.today()+(n===21+level?0:5);});
+      openSchool(companies[level]);Homework.openReview();Homework.chooseItem('hwBegin');run(Homework.draw);
+      if(i%3===1)press('help');
+      if(i%3)solve(Homework,press);else{spoil(Homework.sheet,press);spoil(Homework.sheet,press);}
+      press('next');
     }
     save=Progress.playtest();
   }
@@ -178,7 +207,7 @@ function screen(){
       run(Career.card);
       for(const tab of ['map','resume','plan']){
         SkillMap.show(tab);run(SkillMap.draw);
-        for(let i=0;i<(tab==='map'?21:9);i++){SkillMap.chooseItem(tab==='map'?'sm-skill-'+i:'sm-next');run(SkillMap.draw);}
+        for(let i=0;i<(tab==='map'?28:9);i++){SkillMap.chooseItem(tab==='map'?'sm-skill-'+i:'sm-next');run(SkillMap.draw);}
       }
     }
     SkillMap.chooseItem('sm-close');save=Progress.playtest();
@@ -194,9 +223,11 @@ function screen(){
     };
     const press=id=>{ExamRoom.chooseItem('exam-'+id);run(scene);};
     const pick=k=>press('pick-'+game.sheet.task.items.indexOf(k?game.study.asks[game.step].items[k]:game.sheet.task.answer));
-    for(let level=0;level<7;level++)for(let round=0;round<3;round++){
-      const seen=Array(21).fill(0);for(let i=0;i<round;i++)seen[3*level+i]=2;
-      game=new Exam(companies,level,{touch:touchKeys,random,seen,early:!level&&round===2,past:round===1&&level?[0,3*level-1]:[]});
+    for(let level=0;level<7;level++)for(let round=0;round<4;round++){
+      const seen=Array(21).fill(0);for(let i=0;i<round%3;i++)seen[3*level+i]=2;
+      // Older skills and tools join the sums, each tool with both of its short tasks.
+      game=new Exam(companies,level,{touch:touchKeys,random,seen,early:!level&&round===2,past:[[21+level],level?[0,3*level-1]:[],[],[21+level,21+(level+3)%7]][round]});
+      game.shift=round&1;
       game.job.index=level;game.promoted=round===1;
       run(scene);
       while(!game.part){for(const c of game.question.letters)game.type(c);run(scene);game.advance();run(scene);}
@@ -204,10 +235,13 @@ function screen(){
       while(game.part===1){
         press('check');
         // A usual mistake is answered by the boss himself.
-        press('card-'+game.step%2);press('check');press('key-C');game.mood=0;
-        const way=game.sheet.task.path.replaceAll('M','1000'),{cards}=game.sheet.task;
-        for(const c of way)press('abcde'.includes(c)?'card-'+'abcde'.indexOf(c):'yz'.includes(c)?'card-'+(cards.length+'yz'.indexOf(c)):'key-'+c);
-        press('check');if(game.phase!=='solved')throw Error('Unsolved '+level+' '+game.step);
+        if(game.sheet.way==='formula'){
+          press('card-'+game.step%2);press('check');press('key-C');game.mood=0;
+          const way=game.sheet.task.path.replaceAll('M','1000'),{cards}=game.sheet.task;
+          for(const c of way)press('abcde'.includes(c)?'card-'+'abcde'.indexOf(c):'yz'.includes(c)?'card-'+(cards.length+'yz'.indexOf(c)):'key-'+c);
+          press('check');
+        }else{game.mood=0;spoil(game.sheet,press);game.mood=0;solve(game,press);}
+        if(game.phase!=='solved')throw Error('Unsolved '+level+' '+game.step);
         press('next');
       }
       press('next');
@@ -221,6 +255,55 @@ function screen(){
         if(part)press('next');else game.index=0;
         game.mood=-3;game.phase='fired';run(scene);game.retry();run(scene);
       }
+    }
+    save=Progress.playtest();
+  }
+  // Every letter of the seven workplaces: its words, the misses with a reply for each wrong
+  // word, the solution of the boss, the question about the figures and the last page.
+  function work(){
+    const press=id=>{Work.chooseItem('work-'+id);run(Work.draw);},at=page=>{if(Work.page!==page)throw Error('Page '+Work.page+' instead of '+page);};
+    for(const job of companies){
+      save=Progress.playtest(job.index+1);Work.open(job);run(Work.draw);at('inbox');
+      if(Work.waiting(job.index)!==5)throw Error('Letters are missing');
+      for(let i=0;i<5;i++){
+        // The next letter arrives after this one has been solved. The finished trial has them all.
+        press('mail-4');if(Work.page==='letter')press('back');
+        else if(i===4||Progress.complete(save))throw Error('The last letter is late');
+        press('read');at('letter');press('next');at('task');
+        const {sheet}=Work,{task:q}=sheet;
+        press('check');press('letter');press('next');at('task');
+        if(sheet.way==='line'){
+          const tabs=()=>{for(let k=0;buttons.some(b=>b.id==='work-tab-'+k);k++)press('tab-'+k);};
+          tabs();
+          sheet.words.forEach((list,gap)=>list.forEach((word,k)=>{Work.chooseItem('work-gap-'+gap);press('chip-'+k);}));
+          // Each wrong word alone, with the rest in order.
+          Line.gaps(q.line).forEach((list,gap)=>list.slice(1).forEach(word=>{
+            Line.right(q.line).forEach((right,g)=>{for(const id of ['gap-'+g,'chip-'+sheet.words[g].indexOf(g===gap?word:right)])Work.chooseItem('work-'+id);});
+            press('check');at('task');tabs();
+          }));
+          // After three misses the boss shows the solution, and the letter starts again.
+          if(i%2){press('show');at('answer');press('next');at('task');}
+        }else spoil(sheet,press);
+        solve(Work,press);at('answer');
+        if(Tools.verdict(job.index,i)){
+          press('next');at('question');spoil(Work.sheet,press);
+          // The way through the inbox and the letter comes back to the question.
+          press('back');at('inbox');press('mail-'+i);press('next');at('question');spoil(Work.sheet,press);
+          solve(Work,press);at('decided');
+        }
+        if(i<4)press('back');
+      }
+      press('next');at('end');press('back');
+      if(!save.skills[21+job.index].own||Work.waiting(job.index))throw Error('The set stays open '+job.id);
+      Work.open(job);run(Work.draw);press('mail-0');
+    }
+    save=Progress.playtest();Work.open(companies[3]);run(Work.draw);press('mail-4');
+  }
+  // The desk of every company, with letters on its computer and without them.
+  function desks(){
+    for(const n of [1,4,7])for(const mark of [0,1]){
+      save=Progress.playtest(n);save.work.forEach(row=>row.fill(mark));
+      for(const job of companies.slice(0,n)){Desk.open(job);run(Desk.ui);if(!Desk.description().includes('писем')!==!!mark)throw Error('Letters of '+job.id);}
     }
     save=Progress.playtest();
   }
@@ -267,7 +350,7 @@ function screen(){
     }
     for(let i=0;i<3;i++){Harbour.start();run(Harbour.draw);Harbour.chooseItem('port-1');run(Harbour.draw);}
   }
-  const pages={lessons,paths,tasks,repeats,course,career,exams,rooms};
+  const pages={lessons,paths,tasks,repeats,course,career,exams,desks,work,rooms};
   (name,w,h)=>{
     W=w;H=h;touchKeys=h>=480;mode='lobby';
     // The same stage as in game.js.
@@ -287,6 +370,8 @@ for(const [name,title] of [
   ['course','The course and the case of every lesson'],
   ['career','The career card, the skills, the résumé and the plan'],
   ['exams','Three parts of all interviews with their endings'],
+  ['desks','The desks of all companies'],
+  ['work','Every letter of the work with its mistakes and decisions'],
   ['rooms','The practice rooms, the bureau and the ferry']
 ])test(title+' fit phone, square and landscape screens',()=>{
   const draw=screen();

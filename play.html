@@ -2171,7 +2171,7 @@ const Practice=(()=>{
         return q.items?{...q,items:mix(q.items,rand)}:q;
       });
     }
-    get task(){return this.tasks[this.index];}
+    get task(){return this.tasks?.[this.index];}
     get waiting(){return !this.checked&&!this.finished;}
     submit(choice){
       const good=super.submit(choice);
@@ -3070,7 +3070,7 @@ const WorkReports=(()=>{
         page:({Заголовок:head,График:kind,Оговорка:note,Совет:advice})=>({head,notes:[note,advice],chart:kind==='столбцы за январь'?bars(['Поиск','Почта'],[['Январь',[18,12]]],'тыс. ₽'):
           {kind:kind==='два круга'?'pie':'line',labels:months,series:[['Поиск',half.map(r=>r[1])],['Почта',half.map(r=>r[2])]],unit:'тыс. ₽',legend:true}}),
         line:'Заголовок: [Почта за полгода выросла вдвое и догнала поиск|Прибыль каналов за полгода|Почта спасла компанию]\nГрафик: [две линии|два круга|столбцы за январь]\nОговорка: [Адреса для почты собрали другие каналы|Цифры могут быть неточными|Оговорок нет]\nСовет: [Растить базу адресов, поиск не резать|Отключить поиск, почта справится|Подумать о развитии каналов]',
-        asks:['Что случилось','Какой график это докажет','Чего цифры не знают','Что делать'],
+        asks:['Что случилось','Чем это доказать','Чего цифры не знают','Что делать'],
         replies:[{'Прибыль каналов за полгода':'Это тема. Совет ждёт вывод.','Почта спасла компанию':'Громко. А в цифрах?'},
           {'два круга':'Круги не покажут, как почта догоняла поиск.','столбцы за январь':'В январе почта ещё отставала. Нужны все полгода.'},
           {'Цифры могут быть неточными':'Так можно сказать о любых цифрах. Что именно они скрывают?','Оговорок нет':'Письма получают те, кого привели другие. Это важно для решения.'},
@@ -3209,11 +3209,11 @@ const WorkDrills=(()=>{
       }
     ],[ // A page of a report, then a check of someone else's conclusions.
       rand=>{
-        const [first,last,rise]=take([[40,50,25],[50,60,20],[60,90,50],[80,100,25],[50,65,30]],rand),mid=Math.round((first+last)/2),values=[first,mid,mid-2,last],labels=['Янв','Фев','Мар','Апр'];
+        const first=take([40,50,60,80,120,150,200],rand),rise=take([20,30,50],rand),last=first*(100+rise)/100,mid=Math.round((first+last)/2),values=[first,mid,mid-2,last],labels=['Янв','Фев','Мар','Апр'];
         return {text:'Как менялись заявки с января по апрель?',kind:'report',sheet:[['Месяц','Заявки'],...labels.map((m,i)=>[m,values[i]])],
           page:({График:kind,Заголовок:head})=>({head,chart:{kind:kind==='круг'?'pie':'line',labels,series:[['Заявки',values]],unit:'зая.'}}),
-          line:'График: [линия|круг]\nЗаголовок: [Заявок стало больше на '+rise+'%|Заявок стало больше на '+(last-first===rise?rise*2:last-first)+'%|Заявки по месяцам]',asks:['Какой вид графика','Заголовок'],hint:'Рост считают от начала: раздели прибавку на январь.',
-          replies:[{'круг':'Круг показывает доли, а спросили, как менялось.'},{['Заявок стало больше на '+(last-first===rise?rise*2:last-first)+'%']:'Прибавку надо разделить на январь.','Заявки по месяцам':'Это тема, а не вывод.'}],
+          line:'График: [линия|круг]\nЗаголовок: [Заявок стало больше на '+rise+'%|Заявок стало больше на '+(last-first)+'%|Заявки по месяцам]',asks:['Какой вид графика','Заголовок'],hint:'Рост считают от начала: раздели прибавку на январь.',
+          replies:[{'круг':'Круг показывает доли, а спросили, как менялось.'},{['Заявок стало больше на '+(last-first)+'%']:'Прибавку надо разделить на январь.','Заявки по месяцам':'Это тема, а не вывод.'}],
           why:'('+last+' - '+first+') / '+first+' = '+rise+'%. Линия показывает движение, заголовок говорит, насколько.'};
       },
       rand=>{
@@ -16217,7 +16217,7 @@ const LiCourse=(()=>{
     if(!book){
       book=new TeaJournal(save.playtest);
       // The demos are temporary: they have read the cases of the lessons they have passed.
-      if(save.playtest)book.done=new Set(save.skills.flatMap((row,i)=>row.words?[i]:[]));
+      if(save.playtest)book.done=new Set(Skills.list.flatMap(({n})=>save.skills[n].words?[n]:[]));
     }
     return book;
   }
@@ -17125,13 +17125,14 @@ const Bench=(()=>{
   const sizes=[[1.5],[1.25],[1],[1,true]];
 
   // ---------- What there is to look at ----------
-  const number=v=>Formula.format(Number(v.toFixed(2)));
+  const number=(v,digits=2)=>Formula.format(Number(v.toFixed(digits)));
   // A spreadsheet shows a value the way the cell is formatted, a database the way it is stored.
-  const shown=(v,percent)=>v===null||v===undefined?'':v.error||(typeof v!=='number'?String(v):percent?number(100*v)+'%':number(v));
+  const shown=(v,percent,digits)=>v===null||v===undefined?'':v.error||(typeof v!=='number'?String(v):percent?number(100*v,digits)+'%':number(v,digits));
   const stored=v=>v===null?'NULL':typeof v==='number'?String(Number(v.toFixed(4))):v;
   function table(name,heads,rows,{notes,foot,show=shown}={}){
     const cells=rows.map(r=>r.map(v=>({text:show(v),number:typeof v==='number',dim:v===null})));
-    return {name,heads,notes,cells,foot:foot?.map(v=>({text:show(v),number:typeof v==='number',bold:true})),
+    // A pivot table may have numbers over its columns.
+    return {name,heads:heads.map(String),notes,cells,foot:foot?.map(v=>({text:show(v),number:typeof v==='number',bold:true})),
       right:heads.map((_,i)=>cells.some(r=>r[i]?.number))};
   }
   // A spreadsheet with its letters and numbers. The cells to fill are marked with their order.
@@ -17207,7 +17208,8 @@ const Bench=(()=>{
       if(c.order!==undefined){
         const got=run?.cells?.[c.order],good=run&&Line.same({cells:[got]},{cells:[v.answers[c.order]]});
         rect(a,b,u,dy-1,!run?'#ffe08a':good?'#c6efd2':'#ffd0c0');
-        if(run){text=shown(got,v.own);color=good?'#1f6156':'#a3303c';right=typeof got==='number';}
+        // A long number loses its last digits in a narrow cell, as in any spreadsheet.
+        if(run){text=[2,1,0].map(n=>shown(got,v.own,n)).find((t,n)=>n===2||measure(t,s,0)<=u-3);color=good?'#1f6156':'#a3303c';right=typeof got==='number';}
       }
       if(!text)return;
       const own=c.order!==undefined?.5:c.bold?.5:.25;
@@ -17256,16 +17258,18 @@ const Bench=(()=>{
       top+=11;
     }
     if(kind==='pie'){
-      const r=Math.min(Math.floor((y+h-top)/2)-1,Math.floor(w/series.length/2)-26);
+      const whole=Math.min(Math.floor((y+h-top)/2)-1,Math.floor(w/series.length/2)-26),named=whole>=22,r=named?whole-7:whole;
       if(r>5)series.forEach(([,values],i)=>{
         const cx=round(x+w*(i+.5)/series.length),cy=round(top+(y+h-top)/2);
         pie(cx,cy,r,values);
-        // The names of the slices stand around the first circle only.
+        // The names of the slices stand around a circle that is large enough.
+        if(!named)return;
         let a=0;
         const all=sum(values);
         values.forEach((v,k)=>{
           const t=(a+v/2)/all*Math.PI*2;a+=v;
-          label(labels[k],cx+Math.sin(t)*(r+3)+(Math.sin(t)<0?-1:1),cy-Math.cos(t)*(r+2)-3,brown,1,Math.sin(t)<0?'right':'left',0);
+          // A thin slice has no room for a name.
+          if(v/all>.06)label(labels[k],cx+Math.sin(t)*(r+3)+(Math.sin(t)<0?-1:1),cy-Math.cos(t)*(r+2)-3,brown,1,Math.sin(t)<0?'right':'left',0);
         });
       });
       return;
@@ -17327,7 +17331,9 @@ const Bench=(()=>{
     const together=data.length>1&&sum(data.map(v=>measured(v,s,tight).w+6))-6<=w;
     return [...together?[data]:data.map(v=>[v]),...rest.map(v=>[v])];
   }
-  const tall=(group,s,tight,bare)=>Math.max(...group.map(v=>v.page?bare?v.notes?98:56:v.notes?118:96:v.error?40:measured(v,s,tight).h+2));
+  // An answer without rows says so in words.
+  const silent=v=>v.cells.length?0:16;
+  const tall=(group,s,tight,bare)=>Math.max(...group.map(v=>v.page?bare?v.notes?98:56:v.notes?118:96:v.error?40:measured(v,s,tight).h+2+silent(v)));
   const broad=(group,s,tight)=>sum(group.map(v=>v.page||v.error?120:measured(v,s,tight).w+6))-6;
   // The smallest place the data of a task needs. The right answer has to fit there too,
   // and at the end of a task it stands alone.
@@ -17361,8 +17367,8 @@ const Bench=(()=>{
         else if(v.error)fault(v.error,left,b+tabs,width,Math.min(z,64));
         else{
           // A wrong answer of the base may have more rows than the right one.
-          const [k,t]=sizes.filter(([k])=>k<=size).find(([k,t])=>{const m=measured(v,k,t);return m.w<=width&&m.h+2<=z;})||[1,true],m=measured(v,k,t);
-          const T=Math.min(z,m.h+2+5*v.cells.length+(v.cells.length?0:16));
+          const empty=silent(v),[k,t]=sizes.filter(([k])=>k<=size).find(([k,t])=>{const m=measured(v,k,t);return m.w<=width&&m.h+2+empty<=z;})||[1,true],m=measured(v,k,t);
+          const T=Math.min(z,m.h+2+5*v.cells.length+empty);
           box(left-1,b+tabs,width+2,T,3,Learn.edge);box(left,b+tabs,width,T-2,2,'#efd9ac');
           paint(v,left,b+tabs,width,T,k,t);
           if(!v.cells.length)label('Ни одной строки',left+width/2,b+tabs+T-14,'#a3303c',1,'center',.5);
@@ -17473,7 +17479,7 @@ const Bench=(()=>{
     const s=host.sheet,q=s.task,k=s.gap,list=s.words[k],c=light(k),full=s.picks.every(Boolean),bar=foot?15:22,id=host.id+'check';
     // Without the form its gaps are numbers before the caption.
     const pips=bare&&form(q)?s.picks.length:0,start=pips?pips*14+3:host.invalid?1:11;
-    const room=foot?w:w-90,ask=host.invalid?'Сначала заполни все пропуски':q.asks[k];
+    const room=foot?w:w-90,ask=!host.invalid?q.asks[k]:['Сначала заполни все пропуски','Заполни все пропуски'].find(v=>measure(v,1,.5)<=room-start-1)||'Заполни все';
     const middle=foot?5:10;
     for(let i=0;i<pips;i++){
       const own=host.id+'gap-'+i,on=i===k;
@@ -17688,7 +17694,7 @@ const Board=host=>{
     if(s.way==='line')return Bench.keyboard(s,key);
     if(s.way==='number')return key==='Enter'?'check':keypad.includes(key)||key==='.'?'key-'+key:undefined;
     if(s.way==='formula'){const k=typed[key]||key;return key==='Enter'?'check':pad.includes(k)?'key-'+k:undefined;}
-    return n>=0&&n<(q.items||q.labels).length?'pick-'+n:undefined;
+    return n>=0&&n<(q.items||q.labels).length&&!host.out?.includes(q.items?.[n])?'pick-'+n:undefined;
   }
   function option(id,value,x,y,w,h,c,index){
     Learn.row(id,x,y,w,h,c);
@@ -17971,7 +17977,7 @@ const Board=host=>{
     const start=middle+split+5,height=foot-start-6;
     Learn.note(x,start,width,height,tint);
     // A long right answer heads the explanation.
-    const rows=long?wrap(q.answer,width-40,height>84?1.5:1,.5):[],size=height>84?1.5:1,used=rows.length*(size*7+3)+(rows.length?3:0);
+    const rows=long?balanced(q.answer,width-40,height>84?1.5:1,.5):[],size=height>84?1.5:1,used=rows.length*(size*7+3)+(rows.length?3:0);
     rows.forEach((r,i)=>label(r,c,start+6+i*(size*7+3),'#1f6156',size,'center',.5));
     centerText(text,c,start+2+used,width-20,height-8-used,ink,roomy(height-used),.25);
     if(bright??s.good)StudyFX.sweep(x,start,width,height);
@@ -24211,8 +24217,9 @@ const Desk=(()=>{
     return true;
   }
   // The picture fills the window. On a tall phone it keeps the desk and the hero whole.
+  // A narrow window has no place for all the buttons in two rows.
   function layout(){
-    const tall=H>W*1.24,h=tall?106:64,w=Math.min(W-10,tall?440:500),x=round((W-w)/2),y=H-h-5;
+    const tall=H>W*1.24||W<400,h=tall?106:64,w=Math.min(W-10,tall?440:500),x=round((W-w)/2),y=H-h-5;
     const space=tall?y-4:H,scale=Math.min(Math.max(W/640,space/270),W/246);
     const left=round(W/2-320*scale),ph=round(270*scale);
     const top=tall?Math.max(0,round((space-ph)*.5)):-round(Math.min(18*scale,ph-H+14*scale));
@@ -24259,7 +24266,8 @@ const Desk=(()=>{
     if(letters)Learn.count(x+cw+5,y+9,letters);
     const lx=left+(209+Workplaces.margin)*scale,ly=top+139*scale;
     target('desk-laptop','Сесть за компьютер',round(lx),round(ly),round(62*scale),round(Math.min(36*scale,y-ly-2)));
-    if(letters)Learn.mail(round(lx+31*scale),round(ly-11-(reduced.matches?0:2.5*Math.abs(Math.sin(clock/370)))),hover==='desk-laptop'?paper:gold);
+    // The letter hangs at the corner of the screen and keeps off the face.
+    if(letters)Learn.mail(round(lx+64*scale),round(ly-(reduced.matches?0:2.5*Math.abs(Math.sin(clock/370)))),hover==='desk-laptop'?paper:gold);
   }
   return {open,description,backdrop,art,paint,ui,chooseItem,keypress,get job(){return job;}};
 })();
@@ -24272,7 +24280,7 @@ const Desk=(()=>{
 // for one thing, teaches one new move and leads to a task on real figures. Some letters
 // also ask what to do with the answer. The boss watches over the shoulder and replies.
 const Work=(()=>{
-  let job=null,page='inbox',place=0,sheet=null,solved=null,tries=0,clean=true,invalid=false,told=false,words='',since=0,out=[];
+  let job=null,page='inbox',stage='task',place=0,sheet=null,solved=null,tries=0,clean=true,invalid=false,told=false,words='',since=0,out=[];
   const shift=()=>Tools.list[job.index],letter=()=>shift().tasks[place],marks=()=>save.work[job.index],number=()=>Skills.tool(job.index);
   const color=()=>LiCourse.colors[job.index],boss=()=>HiringStory.bosses[job.index];
   const host={id:'work-',get sheet(){return sheet;},get color(){return color();},get invalid(){return invalid;},get out(){return out;}},board=Board(host);
@@ -24282,24 +24290,26 @@ const Work=(()=>{
   const waiting=level=>save.interviews[companies[level].id].passed?save.work[level].filter(mark=>!mark).length:0;
   function turn(next){
     page=next;invalid=false;since=clock;hover='';dirty=true;
+    if(next==='task'||next==='question')stage=next;
     if(mode!=='work')changeMode('work');
     else{makeRoom();announce();}
   }
   function open(company){
     if(job!==company)sheet=null;
-    job=company;selection=job.index+1;words='';audio.stopVoice();
+    job=company;selection=job.index+1;audio.stopVoice();
     audio.tone(330,440,.09,.07);audio.tone(660,660,.12,.05,.09);
     turn('inbox');
   }
   // ---------- One letter ----------
   function read(i){
     if(!arrived(i))return;
-    if(i!==place||!sheet?.waiting||page==='end'){sheet=null;tries=0;clean=true;told=false;}
-    place=i;words='';turn('letter');
+    // An unfinished task waits for the player to come back to it.
+    if(i!==place||!sheet?.waiting){sheet=null;tries=0;clean=true;told=false;words='';}
+    place=i;turn('letter');
     audio.tone(900,1500,.07,.07,0,'noise');audio.tone(587,784,.16,.06,.05);
   }
   function deal(){
-    sheet=new Sheet(Tools.task(job.index,place));tries=0;out=[];
+    sheet=new Sheet(Tools.task(job.index,place));stage='task';tries=0;out=[];
     // The very first line explains itself once.
     words=job.index||place||marks()[0]?letter().letter:'Слова снизу встают в пропуски. Заполни все и жми «Посчитать».';
   }
@@ -24334,7 +24344,7 @@ const Work=(()=>{
   }
   let ended=false;
   function next(){
-    if(page==='letter'){if(!sheet)deal();turn('task');audio.tone(445,540,.12,.11);return;}
+    if(page==='letter'){if(!sheet)deal();turn(stage);audio.tone(445,540,.12,.11);return;}
     if(page==='answer'&&told){told=false;deal();turn('task');return;}
     if(page==='answer'&&letter().next){
       solved=sheet;sheet=new Sheet(Tools.verdict(job.index,place));tries=0;out=[];words='Цифры есть. Что решаем?';
@@ -24350,14 +24360,14 @@ const Work=(()=>{
     if(id==='desk-map'){changeMode('lobby');return;}
     if(own==='back'){
       audio.tone(420,330,.1,.07);
-      if(page==='inbox'||page==='end')Desk.open(job);else turn('inbox');
+      if(page==='inbox'||page==='end')Desk.open(job);else if(ended)next();else turn('inbox');
     }
+    else if(own==='desk')Desk.open(job);
     else if(own.startsWith('mail-'))read(Number(own.slice(5)));
     else if(own==='read'){const i=unread();if(i<0)Desk.open(job);else read(i);}
     else if(own==='letter'){turn('letter');audio.tone(900,1500,.07,.07,0,'noise');}
     else if(own==='next')next();
     else if(own==='show')show();
-    else if(own==='boss')startLevel(companies[Math.min(6,job.index+1)]);
     else if(!['task','question'].includes(page))return;
     else if(board.press(own)){invalid=false;dirty=true;}
     else check(own==='check'?undefined:board.picked(own));
@@ -24371,7 +24381,7 @@ const Work=(()=>{
       return !!id;
     }
     if(!['Enter',' ','ArrowRight'].includes(key))return false;
-    choose(page==='inbox'?'work-read':page==='end'?'work-back':'work-next');
+    choose(page==='inbox'?'work-read':page==='end'?'work-desk':'work-next');
     return true;
   }
   // ---------- Words for a screen reader ----------
@@ -24416,8 +24426,11 @@ const Work=(()=>{
     const t=reduced.matches?1:between(clock-since,0,200),top=y+round(5*(t-1));
     box(x,top+1,w,h,6,Learn.edge);box(x,top,w,h-1,5,c);box(x+1,top+1,w-2,h-3,4,'#29273c');
     face(x+6,top+Math.floor((h-size)/2)-1,size);
-    const left=x+size+13,room=w-size-19-(help?66:0);
-    centerText(words,left+room/2,top+1,room-4,h-4,slip?'#ffd2c4':paper,1.5,.25);
+    const room=w-size-19-(help?66:0),cx=x+size+13+room/2,tint=slip?'#ffd2c4':paper,rows=text=>balanced(text,room-4,1,.25);
+    // A small square window takes three rows, a longer reply gives way to the offer.
+    const say=h<34&&rows(words).length>3?'Не сходится. Показать решение?':words;
+    if(h<34&&rows(say).length>2)rows(say).forEach((row,i)=>richLabel(row,cx,top+2+i*10,tint,1,'center',.25));
+    else centerText(say,cx,top+1,room-4,h-4,tint,1.5,.25);
     if(page==='task'||page==='question')target('work-letter','Открыть письмо',x,y,w-(help?68:0),h);
     if(help)Learn.button('work-show','Решение',x+w-68,top+round((h-24)/2),62,24);
   }
@@ -24436,15 +24449,15 @@ const Work=(()=>{
       return;
     }
     Learn.button('work-back','',x+8,y+7,26,25,false,page==='inbox'||page==='end'?'К рабочему месту':'К письмам',-1);
-    if(talks){message(x+39,y+5,w-47,29);return;}
+    if(talks){message(x+39,y+4,w-47,31);return;}
     Learn.title(name+(page==='inbox'?' · '+job.company:''),x+43,y+19,w-54-(page==='letter'?72:0),color(),2,'left');
     if(page==='letter')dots(x+w-76,y+19);
   }
   // A paper with the name of the shift and what it teaches.
   function cover(x,y,w,h){
-    const {title,can,tool}=shift(),pw=round(measure(tool,1,.5))+14,n=total();
+    const {title,can,tool}=shift(),wide=round(measure(tool,1,.5))+14,pw=measure(title,1.25,.5)<=w-wide-28?wide:0,n=total();
     Learn.note(x,y,w,h,color(),false);
-    Learn.title(title,x+11,y+15,w-pw-28,Learn.berry,2,'left');Learn.pill(tool,x+w-pw-8,y+8,color());
+    Learn.title(title,x+11,y+15,w-pw-28,Learn.berry,2,'left');if(pw)Learn.pill(tool,x+w-pw-8,y+8,color());
     const bar=h>=74;
     centerText('Научишься '+can+'.',x+w/2,y+25,w-20,h-(bar?45:29),ink,1.5,.25);
     if(bar){Learn.bar(x+11,y+h-17,w-58,n,5,'#4f9c94',6);label(n+' из 5',x+w-10,y+h-18,Learn.berry,1,'right',.5);}
@@ -24455,12 +24468,13 @@ const Work=(()=>{
       if(here){Learn.row('work-mail-'+i,x,v,w,h,c,next);target('work-mail-'+i,'Письмо '+(i+1)+'. '+name+(mark>1?'. Решено с первого раза':mark?'. Решено':'. Новое'),x,v,w,h);}
       else{box(x,v,w,h-1,4,'#2b2541');rect(x+1,v+5,2,h-12,c);}
       Learn.mail(x+17,cy,here?mark?'#b9e8d3':gold:'#5f567d',mark>0);
-      const tag=mark?'':here?'Новое':'Позже',tw=tag?round(measure(tag,1,.5))+(here?14:4):16;
+      // A long name needs the place of the tag in a narrow window. The golden letter says the same.
+      const word=mark?'':here?'Новое':'Позже',size=round(measure(word,1,.5))+(here?14:4),tag=measure(name,1,.5)<=w-45-size?word:'',tw=tag?size:mark?16:0;
       Learn.title(name,x+33,cy,w-45-tw,here?hover==='work-mail-'+i?gold:paper:'#8b80a8',1.5,'left');
       if(mark>1)Learn.star(x+w-15,cy,gold);
       else if(mark)Learn.tick(x+w-15,cy+1);
-      else if(here)Learn.pill(tag,x+w-tw-8,cy-7,color());
-      else label(tag,x+w-10,cy-3,'#8b80a8',1,'right',.25);
+      else if(here&&tag)Learn.pill(tag,x+w-tw-8,cy-7,color());
+      else if(tag)label(tag,x+w-10,cy-3,'#8b80a8',1,'right',.25);
     });
   }
   function inbox({a,u,top,bottom}){
@@ -24491,7 +24505,7 @@ const Work=(()=>{
     if(english)label(english,x+z-10,y+12,Learn.sky,1,'right',.5);
     title(term,x+z/2,y+(v>=96?37:32),z-20,gold,2);
     centerText(rule,x+z/2,y+(v>=96?47:40),z-22,v-(v>=96?55:46),paper,1.5,.25);
-    Learn.button('work-next',sheet?'Вернуться к задаче':'Дальше',a,foot,u,big,true,undefined,1);
+    Learn.button('work-next',sheet?stage==='task'?'Вернуться к задаче':'Вернуться к вопросу':'Дальше',a,foot,u,big,true,undefined,1);
   }
   function finish({a,u,top,bottom}){
     const {can,title:name}=shift(),h=bottom-top,big=h>=290?34:28,foot=bottom-big,n=number(),mark=Skills.mark(save,n),stars=marks().filter(m=>m>1).length;
@@ -24505,7 +24519,7 @@ const Work=(()=>{
     centerText(stars===5?'Все пять с первого раза. Навык уже в карте и в резюме.':'С первого раза решено '+stars+' из 5. Навык уже в карте и в резюме.',cx,foot-37,u-10,31,text,1.25,.25);
     const half=round(u*.42);
     Learn.button('desk-map','На карту',a,foot,half,big);
-    Learn.button('work-back','К рабочему месту',a+half+6,foot,u-half-6,big,true);
+    Learn.button('work-desk','К рабочему месту',a+half+6,foot,u-half-6,big,true);
   }
   // The question after the figures. They stay in sight wherever there is a place for them.
   function ask({a,u,top,bottom}){

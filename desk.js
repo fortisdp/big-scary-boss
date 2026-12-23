@@ -37,8 +37,9 @@ const Desk=(()=>{
     return true;
   }
   // The picture fills the window. On a tall phone it keeps the desk and the hero whole.
+  // A narrow window has no place for all the buttons in two rows.
   function layout(){
-    const tall=H>W*1.24,h=tall?106:64,w=Math.min(W-10,tall?440:500),x=round((W-w)/2),y=H-h-5;
+    const tall=H>W*1.24||W<400,h=tall?106:64,w=Math.min(W-10,tall?440:500),x=round((W-w)/2),y=H-h-5;
     const space=tall?y-4:H,scale=Math.min(Math.max(W/640,space/270),W/246);
     const left=round(W/2-320*scale),ph=round(270*scale);
     const top=tall?Math.max(0,round((space-ph)*.5)):-round(Math.min(18*scale,ph-H+14*scale));
@@ -85,7 +86,8 @@ const Desk=(()=>{
     if(letters)Learn.count(x+cw+5,y+9,letters);
     const lx=left+(209+Workplaces.margin)*scale,ly=top+139*scale;
     target('desk-laptop','Сесть за компьютер',round(lx),round(ly),round(62*scale),round(Math.min(36*scale,y-ly-2)));
-    if(letters)Learn.mail(round(lx+31*scale),round(ly-11-(reduced.matches?0:2.5*Math.abs(Math.sin(clock/370)))),hover==='desk-laptop'?paper:gold);
+    // The letter hangs at the corner of the screen and keeps off the face.
+    if(letters)Learn.mail(round(lx+64*scale),round(ly-(reduced.matches?0:2.5*Math.abs(Math.sin(clock/370)))),hover==='desk-laptop'?paper:gold);
   }
   return {open,description,backdrop,art,paint,ui,chooseItem,keypress,get job(){return job;}};
 })();

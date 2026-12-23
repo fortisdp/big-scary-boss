@@ -123,6 +123,7 @@ function town(w,h,passed,{calm=false}={}){
   Object.assign(env,{W:w,H:h,clock:0,dirty:false,hover:'',tapped:-1,selection:1,mode:'lobby',portraitTime:0,opened:null,
     reduced:{matches:calm},save:after(passed),companies,Progress,Modes:require('./modes.js'),Skills:require('./skills.js'),HiringStory:Story,live:{},
     audio:{tone(){},reward(){}},announce(){},document:{createElement:()=>({getContext:()=>({drawImage(){}})})},
+    Work:{waiting:level=>env.save.work[level].filter(mark=>!mark).length,open(job){env.mode='work';env.opened=job;}},
     openSchool(job){env.mode='school';env.opened=job;},changeMode(mode){env.mode=mode;env.dirty=true;}});
   const curves=text('hands').match(/^function (ease|between)[\s\S]*?\}\n(?=function|const|\/\/)/gm).join('\n');
   vm.runInContext('const {round}=Math;\n'+curves+['camera','city','guide'].map(f=>text(f).replace(/^'use strict';/,'')
@@ -173,6 +174,20 @@ test('After a repeated win the tour does not announce a place that opened long a
   };
   assert.match(titles(false),/Бюро графиков/);assert.doesNotMatch(titles(true),/Бюро графиков/);
   assert.match(titles(true),/рабочее место[^|]*\|Следующая цель/);
+});
+test('The tour mentions the letters that wait on the new desk, and the note of the goal leads to them',()=>{
+  const first=(passed,from,to)=>{
+    const {env,ev,tick}=town(480,270,passed);env.page=page;
+    ev('Guide.tour('+from+','+to+',page)');tick(50);
+    return env.live.textContent;
+  };
+  assert.match(first(4,4,5),/На компьютере ждут первые письма/);
+  // The letters of the earlier companies are answered already.
+  assert.match(first(4,2,5),/Заходи, когда захочешь/);
+  const {env,ev,tick}=town(480,270,4);tick(16);
+  ev('visit(5)');assert.equal(ev('Guide.note'),5);
+  assert.ok(ev("Guide.chooseItem('note-work')"));
+  assert.equal(env.mode,'work');assert.equal(env.opened.index,3);assert.equal(ev('Guide.note'),0);
 });
 test('The goal breathes softly, only on the map, and stands still for calm motion',()=>{
   const {env,ev,tick}=town(480,270,2);

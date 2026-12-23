@@ -102,7 +102,7 @@ const LiCourse=(()=>{
     if(!book){
       book=new TeaJournal(save.playtest);
       // The demos are temporary: they have read the cases of the lessons they have passed.
-      if(save.playtest)book.done=new Set(save.skills.flatMap((row,i)=>row.words?[i]:[]));
+      if(save.playtest)book.done=new Set(Skills.list.flatMap(({n})=>save.skills[n].words?[n]:[]));
     }
     return book;
   }

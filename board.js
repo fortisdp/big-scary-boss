@@ -49,7 +49,7 @@ const Board=host=>{
     if(s.way==='line')return Bench.keyboard(s,key);
     if(s.way==='number')return key==='Enter'?'check':keypad.includes(key)||key==='.'?'key-'+key:undefined;
     if(s.way==='formula'){const k=typed[key]||key;return key==='Enter'?'check':pad.includes(k)?'key-'+k:undefined;}
-    return n>=0&&n<(q.items||q.labels).length?'pick-'+n:undefined;
+    return n>=0&&n<(q.items||q.labels).length&&!host.out?.includes(q.items?.[n])?'pick-'+n:undefined;
   }
   function option(id,value,x,y,w,h,c,index){
     Learn.row(id,x,y,w,h,c);
@@ -332,7 +332,7 @@ const Board=host=>{
     const start=middle+split+5,height=foot-start-6;
     Learn.note(x,start,width,height,tint);
     // A long right answer heads the explanation.
-    const rows=long?wrap(q.answer,width-40,height>84?1.5:1,.5):[],size=height>84?1.5:1,used=rows.length*(size*7+3)+(rows.length?3:0);
+    const rows=long?balanced(q.answer,width-40,height>84?1.5:1,.5):[],size=height>84?1.5:1,used=rows.length*(size*7+3)+(rows.length?3:0);
     rows.forEach((r,i)=>label(r,c,start+6+i*(size*7+3),'#1f6156',size,'center',.5));
     centerText(text,c,start+2+used,width-20,height-8-used,ink,roomy(height-used),.25);
     if(bright??s.good)StudyFX.sweep(x,start,width,height);

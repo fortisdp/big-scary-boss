@@ -9,14 +9,14 @@ const Inquiry=require('./inquiry.js'),TeaCases=require('./tea-cases.js');
 const Modes=require('./modes.js'),Formula=require('./formula.js'),Archive=require('./archive.js');
 const Skills=require('./skills.js'),Review=require('./review.js'),Sheet=require('./sheet.js');
 const OwnTasks=require('./own-tasks.js'),ExamTasks=require('./exam-tasks.js'),ExamCases=require('./exam-cases.js');
-const Cells=require('./cells.js'),Query=require('./query.js'),Line=require('./line.js'),Tools=require('./tools.js'),SoloTasks=require('./solo-tasks.js'),HiringStory=require('./hiring-story.js');
+const Cells=require('./cells.js'),Query=require('./query.js'),Line=require('./line.js'),Tools=require('./tools.js'),SoloTasks=require('./solo-tasks.js'),Campaign=require('./campaign.js'),HiringStory=require('./hiring-story.js');
 const sound=new Proxy({},{get:()=>()=>{}});
 const seeded=seed=>()=>((seed=seed*16807%2147483647)/2147483647);
 // Every control must be on the screen and every line of text free of its neighbours.
 function screen(){
   const random=seeded(548);
   const env=vm.createContext({companies,DayStory,Progress,TeaCases,...Round,Exam,Skills,Review,Sheet,OwnTasks,ExamTasks,ExamCases,
-    Cells,Query,Line,Tools,SoloTasks,Keep:{note:''},Volume:{open:false},matchMedia:()=>({matches:env.touchKeys}),HiringStory,portrait(){},Workplaces:{margin:80,draw(){}},stageColors:Array(7).fill('#fff'),Guide:{goal:()=>(HiringStory.goal(vm.runInContext('save',env),companies)?.index??-1)+1},
+    Cells,Query,Line,Tools,SoloTasks,Campaign,newTag(){},Keep:{note:''},Volume:{open:false},matchMedia:()=>({matches:env.touchKeys}),HiringStory,portrait(){},Workplaces:{margin:80,draw(){}},stageColors:Array(7).fill('#fff'),Guide:{goal:()=>(HiringStory.goal(vm.runInContext('save',env),companies)?.index??-1)+1},
     Lesson:class extends Lesson{constructor(job,n){super(job,n,random);}},
     Recall:class extends Recall{constructor(list){super(list,random);}},
     Inquiry,Archive,Modes,Formula,BureauArt:{folder(){},emblem(){}},Landmarks:{lock(){}},practiceShortcut:()=>({}),
@@ -28,7 +28,7 @@ function screen(){
   const page={value:'',dataset:{},style:{},hidden:true,addEventListener(){},focus(){},blur(){},setAttribute(){}};
   env.document={createElement:()=>({getContext:()=>vm.runInContext('ctx',env)}),querySelector:()=>page,addEventListener(){}};env.stage={};env.sheetOfPaper=page;
   vm.runInContext('Math.random=(()=>{let a=548;return ()=>((a=a*16807%2147483647)/2147483647)})()',env);
-  const kit=['dialogue','pixels','hands','study-kit','interface','mentor','course','bench','board','path','homework','career','skill-map','exam-room','desk','work','solo','workshop','bureau','harbour'].map(js).join('\n');
+  const kit=['dialogue','pixels','hands','study-kit','interface','mentor','course','bench','board','path','homework','career','skill-map','exam-room','desk','work','page','solo','cabinet','workshop','bureau','harbour'].map(js).join('\n');
   return vm.runInContext(kit+`
   // A paragraph at its smallest size must not leave its paper.
   const paint=centerText;
@@ -380,7 +380,31 @@ function screen(){
     }
     save=Progress.playtest();
   }
-  const pages={lessons,paths,tasks,repeats,course,career,exams,desks,work,solo,rooms};
+  // Every client of the advertising account: a careless campaign, its report, the repair and the case.
+  function cabinet(){
+    const press=id=>{const n=overlaps.length;Cabinet.chooseItem('ads-'+id);overlaps.length=n;run(Cabinet.draw);},at=page=>{if(Cabinet.page!==page)throw Error('Page '+Cabinet.page+' instead of '+page);};
+    // The field is a stub here, so the text goes straight to the campaign.
+    const write=(name,text)=>{sheetOfPaper.value=text;const own=Cabinet.state;own[name]=text;if(name==='words')own.minus=Campaign.negatives(text);run(Cabinet.draw);};
+    save=fresh();if(Cabinet.unlocked())throw Error('The account opens too early');
+    save=Progress.playtest(5);Cabinet.chooseItem('ads-enter');run(Cabinet.draw);at('clients');press('client-1');at('clients');
+    Campaign.clients.forEach((c,k)=>{
+      press('client-'+k);at('brief');press('next');at('keys');press('next');at('keys');press('help');
+      c.phrases.forEach((_,i)=>press('key-'+i));press('next');at('minus');press('help');
+      write('words','рецепт фото, торт, цена');write('words','');press('next');at('ad');press('help');press('next');at('ad');
+      for(const ad of ['Заголовок','ОЧЕНЬ ВАЖНО\\nтекст!!','длинный '.repeat(12)+'\\n'+'текст '.repeat(30),'слово'.repeat(16)+'\\n'+'слово'.repeat(20)])write('ad',ad);
+      write('ad',c.title+'\\nХорошая работа');press('next');at('bid');press('next');at('bid');press('help');
+      c.bids.forEach((_,i)=>press('bid-'+i));press('next');at('report');
+      if(save.ads[k])throw Error('A careless campaign has won '+c.title);
+      for(const id of ['keys','minus','ad','bid']){press('fix-'+id);at(id);press('help');press('back');at('report');}
+      press('fix-keys');for(let i=4;i<8;i++)press('key-'+i);press('next');at('report');
+      press('fix-ad');write('ad',c.example);press('back');press('fix-minus');write('words',c.minus);press('back');
+      for(let i=0;i<4&&!save.ads[k];i++){press('fix-bid');press('bid-'+i);press('next');at('report');}
+      if(!save.ads[k])throw Error('A careful campaign has lost '+c.title);
+      press('list');press('client-'+k);at('report');press('case');at('case');press('again');at('brief');press('back');at('clients');
+    });
+    save=Progress.playtest();
+  }
+  const pages={lessons,paths,tasks,repeats,course,career,exams,desks,work,solo,cabinet,rooms};
   (name,w,h)=>{
     W=w;H=h;touchKeys=h>=480;mode='lobby';
     // The same stage as in game.js.
@@ -403,6 +427,7 @@ for(const [name,title] of [
   ['desks','The desks of all companies'],
   ['work','Every letter of the work with its mistakes and decisions'],
   ['solo','Every task from an empty page'],
+  ['cabinet','The advertising account with every client'],
   ['rooms','The practice rooms, the bureau and the ferry']
 ])test(title+' fit phone, square and landscape screens',()=>{
   const draw=screen();

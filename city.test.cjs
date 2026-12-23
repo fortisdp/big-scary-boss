@@ -2,6 +2,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 global.Progress=require('./progress.js');
 global.companies=require('./content.js').companies;
 global.round=Math.round;
+// The button of the advertising account appears over the districts after the first interview.
+global.Cabinet={open:false,unlocked:()=>Cabinet.open,shortcut:l=>({x:6,y:l.dock-59,w:76,h:25})};
 test('The camera can show each of the thirteen destinations without covering it with the HUD',()=>{
   const {cityLayout,blocks,practiceShortcut,skillsShortcut}=require('./city.js');
   const Camera=require('./camera.js');

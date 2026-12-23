@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 global.Progress=require('./progress.js');
 global.companies=require('./content.js').companies;
 global.round=Math.round;
-test('The camera can show each of the twelve destinations without covering it with the HUD',()=>{
+test('The camera can show each of the thirteen destinations without covering it with the HUD',()=>{
   const {cityLayout,blocks,practiceShortcut}=require('./city.js');
   const Camera=require('./camera.js');
   for(let i=440;i<=2420;i+=5){
@@ -29,7 +29,7 @@ test('Shared geography, separated employers, a central business tower and an act
   const coordinates=list=>list.map(p=>[p.px,p.py]);
   for(const [w,h] of [[480,300],[310,671],[310,336],[650,270]]){
     const points=blocks(w,h),l=cityLayout(w,h);
-    assert.equal(new Set(coordinates(points).map(p=>p.join())).size,12);
+    assert.equal(new Set(coordinates(points).map(p=>p.join())).size,13);
     assert.deepEqual(coordinates(points),coordinates(base));
     const onscreen=points.filter(mapTargetVisible);
     assert.ok(onscreen.length>=3&&onscreen.length<=7);
@@ -40,7 +40,7 @@ test('Shared geography, separated employers, a central business tower and an act
       if(n>=1&&n<=7)for(const a of points.slice(1,n))
         assert.ok(Math.hypot(b.px-a.px,b.py-a.py)>245);
       const quayside=l.oy+(l.river*l.pitch+l.ox-b.px)/2;
-      assert.ok(n<10?b.py<quayside:b.py>quayside+120);
+      assert.ok(n<10||n===12?b.py<quayside:b.py>quayside+120);
     }
     assert.ok(points[5].px<points[7].px&&points[7].px<points[6].px);
     assert.ok(points[7].height>Math.max(...points.filter(p=>p!==points[7]).map(p=>p.height)));
@@ -109,12 +109,27 @@ test('The starting view and camera presets keep the classroom signs legible at e
       const p=practiceBadge(n,b,s,w,l.dock);
       assert.ok(p,[n,w,h,s].join(' '));
       assert.ok(p.x>=0&&p.x+p.w<=w&&p.y>46&&p.y+p.h<=b.top);
-      assert.equal(p.text,['Метрики','Расчёт','Графики'][n-8]);
+      assert.equal(p.text,{8:'Метрики',9:'Расчёт',10:'Графики',12:'Улики'}[n]);
     };
     check(8,spots[8],l.scale);
-    for(const n of [8,9,10])for(const zoom of [.75,1,2.5]){
+    for(const n of [8,9,10,12])for(const zoom of [.75,1,2.5]){
       const v=Camera.framed(l,Camera.project(l,zoom),n,spots[n]);
       check(n,blocks(w,h,l,v)[n],v.scale);
+    }
+  }
+});
+
+test('The sign of the bureau leaves the doorstep of the exchange in view at every zoom',()=>{
+  const {cityLayout,blocks,practiceBadge}=require('./city.js'),Camera=require('./camera.js');
+  for(const [w,h] of [[480,270],[584,270],[480,300],[420,315],[310,410],[310,671]]){
+    const l=cityLayout(w,h),spots=blocks(w,h,l);
+    for(let zoom=.75;zoom<=2.5;zoom+=.05){
+      const v=Camera.framed(l,Camera.project(l,zoom),12,spots[12]),now=blocks(w,h,l,v),s=v.scale;
+      const p=practiceBadge(12,now[12],s,w,l.dock),{x,y}=now[5];
+      // The «new» tag sticks out by three pixels to the right and six pixels up.
+      const clear=p.x+p.w+3<=x-20/s||p.y-6>=y+18/s;
+      assert.ok(clear,[w,h,zoom.toFixed(2)].join(' '));
+      assert.ok(p.x+p.w-10>=now[12].x&&p.x+10<=now[12].x,'the tip stays over the roof');
     }
   }
 });

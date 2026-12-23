@@ -136,7 +136,7 @@ function bubbleFrame(x,y,w,h,down) {
 }
 // Thousands, dashes and one-letter words stay with their neighbours.
 function glue(text){
-  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽/=])/g,'\u00a0')
+  return text.replace(/(\d) (?=\d{3}(?!\d))/g,'$1\u00a0').replace(/ (?=[—%₽$€/=])/g,'\u00a0').replace(/(\d) (?=(?:млн|млрд|тыс)(?![а-я]))/g,'$1\u00a0')
     .replace(/(^|[ \u00a0])([а-яА-Я]) /g,'$1$2\u00a0');
 }
 function wrap(text,width,size,weight=.5){
@@ -283,13 +283,13 @@ function keypad(W,H,answerY,game,pressed,miss) {
   });
 }
 
-function action(id,caption,x,y,w,primary=false,accessible=caption,h=25) {
+function action(id,caption,x,y,w,primary=false,accessible=caption,h=25,max=1.5) {
   const on=hover===id, fill=primary?(on?'#ffe991':gold):(on?'#495482':'#333b60');
   box(x,y+2,w,h-1,3,'#101329');
   box(x,y,w,h-1,3,primary?'#c36b2b':'#596994');
   box(x+1,y+1,w-2,h-5,2,fill);
   rect(x+4,y+1,w-8,1,primary?'#fff2ab':'#7382ae');
-  const s=[1.5,1.25].find(n=>measure(caption,n,.5)<w-10)||1;
+  const s=[1.5,1.25].find(n=>n<=max&&measure(caption,n,.5)<w-10)||1;
   label(caption,x+w/2,y+round((h-25)/2)+(s<1.5?s===1?8:7:6),primary?ink:paper,s,'center',.5);
   target(id,accessible,x,y,w,h);
 }
@@ -317,7 +317,7 @@ function resultCard(W,y,game) {
     label(game.score+' очков · '+game.accuracy+'% точно',mid,y+8,mint,1.5,'center',.5);
     const summary=game.promoted?'Повышение · '+Career.role(save)+' · Серия '+game.bestChain:'Лучшая серия '+game.bestChain+' · Рекорд '+bestScores[game.id];
     Learn.title(summary,mid,y+30,w-14,game.promoted?gold:ice,1);
-    Learn.button('menu','На карту',mid-80,y+43,160,25,true);
+    Learn.button('menu',game.promoted?'Дальше':'На карту',mid-80,y+43,160,25,true);
   }else{
     label(game.question.code+' · '+game.score+' очков',mid,y+6,gold,1,'center',.5);
     centerText(game.solution,mid,y+15,w-25,26);

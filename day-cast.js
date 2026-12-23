@@ -4,7 +4,11 @@
 // sprite is ever stretched between frames. Feet are planted by distance
 // travelled: a shoe on the ground stays on the same paving stone.
 const DayCast=(()=>{
-  const edge='#17142c',teal='#2f7784',tealLit='#4b9d9c',tealDark='#1f4f66';
+  const edge='#17142c';
+  // The coat follows the career portrait. dress() switches the whole figure.
+  let rank=0,teal='#2f7784',tealLit='#4b9d9c',tealDark='#1f4f66';
+  const wardrobe=[null,null,null,['#385780','#6089ab','#202942'],['#305282','#6089ab','#202942'],['#2d6668','#6089ab','#202942'],['#453f71','#6f72ab','#262546'],['#33396a','#a77b64','#1d2140']];
+  function dress(n=0){rank=n;[teal,tealLit,tealDark]=wardrobe[n]||['#2f7784','#4b9d9c','#1f4f66'];}
   const cloth='#3b3a5c',clothFar='#2a2745',shoe='#211c36',skin='#ffb876',skinDark='#df7d58';
   const heads=new Map();
 
@@ -44,15 +48,27 @@ const DayCast=(()=>{
   }
   // One exact copy of the portrait per expression.
   function head(kind,look,blink){
-    const key=[kind,look,blink].join();
+    const key=[rank,kind,look,blink].join();
     if(!heads.has(key)){
       const big=Object.assign(document.createElement('canvas'),{width:150,height:140});
       const previous=ctx;
       ctx=big.getContext('2d');
-      at(75,82,()=>Applicant.face(0,{look,blink:blink?1:0,worry:kind!=='calm',gulp:kind==='panic'?1:0,shine:0,drop:0}));
+      at(75,82,()=>Applicant.face(rank,{look,blink:blink?1:0,worry:kind!=='calm',gulp:kind==='panic'?1:0,shine:0,drop:0}));
       ctx=previous;heads.set(key,reduce(big,66,62));
     }
     return heads.get(key);
+  }
+  // Head and shoulders at a desk, reduced once per expression. (0,0) is the bridge
+  // of the glasses, as in Applicant.
+  function bust(n,k,{build=.5,...pose}={}){
+    const key=['bust',n,k,build,...Object.values(pose)].join();
+    if(!heads.has(key)){
+      const big=Object.assign(document.createElement('canvas'),{width:228,height:334}),previous=ctx;
+      ctx=big.getContext('2d');
+      at(114,90,()=>{Applicant.clothes(n,0,build);Applicant.face(n,{shine:2,...pose});});
+      ctx=previous;heads.set(key,reduce(big,round(228*k),round(334*k)));
+    }
+    ctx.drawImage(heads.get(key),round(-114*k),round(-90*k));
   }
   function backHead(k=1){
     const o=(x,y,r,h,c)=>oval(round(x*k),round(y*k),round(r*k),round(h*k),c);
@@ -109,7 +125,7 @@ const DayCast=(()=>{
     return {x:amount*reach*(2*s-1),y:-amount*lift*Math.sin(Math.PI*u),heel:amount*(1-s)*6,toe:amount*Math.max(0,u-.6)*8};
   }
   // Side view, facing right. (x,y) is the point on the ground under the hips.
-  function side(x,y,t,{gait='walk',distance=0,amount=1,mood='worry',look=3,carry=true,lookUp=0,wet=false,wave=0}={}){
+  function side(x,y,t,{gait='walk',distance=0,amount=1,mood='worry',look=3,carry=true,lookUp=0,wet=false,wave=0,hold=null}={}){
     const g=gaits[gait],phase=distance/cycle(gait);
     const near=step(gait,phase,amount),far=step(gait,phase+.5,amount);
     const bounce=round(amount*g.bob*Math.cos(phase*4*Math.PI));
@@ -129,7 +145,9 @@ const DayCast=(()=>{
       };
       const swing=amount*g.swing*Math.cos(phase*2*Math.PI);
       // The far arm mirrors the far leg.
-      if(wave)arm(neckX+5,neckX+21,neckY-8+round(3*Math.sin(t/90)),tealDark,true);
+      // Something carried in front of the body in both hands, painted by its owner.
+      if(hold)arm(neckX+5,hold.x+12,hold.y,tealDark,true);
+      else if(wave)arm(neckX+5,neckX+21,neckY-8+round(3*Math.sin(t/90)),tealDark,true);
       else arm(neckX+5,neckX+5+swing,neckY+(gait==='run'?23-Math.abs(swing)*.55:29),tealDark,true);
       leg(far,clothFar,2,true);leg(near,cloth,-2,false);
       poly(edge,neckX-12,neckY+1,neckX+10,neckY,neckX+14,neckY+8,14,hipY+3,-13,hipY+3,neckX-15,neckY+9);
@@ -145,7 +163,8 @@ const DayCast=(()=>{
       const blink=t%2700>2590;
       box(neckX-3,neckY-7,13,11,2,edge);rect(neckX-1,neckY-6,9,9,skinDark);
       ctx.drawImage(head(mood,look,blink),round(neckX+4-33),round(neckY-19+nod-36));
-      arm(neckX-5,hx,hy,teal,false);
+      if(hold){hold.paint();arm(neckX-5,hold.x,hold.y+2,teal,false);}
+      else arm(neckX-5,hx,hy,teal,false);
       if(wet)for(let i=0;i<3;i++){const u=((t+i*370)%1100)/1100;rect(neckX-16+i*15,neckY-6+round(u*u*48),1,3,'#a9e4ff');}
       if(mood==='panic'){const u=(t%760)/760;oval(neckX-24-round(7*u),neckY-30+round(9*u*u),2,3,'#7fe3ff');}
     });
@@ -202,15 +221,15 @@ const DayCast=(()=>{
   // Applicant.clothes, the arms are drawn here at their final size: a shoulder,
   // an elbow and a hand, so nothing is stretched and no finger loses a pixel.
   const cuffs='#fff1cb',palm='#e78060',lit='#ffc18a',rim='#ffe0a5';
-  function sleeve(k,[ex,ey],[hx,hy]){
+  function sleeve(k,[ex,ey],[hx,hy],[dark,coat,light]=['#1b4355','#307875','#6cb39c']){
     const q=v=>round(v*k),r=q(10),points=[-41,55,ex,ey,hx,hy].map(q);
     const shift=(x,y)=>points.map((v,i)=>v+(i%2?y:x));
-    limb(points,r,'#1b4355');trace(shift(-1,-2),r-2,'#307875');
+    limb(points,r,dark);trace(shift(-1,-2),r-2,coat);
     // Light falls along the top of the forearm, folds gather at the elbow.
     const dx=hx-ex,dy=hy-ey,n=Math.hypot(dx,dy)||1,u=dx/n,v=dy/n,side=u>0?1:-1;
     const on=(d,w)=>[q(ex+u*d+v*w*side),q(ey+v*d-u*w*side)];
-    if(n>30)path('#6cb39c',2,...on(9,5),...on(n-17,5));
-    path('#1c5560',1,...on(2,4),...on(-1,-1),...on(3,-5));
+    if(n>30)path(light,2,...on(9,5),...on(n-17,5));
+    path(dark,1,...on(2,4),...on(-1,-1),...on(3,-5));
     // The shirt cuff wraps the wrist at a right angle to the arm.
     const band=(c,from,to,w)=>poly(c,...on(from,w),...on(to,w),...on(to,-w),...on(from,-w));
     band(edge,n-14,n-3,12);band(cuffs,n-12,n-5,10);band('#c1adbb',n-12,n-10,10);
@@ -251,5 +270,5 @@ const DayCast=(()=>{
       both(d=>{box(-11,-13,13,7,3,edge);box(-9,-11,10,4,2,d<0?lit:'#f5a877');});
     });
   }
-  return {side,back,backHead,tumble,folder,arm,clasp,wrap};
+  return {side,back,backHead,tumble,folder,arm,clasp,wrap,sleeve,bust,reduce,dress,suit:n=>wardrobe[n]?[wardrobe[n][2],wardrobe[n][0],wardrobe[n][1]]:undefined};
 })();

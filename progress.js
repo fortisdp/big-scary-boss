@@ -28,11 +28,15 @@ const Progress=(()=>{
       const invited=id==='ads'&&day.invited(data?.firstDay)&&data?.lessons?.ads?.[0]===true;
       save.lessons[id]=[0,1,2].map(i=>passed&&!invited||data?.lessons?.[id]?.[i]===true);
     }
-    save.practice=Array.from({length:3},(_,i)=>{
+    // Three rooms, then the same rooms on their second and third step.
+    save.practice=Array.from({length:9},(_,i)=>{
       const row=data?.practice?.[i];
       const value=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max?n:0;
       return {best:value(row?.best,5),score:value(row?.score,500),runs:value(row?.runs,Number.MAX_SAFE_INTEGER)};
     });
+    // Investigations: 0 is new, 1 has been read to the end, 2 was solved at the first attempt.
+    for(const shelf of ['inquiry','archive'])
+      save[shelf]=Array.from({length:6},(_,i)=>[1,2].includes(data?.[shelf]?.[i])?data[shelf][i]:0);
     const checkpoint=day.restore(data?.firstDay);
     if(checkpoint){
       // A corrupt checkpoint must not skip the first lesson.
@@ -43,10 +47,13 @@ const Progress=(()=>{
     return save;
   }
   // Use the same lesson and rank rules as a completed campaign, without reading a real save.
-  function playtest(){
-    const interviews=Object.fromEntries(ids.map(id=>[id,{passed:true,bestAccuracy:100}]));
+  // `count` stops it after that many interviews.
+  function playtest(count=ids.length){
+    const interviews=Object.fromEntries(ids.slice(0,count).map(id=>[id,{passed:true,bestAccuracy:100}]));
     return {...restore({interviews}),playtest:true};
   }
+  // The finished trial campaign has every step and case open to look at.
+  const complete=save=>!!save.playtest&&ids.every(id=>save.interviews[id].passed);
   function migrate(v1){
     const interviews={};
     if(Array.isArray(v1))['ads','social','analytics'].forEach((id,i)=>interviews[id]={passed:v1[i]===15});
@@ -86,6 +93,13 @@ const Progress=(()=>{
     row.best=Math.max(row.best,count);row.score=Math.max(row.score,score);row.runs++;
     write(save,storage);
   }
-  return {recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
+  // Only the first attempt counts, because the answer is known after it.
+  function recordCase(save,shelf,k,solved,storage){
+    const row=save[shelf];
+    if(row[k]!==0||k&&!row[k-1]&&!complete(save))return false;
+    row[k]=solved?2:1;write(save,storage);
+    return true;
+  }
+  return {complete,recordCase,recordDay,recordPractice,ids,skill,status,migrate,read,playtest,recordWin,recordLesson};
 })();
 if(typeof module!=='undefined')module.exports=Progress;

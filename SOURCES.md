@@ -24,6 +24,18 @@
 - Глава 6. Для киоска с одним продуктом использована модель [калькулятора точки безубыточности SBA](https://www.sba.gov/counseling/plan-your-business/break-even-point-calculator/).
 - Глава 7. В кейсе с бронями применяется [принцип минимизации данных из разъяснений Европейской комиссии](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en).
 
+## Данные компаний
+
+Архив компаний и третья ступень Бюро графиков построены на опубликованных числах. Средний заказ, доли и суммы на одного клиента посчитаны из них делением и округлены. Тесты `archive.test.cjs` и `tasks.test.cjs` пересчитывают каждое число. Дела первой полки и задачи остальных ступеней придуманы для игры.
+
+- **Ozon.** Отчёты за [2021](https://www.sec.gov/Archives/edgar/data/1822829/000119312522136419/d676447dex991.htm) и [2022](https://sec.gov/Archives/edgar/data/1822829/000119312523114708/d458700dex991.htm) годы. Оборот взят вместе с услугами, убыток по EBITDA скорректированный.
+- **Duolingo.** Отчёты за [первый](https://www.sec.gov/Archives/edgar/data/1562088/000156208823000101/q1fy23pressrelease.htm), [второй](https://www.sec.gov/Archives/edgar/data/1562088/000156208823000173/q2fy23pressrelease.htm), [третий](https://www.sec.gov/Archives/edgar/data/1562088/000156208823000219/q3fy23shareholderletter.htm) и [четвёртый](https://www.sec.gov/Archives/edgar/data/1562088/000156208824000048/q4fy23shareholderletter.htm) кварталы 2023 года, [итоги 2024 года](https://investors.duolingo.com/news-releases/news-release-details/duolingo-finishes-2024-51-daus-growth-more-40-million-daus-and).
+- **Blue Apron.** Отчёты за [второй](https://www.sec.gov/Archives/edgar/data/0001701114/000110465917050864/a17-19951_1ex99d1.htm), [третий](https://www.sec.gov/Archives/edgar/data/0001701114/000110465917065380/a17-25042_1ex99d1.htm) и [четвёртый](https://www.sec.gov/Archives/edgar/data/1701114/000155837018000612/ex-99d1.htm) кварталы 2017 года, [годовой отчёт](https://sec.gov/Archives/edgar/data/1701114/000155837018000955/aprn-20171231x10k.htm) и [итоги 2018 года](https://www.sec.gov/Archives/edgar/data/1701114/000155837019000289/ex-99d1.htm).
+- **Spotify.** [Проспект F-1](https://www.sec.gov/Archives/edgar/data/0001639920/000119312518063434/d494294df1.htm) перед выходом на биржу в 2018 году и [итоги четвёртого квартала 2018 года](https://www.musicweek.com/digital/read/spotify-posts-first-profit-hits-q4-target-of-96-million-subscribers/075229).
+- **Groupon.** [Июньская](https://sec.gov/Archives/edgar/data/1490281/000104746911005613/a2203913zs-1.htm) и [сентябрьская](https://sec.gov/Archives/edgar/data/1490281/000104746911008598/a2205238zs-1a.htm) версии проспекта 2011 года, [новость о выходе на биржу](https://www.npr.org/sections/thetwo-way/2011/11/04/142021592/groupon-the-biggest-tech-ipo-since-google).
+- **eBay.** Опыт с отключением рекламы описан в [исследовании Томаса Блейка, Криса Носко и Стивена Таделиса](https://www.nber.org/papers/w20171.pdf), итоговая версия вышла в [Econometrica](https://faculty.haas.berkeley.edu/stadelis/BNT_ECMA_rev.pdf).
+- **Netflix.** [Письмо акционерам за четвёртый квартал 2022 года](https://www.sec.gov/Archives/edgar/data/1065280/000106528023000034/ex991_q422.htm).
+
 ## Звук
 
 - Звук клавиш записал G.M_Isaac. Использованы [Retro Keyboard Keystroke](https://freesound.org/s/860241/) и [Retro Enter Key](https://freesound.org/s/860239/) в [обрезанной версии для DOS-клавиатуры](https://github.com/BrennenJohnston/openscad-assistive-forge/blob/main/THIRD_PARTY_NOTICES.md), файлы d1.wav и d2.wav. Лицензия [CC0](https://creativecommons.org/publicdomain/zero/1.0/).

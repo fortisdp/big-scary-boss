@@ -305,5 +305,5 @@ const DaySets=(()=>{
     for(let i=0;i<170;i++)rect(38+r()*390,159+r()*46,6+r()*24,1,i%2?'#ee96562c':'#3c203330');
     glow(150,176,110,'#e8803a',.3,.36);glow(330,176,110,'#e8803a',.3,.36);
   });
-  return {street,busStop,corridor,park,petals,room,table,once};
+  return {avenue,street,busStop,corridor,park,petals,room,table,once};
 })();

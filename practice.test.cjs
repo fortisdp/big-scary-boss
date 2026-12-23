@@ -2,34 +2,34 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const Practice=require('./practice.js'),Progress=require('./progress.js');
 const themes=require('./practice-music.js');
-const {Session,rooms,days,status}=Practice;
+const {Session,rooms,days,status,slot,stepOpen}=Practice;
 const gates=s=>rooms.map((_,k)=>status(s,k));
+const steps=s=>rooms.map((_,k)=>[0,1,2].filter(n=>stepOpen(s,k,n)).length);
 function memory(){
   const data=new Map();
   return {getItem:key=>data.get(key),setItem:(key,v)=>data.set(key,v)};
 }
-test('Career saves migrate in place and either practice or advertising lessons open the next rooms',()=>{
+test('Old saves keep their rooms, four right answers open the next step and a step used once stays open',()=>{
   const db=memory(),old=Progress.migrate();
-  delete old.practice;
+  // The second room was opened by the rules of an earlier version.
+  old.practice=[{best:3,score:300,runs:1},{best:2,score:200,runs:1},{best:0,score:0,runs:0}];
   db.setItem('big-scary-boss-v2',JSON.stringify(old));
   const s=Progress.read(db);
-  const first=['training','locked','locked'],second=['training','training','locked'];
-  assert.deepEqual(gates(s),first);
-  Progress.recordPractice(s,0,2,200,db);assert.deepEqual(gates(s),first);
-  Progress.recordPractice(s,0,3,180,db);assert.deepEqual(gates(s),second);
-  Progress.recordPractice(s,1,3,300,db);
-  Progress.recordPractice(s,0,0,0,db);
+  assert.equal(s.practice.length,9);assert.deepEqual(s.practice.slice(0,3),old.practice);
+  assert.deepEqual(gates(s),['training','training','locked']);
+  assert.deepEqual(steps(s),[1,1,1]);
+  Progress.recordPractice(s,slot(0,0),4,340,db);assert.deepEqual(steps(s),[2,1,1]);
+  Progress.recordPractice(s,slot(0,1),3,300,db);assert.deepEqual(steps(s),[2,1,1]);
+  Progress.recordPractice(s,slot(0,1),5,460,db);assert.deepEqual(steps(s),[3,1,1]);
+  Progress.recordPractice(s,slot(0,0),0,0,db);
+  assert.equal(Progress.recordPractice(s,9,5,500,db),undefined);
   const restored=Progress.read(db);
-  assert.deepEqual(restored.practice[0],{runs:3,best:3,score:200});
-  assert.deepEqual(gates(restored),Array(3).fill('training'));
-  assert.deepEqual(restored.lessons,old.lessons);assert.deepEqual(restored.interviews,old.interviews);
-  const student=Progress.migrate();
-  Progress.recordLesson(student,'ads',2,memory());
-  assert.deepEqual(gates(student),second);
-  Progress.recordLesson(student,'ads',0,memory());
-  assert.deepEqual(gates(student),gates(restored));
+  assert.deepEqual(restored.practice[0],{runs:3,best:4,score:340});
+  assert.deepEqual(restored.practice[3],{runs:2,best:5,score:460});
+  assert.equal(Practice.reached(restored,0),2);assert.equal(Practice.reached(restored,1),0);
+  assert.deepEqual(restored.lessons,s.lessons);assert.deepEqual(restored.interviews,s.interviews);
   const preview=Progress.playtest();
-  assert.deepEqual(gates(preview),gates(restored));
+  assert.deepEqual(gates(preview),Array(3).fill('training'));assert.deepEqual(steps(preview),[3,3,3]);
   Progress.recordPractice(preview,2,5,500,db);
   assert.deepEqual(Progress.read(db),restored);
 });
@@ -77,11 +77,11 @@ test('The plotted data determine the max, minimum, steepest rise, point change a
   for(let r=0;r<15;r++){
     const s=new Session(2,r);
     for(const [i,q] of s.tasks.entries()){
-      const a=q.values;
-      assert.equal(a.length,5);
+      const [{values:a}]=q.series;
+      assert.equal(a.length,5);assert.equal(s.way,q.items?'choice':'point');
       const changes=a.slice(1).map((n,j)=>n-a[j]);
       const expected=[days[a.indexOf(Math.max(...a))],days[a.indexOf(Math.min(...a))],
-        days[changes.indexOf(Math.max(...changes))+1],String(a.at(-1)-a[0]),
+        days[changes.indexOf(Math.max(...changes))+1],a.at(-1)-a[0]+' п. п.',
         ['Продаж стало больше','Кликов стало больше','Заявок стало меньше'][r%3]][i];
       assert.equal(expected,q.answer);
       if(q.items)assert.equal(new Set(q.items).size,3);
@@ -91,8 +91,8 @@ test('The plotted data determine the max, minimum, steepest rise, point change a
   }
 });
 test('Every workshop has its own playable looping arrangement',()=>{
-  assert.equal(themes.length,3);
-  assert.equal(new Set(themes.map(t=>t.slots*t.step*t.bars)).size,3);
+  assert.equal(themes.length,4);
+  assert.equal(new Set(themes.map(t=>t.slots*t.step*t.bars)).size,4);
   for(const t of themes){
     function notes(n){
       const events=[];

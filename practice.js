@@ -2,23 +2,41 @@
 
 // One short, untimed shift. The game never needs a network connection.
 const Practice=(()=>{
+  const node=typeof module!=='undefined';
+  const progress=node?require('./progress.js'):Progress,modes=node?require('./modes.js'):Modes,Calculator=node?require('./formula.js'):Formula;
+  // Tasks of the second and third step. The first step is written below.
+  const advanced=node?[require('./decisions.js'),require('./budgets.js'),require('./trends.js')]:[Decisions,Budgets,Trends];
+  // Every room is a ladder of three steps: a name and what the player learns to do there.
   const rooms=[
-    {title:'Дом метрик',task:'Выбор показателя',color:'#98efa5',instruction:'Выбери метрику, которая отвечает на вопрос Ли.'},
-    {title:'Счётная палата',task:'Расчёт показателей',color:'#ffbe65',instruction:'Посчитай ответ и введи число. Единицы уже указаны.'},
-    {title:'Бюро графиков',task:'Анализ графиков',color:'#78dffc',instruction:'Отметь день на графике или выбери вывод по данным.'}
+    {title:'Дом метрик',task:'Выбор показателя',color:'#98efa5',mode:'metrics',steps:[
+      ['Показатели','Какая метрика отвечает на вопрос'],
+      ['Выбор по цели','Куда вложить деньги и почему'],
+      ['Ловушки отчёта','Где верная цифра обманывает']]},
+    {title:'Счётная палата',task:'Расчёт показателей',color:'#ffbe65',mode:'sums',steps:[
+      ['Формулы','Цена клика, конверсия и чек'],
+      ['Бюджет','Сколько вложить и что получить'],
+      ['Окупаемость','Ценность клиента и чистый прирост']]},
+    {title:'Бюро графиков',task:'Анализ графиков',color:'#78dffc',mode:'charts',steps:[
+      ['Чтение графика','Пики, спады и приросты'],
+      ['Два ряда','План и факт, деньги и заказы'],
+      ['Настоящие ряды','Netflix, Spotify, Duolingo, Ozon']]}
   ];
-  const days=['Пн','Вт','Ср','Чт','Пт'];
-  function status(save,k){
-    if(!k||(save.playtest&&!save.preview)||save.interviews.ads.passed||save.lessons.ads.filter(Boolean).length>=k||
-      save.practice[k-1].best>=3||save.practice[k].runs)return 'training';
-    return 'locked';
+  const days=['Пн','Вт','Ср','Чт','Пт'],enough=4;
+  // Steps of one room are three places apart in the save.
+  const slot=(k,step)=>k+3*step;
+  const status=(save,k)=>modes.open(save,rooms[k].mode)?'training':'locked';
+  // A step opens after four right answers out of five on the step before it.
+  function stepOpen(save,k,step){
+    return !step||progress.complete(save)||save.practice[slot(k,step)].runs>0||save.practice[slot(k,step-1)].best>=enough;
   }
+  // The highest step within reach, the one worth training now.
+  const reached=(save,k)=>[2,1,0].find(step=>stepOpen(save,k,step));
   function info(save,k){
-    const a=rooms[k],state=status(save,k),r=save.practice[k],locked=state==='locked';
-    return {practice:k,title:a.title,grade:a.task,boss:'Мастер Ли',state,
-      status:locked?'Закрыто':r.runs?'Лучший '+r.best+'/5':'Открыто',
-      action:locked?'Как открыть':'Начать',
-      description:locked?'3/5 · '+rooms[k-1].title+' или '+(k===1?'1 урок':'2 урока')+' рекламы':'5 задач без таймера'};
+    const a=rooms[k],state=status(save,k),locked=state==='locked',step=reached(save,k);
+    return {practice:k,title:a.title,grade:a.task,boss:'Мастер Ли',state,step,
+      status:locked?'Закрыто':'Ступень '+(step+1)+' из 3',
+      action:locked?'Условия':'Начать',
+      description:locked?modes.condition(a.mode):'Ступень '+(step+1)+' из 3 · '+a.steps[step][0]};
   }
   const metricNotes={
     CTR:'Доля кликов от показов.',CPC:'Расход на один клик.',CPM:'Цена тысячи показов.',CPL:'Расход на одну заявку.',
@@ -117,7 +135,8 @@ const Practice=(()=>{
     const scale=1+Math.floor(rand()*4);
     const values=mix([3,5,7,10,12],rand).map(x=>x*scale);
     const unit=['Заказы','Цена клика, руб.','Заявки','CTR, %','Продажи'][i];
-    const point=(text,k,hint,why)=>({text,values,unit,answer:days[k],hint,why,point:true,bars:i!==2});
+    const series=[{name:unit,values,digits:1,line:i>1}];
+    const point=(text,k,hint,why)=>({text,labels:days,series,answer:days[k],hint,why,point:true});
     if(i===0||i===1){
       const high=i===0,n=high?Math.max(...values):Math.min(...values),k=values.indexOf(n);
       return point(high?'Отметь на графике день с наибольшим числом заказов.':'В какой день клик был дешевле всего? Отметь столбец.',
@@ -135,8 +154,9 @@ const Practice=(()=>{
     if(i===3){
       const base=2+v,d=1+Math.floor(rand()*3);
       values.splice(0,5,base,base+1,base+4,base+2,base+d);
-      return {text:'На сколько процентных пунктов вырос CTR с понедельника по пятницу?',values,unit,
-        items:mix([String(d),String(base+d),String(base+4)],rand),answer:String(d),hint:'Вычти значение в понедельник из значения в пятницу.',
+      const items=[d,base+d,base+4].map(n=>n+' п. п.');
+      return {text:'На сколько процентных пунктов вырос CTR с понедельника по пятницу?',labels:days,series,
+        items:mix(items,rand),answer:items[0],hint:'Вычти значение в понедельник из значения в пятницу.',
         why:(base+d)+'% - '+base+'% = '+d+' п. п. Берём крайние дни. Пик в среду здесь не нужен.'};
     }
     values.sort((a,b)=>a-b);
@@ -146,45 +166,84 @@ const Practice=(()=>{
       else [values[1],values[3]]=[values[3],values[1]];
       const items=fall?['Заявок стало меньше','Бюджет сократили','Заявки подорожали']:
         ['Кликов стало больше','CTR вырос','Клик подешевел'];
-      return {text:'Что точно известно при сравнении понедельника и пятницы?',values,unit:fall?'Заявки':'Клики',items:mix(items,rand),answer:items[0],
+      series[0].name=fall?'Заявки':'Клики';
+      return {text:'Что точно известно при сравнении понедельника и пятницы?',labels:days,series,items:mix(items,rand),answer:items[0],
         hint:fall?'Есть ли на графике расходы?':'Для CTR нужны показы. Для цены клика нужны расходы.',
         why:fall?'Заявок было '+values[0]+', стало '+values[4]+'. Без расходов мы не знаем ни бюджет, ни цену заявки.':
           'Было '+values[0]+' кликов, стало '+values[4]+'. Сравнить CTR и цену клика можно, если добавить показы и расходы.'};
     }
     const items=['Продаж стало больше','Прибыль выросла','Реклама окупилась'];
-    return {text:'Какой вывод можно сделать только по этому графику?',values,unit,items:mix(items,rand),answer:items[0],
+    return {text:'Какой вывод можно сделать только по этому графику?',labels:days,series,items:mix(items,rand),answer:items[0],
       hint:'Посмотри, есть ли данные о расходах или о том, кто пришёл из рекламы.',
       why:'Продажи выросли с '+values[0]+' до '+values[4]+'. Для оценки прибыли и окупаемости не хватает расходов и данных об источнике продаж.'};
   }
+  // A share may be entered as 0,8 or as 80, both mean 80%.
+  const near=(v,a)=>Math.abs(v-a)<=Math.max(.005,Math.abs(a)*1e-6);
+  const matches=(v,{answer,unit})=>near(v,answer)||unit==='%'&&near(v*100,answer);
   class Session{
-    constructor(kind,runs=0,rand=Math.random){
-      this.kind=kind;this.index=0;this.score=0;this.right=0;
-      this.tasks=Array.from({length:5},(_,i)=>[metric,calculation,chart][kind](i,(i+runs)%3,rand));
+    constructor(kind,runs=0,rand=Math.random,step=0){
+      this.kind=kind;this.step=step;this.index=0;this.score=0;this.right=0;
+      this.tasks=Array.from({length:5},(_,i)=>{
+        const v=(i+runs)%3;
+        if(!step)return [metric,calculation,chart][kind](i,v,rand);
+        const q=advanced[kind].build(step,i,v,rand);
+        return q.items?{...q,items:mix(q.items,rand)}:q;
+      });
       this.reset();
     }
     get task(){return this.tasks[this.index];}
-    reset(){this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;}
+    // How the answer is given: a number on the keypad, a formula from data cards, a day
+    // on the chart or one of three options.
+    get way(){return this.kind===1?this.step?'formula':'number':this.task.point?'point':'choice';}
+    get waiting(){return !this.checked&&!this.finished;}
+    reset(){
+      this.input='';this.picked='';this.help=false;this.checked=false;this.good=false;
+      this.formula=new Calculator();this.drafts=[];this.turn=0;
+    }
     digit(c){
-      if(this.kind!==1||this.checked||this.finished)return;
+      if(this.way!=='number'||!this.waiting)return;
       if(c==='Backspace'){this.input=this.input.slice(0,-1);return;}
       if(c==='-'){this.input=this.input.startsWith('-')?this.input.slice(1):'-'+this.input;return;}
       if(this.input.length>=7)return;
       if(c===','||c==='.'){if(!this.input.includes(','))this.input=(this.input==='-'?'-0':this.input||'0')+',';}
       else if(/^[0-9]$/.test(c))this.input+=c;
     }
+    // Put a data card or one of the two drafts into the formula.
+    insert(place){
+      if(this.way!=='formula'||!this.waiting)return false;
+      const {cards}=this.task,card=cards[place];
+      if(card)return this.formula.insert(card.value,card.unit==='%');
+      const draft=this.drafts[place-cards.length];
+      return draft!==undefined&&this.formula.insert(draft);
+    }
+    // The equals key also keeps the result, so a long solution needs no paper.
+    press(key){
+      if(this.way!=='formula'||!this.waiting||!this.formula.press(key))return false;
+      if(key==='='){this.drafts[this.turn]=this.formula.value;this.turn=1-this.turn;}
+      return true;
+    }
     submit(choice=this.input){
-      if(this.checked||this.finished||!choice)return;
-      const q=this.task;
-      if(this.kind===1){
+      if(!this.waiting)return;
+      const q=this.task,way=this.way;
+      if(way==='formula'){
+        const v=this.formula.value;
+        if(v===undefined)return;
+        this.good=matches(v,q);choice=Calculator.format(v);
+      }else if(way==='number'){
         if(!/^-?\d+(,\d+)?$/.test(choice))return;
         this.good=Number(choice.replace(',','.'))===Number(q.answer.replace(',','.'));
       }else{
-        if(!(q.items||days).includes(choice))return;
+        if(!(q.items||q.labels).includes(choice))return;
         this.good=choice===q.answer;
       }
       this.checked=true;this.picked=choice;q.correct=this.good;
       if(this.good){this.right++;this.score+=this.help?60:100;}
       return this.good;
+    }
+    // The right answer as the player reads it, with its unit.
+    say(value=this.task.answer){
+      const {unit}=this.task,text=typeof value==='number'?Calculator.format(value):value;
+      return !unit?text:text+(unit==='%'?'':' ')+unit;
     }
     advance(){
       if(!this.checked||this.finished)return;
@@ -192,6 +251,6 @@ const Practice=(()=>{
       else{this.index++;this.reset();}
     }
   }
-  return {rooms,days,metricNotes,Session,status,info};
+  return {rooms,days,enough,metricNotes,Session,status,info,slot,stepOpen,reached};
 })();
 if(typeof module!=='undefined')module.exports=Practice;

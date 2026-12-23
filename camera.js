@@ -4,6 +4,8 @@
 // stay on the UI grid. All pointer hits use the same projection as the art.
 const CityCamera=(()=>{
   const min=.75,max=2.5;
+  // Training rooms carry a sign above the roof.
+  const signed=n=>n>=8&&n<=10||n===12;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function project(world,zoom=1,left=world.padX,top=world.padY){
     zoom=clamp(zoom,min,max);
@@ -27,7 +29,13 @@ const CityCamera=(()=>{
     world=next;
     return world;
   }
+  // The guide flies the camera along a planned route.
+  function look({x,y,w}){
+    const zoom=world.viewWidth/w;
+    view=project(world,zoom,x-w/2,y-world.viewBottom/(2*zoom));
+  }
   function move(factor,x=W/2,y=world.dock/2,dx=0,dy=0){
+    Guide.interrupt();
     view=around(world,view,factor,x,y,dx,dy);
     // Once the current building has left the frame, let a nearby location
     // take the card. Moving the camera never enters a building.
@@ -46,7 +54,7 @@ const CityCamera=(()=>{
     // Leave space for roof badges, the header and the bottom card at high zoom.
     // A classroom has a second click target above its roof. Keep the sign
     // below the profile and the entrance clear of the zoom controls.
-    const lab=n>=8&&n<=10;
+    const lab=signed(n);
     const zoom=Math.min(v.zoom,lab?l.scale*(l.dock-108)/(point.height+20):l.scale*(l.dock-92)/(point.height+30));
     const s=l.scale/zoom;
     return project(l,zoom,point.px-l.viewWidth/(2*zoom),
@@ -54,7 +62,7 @@ const CityCamera=(()=>{
   }
   function reveal(n,always=false){
     const b=blocks(W,H,world,view)[n];
-    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(n>=8&&n<=10?74:52)){
+    if(always||b.left<5||b.right>W-5||b.bottom>=world.dock-32||b.top<(signed(n)?74:52)){
       view=framed(world,view,n,b);
       hover='';dirty=true;
     }
@@ -105,7 +113,7 @@ const CityCamera=(()=>{
       target(id,name,x+dx,y,w,25);
     }
   }
-  function enabled(){return mode==='lobby'&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
+  function enabled(){return mode==='lobby'&&!Guide.busy&&!careerOpen&&!Workshop.directory&&!Atlas.open&&!Harbour.open&&!Volume.open;}
   function point(e){
     const r=stage.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
@@ -138,6 +146,7 @@ const CityCamera=(()=>{
       if(e.target!==ui&&!e.target.classList.contains('city-target'))return;
       const p=point(e);
       if(p.y>=world.dock)return;
+      Guide.interrupt();
       pointers.set(e.pointerId,p);
       if(pointers.size===2)capture();
     },true);
@@ -164,7 +173,7 @@ const CityCamera=(()=>{
       if(blockClick&&e.detail>0){e.preventDefault();e.stopPropagation();}
     },true);
   }
-  return {arrive,framed,project,around,prepare,command,key,controls,bind,cancel,reveal,
+  return {arrive,framed,look,project,around,prepare,command,key,controls,bind,cancel,reveal,
     get world(){return world;},get view(){return view;},get moving(){return pointers.size>0;}};
 })();
 if(typeof module!=='undefined')module.exports=CityCamera;

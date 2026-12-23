@@ -196,6 +196,27 @@ class OfficeAudio {
     }else id=-1;
     this.labs?.forEach((track,i)=>track.update(i===id));
   }
+  // Steady rain behind a window. It follows the effects volume, so it can play without music.
+  rain(active){
+    const a=this.ctx,on=active&&a?.state==='running'&&!this.muted;
+    if(on&&!this.shower){
+      const n=a.sampleRate*3,buffer=a.createBuffer(1,n,a.sampleRate),data=buffer.getChannelData(0);
+      let low=0;
+      for(let i=0;i<n;i++){
+        low+=.055*(Math.random()*2-1-low);
+        const drop=Math.random()<.0009?.45*(Math.random()*2-1):0;
+        // The two ends fade into silence together, so the loop has no click.
+        data[i]=(low*1.7+drop+.1*(Math.random()*2-1))*Math.min(1,i/900,(n-i)/900);
+      }
+      const source=a.createBufferSource(),tone=a.createBiquadFilter(),gain=a.createGain();
+      source.buffer=buffer;source.loop=true;tone.type='lowpass';tone.frequency.value=2300;gain.gain.value=0;
+      source.connect(tone);tone.connect(gain);gain.connect(this.effects);source.start();
+      this.shower=gain;
+    }
+    if(this.shower&&this.raining!==on){
+      this.raining=on;this.shower.gain.setTargetAtTime(on?.16:0,a.currentTime,on?.7:.12);
+    }
+  }
   studyMusic(active,checking){
     const play=!!(active&&this.ctx?.state==='running'&&!this.muted&&this.music&&this.musicVolume>0);
     if(play&&!checking&&!this.reading)this.reading=CityRadio.create(this.ctx,this.songs,TeaRoomMusic);

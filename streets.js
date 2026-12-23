@@ -157,7 +157,7 @@ const CityWorld=(()=>{
   // Trees line the far kerb of an office. An annex takes the middle of one row.
   const annex={4:22,6:22,7:36};
   function forecourt(x,y,p,n,rand){
-    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec','#ff8665'][n];
+    const c=['#b57568','#d46c56','#b4548d','#ac67ac','#6a91cd','#469b98','#9a6481','#457bab','#64db8c','#ec9450','#659bec','#ff8665','#d9a05c'][n];
     diamond(x,y,60,edge);diamond(x,y-1,59,c);diamond(x,y-1,56,'#49577a');
     for(const s of [-1,1]){
       const h=s===(n%2?1:-1)&&annex[n];
